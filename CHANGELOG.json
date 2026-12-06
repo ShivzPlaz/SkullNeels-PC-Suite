@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "1.4.2",
+      "date": "2026-12-06",
+      "title": "SkullNeel's PC Suite v1.4.2 — Maintenance & Feature Release",
+      "changes": [
+        "Automated patch release via GitHub Actions workflow_dispatch"
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.4.1",
       "date": "2026-12-06",
       "title": "SkullNeel's PC Suite v1.4.1 — Maintenance & Feature Release",
