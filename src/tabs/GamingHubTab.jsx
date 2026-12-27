@@ -6,12 +6,14 @@ import GameProfilesPanel from '../components/optimizer/GameProfilesPanel';
 import FrameTimeAnalyticsCard from '../components/optimizer/FrameTimeAnalyticsCard';
 import HudStyleGallery from '../components/gaming/HudStyleGallery';
 import RigBenchmarkPanel from '../components/gaming/RigBenchmarkPanel';
+import PreGameLaunchpadPanel from '../components/gaming/PreGameLaunchpadPanel';
 
 const LatencyStackChecklist = lazy(() => import('../components/gaming/LatencyStackChecklist'));
 const SessionHistoryCard = lazy(() => import('../components/gaming/SessionHistoryCard'));
 const WorkProfilesPanel = lazy(() => import('../components/profiles/WorkProfilesPanel'));
 
 const GAMING_SUBTABS = [
+  { id: 'launchpad', label: 'Pre-Game Launchpad', icon: 'launchpad', badge: 'FLAGSHIP' },
   { id: 'ultra', label: 'Gaming Ultra Mode', icon: 'gaming', badge: 'BOOST' },
   { id: 'hudstyles', label: 'In-Game HUD & Overlay', icon: 'rig_studio_3d', badge: 'STUDIO' },
   { id: 'framepacing', label: 'Frame Pacing & Lows', icon: 'frame_pacing', badge: '1% LOW' },
@@ -48,7 +50,7 @@ export default function GamingHubTab({
   isNetOverlayEnabled = true,
   onToggleNetOverlay
 }) {
-  const [subTab, setSubTab] = useState(VALID_GAMING_SUBTABS.has(initialSubTab) ? initialSubTab : 'ultra');
+  const [subTab, setSubTab] = useState(VALID_GAMING_SUBTABS.has(initialSubTab) ? initialSubTab : 'launchpad');
 
   useEffect(() => {
     if (VALID_GAMING_SUBTABS.has(initialSubTab)) {
@@ -64,14 +66,14 @@ export default function GamingHubTab({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
-                Gaming Hub, HUD Previews &amp; Rig Benchmark
+                Gaming Hub, Launchpad &amp; Rig Benchmark
               </h2>
               <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40 font-mono">
                 ALL GAMING CONFIGS
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Unified Gaming Ultra Mode boost, interactive browser-rendered HUD style previews, per-game executable profiles, ETW frame-pacing telemetry, and rig benchmarks.
+              Flagship Pre-Game Launchpad with one-click auto-restore, Gaming Ultra Mode, HUD previews, per-game profiles, frame pacing, and rig benchmarks.
             </p>
           </div>
         </div>
@@ -84,6 +86,7 @@ export default function GamingHubTab({
         ariaLabel="Gaming Hub sections"
       />
 
+      {subTab === 'launchpad' && <PreGameLaunchpadPanel onLog={onLog} />}
       {subTab === 'ultra' && <GamingUltraModePanel onLog={onLog} isAdmin={isAdmin} />}
       {subTab === 'hudstyles' && (
         <HudStyleGallery

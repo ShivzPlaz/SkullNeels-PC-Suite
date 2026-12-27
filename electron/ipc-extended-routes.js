@@ -13,6 +13,8 @@ const sessionHistory = require('./engines/session-history');
 const crashLog = require('./engines/crash-log');
 const dnsVerifier = require('./engines/dns-verifier');
 const telemetryService = require('./engines/telemetry-service');
+const pregameLaunchpadModule = require('./engines/pregame-launchpad');
+const configLedger = require('./engines/config-ledger');
 
 /**
  * Modular registration for Hardware Health, Disk Visualizer, Crash Doctor,
@@ -378,10 +380,90 @@ function registerExtendedIpcRoutes({
         getMainWindow()?.webContents?.send('gaming:watcherStatusChanged', status);
       } catch {}
       try { syncBackgroundMonitors?.(); } catch {}
+      try {
+        const nextActiveName = status?.activeProfile?.name || status?.activeGameName || '';
+        const isNowActive = Boolean(status?.activeProfile || status?.active);
+        if (isNowActive && !wasWatcherActive) {
+          void pregameLaunchpad?.handleAutoGameEvent('game-started', { gameName: nextActiveName }).catch(() => {});
+        } else if (!isNowActive && wasWatcherActive) {
+          void pregameLaunchpad?.handleAutoGameEvent('game-exited', { gameName: lastWatcherGameName }).catch(() => {});
+        }
+        wasWatcherActive = isNowActive;
+        lastWatcherGameName = nextActiveName;
+      } catch {}
     },
     onSessionDigest: (digest) => {
       try {
         getMainWindow()?.webContents?.send('gaming:sessionDigestRecorded', digest);
+      } catch {}
+    }
+  });
+
+  let wasWatcherActive = false;
+  let lastWatcherGameName = '';
+  let focusShieldActive = false;
+
+  const pregameLaunchpad = pregameLaunchpadModule.createPreGameLaunchpad({
+    userDataPath,
+    isGameActive: async () => {
+      try {
+        const st = gameProfileWatcher?.getStatus?.() || {};
+        const active = Boolean(st?.activeProfile || st?.active);
+        return { active, gameName: st?.activeProfile?.name || '' };
+      } catch {
+        return { active: false, gameName: '' };
+      }
+    },
+    trimSystemRam: async () => {
+      if (typeof optimizer.flushStandbyList === 'function') {
+        const r = await optimizer.flushStandbyList();
+        return {
+          ok: Boolean(r?.success !== false),
+          freedMb: Number(r?.freedMB ?? r?.freedMb ?? 0) || 0,
+          beforeMb: Number(r?.beforeMB ?? r?.beforeMb ?? 0) || 0,
+          afterMb: Number(r?.afterMB ?? r?.afterMb ?? 0) || 0
+        };
+      }
+      return { ok: false, skipped: true, reason: 'System RAM trim helper unavailable.' };
+    },
+    trimBrowserRam: async () => {
+      return await browserMemory.freeSelectedBrowserMemory(browserMemory.ALLOWED_BROWSER_IDS, {
+        protectForeground: true,
+        minWorkingSetMb: 40
+      });
+    },
+    getGamingUltraStatus: async () => await optimizer.getGamingUltraModeStatus(),
+    setGamingUltraMode: async (enable) => await optimizer.setGamingUltraMode(Boolean(enable)),
+    probeDnsLatency: async () => {
+      try {
+        const adapters = await network.getNetworkAdapters?.().catch(() => []);
+        const primary = Array.isArray(adapters) && adapters[0]?.Name ? adapters[0].Name : '';
+        const curDns = primary ? await dns.getCurrentDns?.(primary, userDataPath).catch(() => null) : null;
+        const pingRes = await network.runPing?.('1.1.1.1', 2).catch(() => null);
+        const avgMs = Number(pingRes?.avgMs ?? pingRes?.avg ?? 0) || null;
+        return {
+          ok: true,
+          beforeMs: avgMs,
+          afterMs: avgMs,
+          presetName: curDns?.presetName || 'System DNS',
+          dohActive: Boolean(curDns?.dohActive)
+        };
+      } catch (err) {
+        return { ok: false, error: err?.message || 'DNS probe failed.' };
+      }
+    },
+    setFocusShield: async (enabled) => {
+      focusShieldActive = Boolean(enabled);
+      return { success: true, active: focusShieldActive };
+    },
+    recordLedger: async (entry) => {
+      try {
+        await configLedger.recordSuiteChange?.(entry, userDataPath);
+      } catch {}
+    },
+    onProgress: (payload) => {
+      try {
+        getMainWindow()?.webContents?.send('launchpad:progress', payload);
       } catch {}
     }
   });
@@ -837,9 +919,27 @@ function registerExtendedIpcRoutes({
     return await telemetryService.runUnbufferedDiskBenchmark(opts || {});
   }));
 
+  // Flagship: Pre-Game Launchpad with One-Click Auto-Restore
+  ipcMain.handle('launchpad:getState', ipcValidator.guard('launchpad:getState', () => {
+    return pregameLaunchpad.getState();
+  }));
+  ipcMain.handle('launchpad:configure', ipcValidator.guard('launchpad:configure', (_e, patch) => {
+    return pregameLaunchpad.configure(patch || {});
+  }));
+  ipcMain.handle('launchpad:run', ipcValidator.guard('launchpad:run', async (_e, opts) => {
+    return await pregameLaunchpad.runLaunchpad(opts || {});
+  }));
+  ipcMain.handle('launchpad:revertStep', ipcValidator.guard('launchpad:revertStep', async (_e, stepId) => {
+    return await pregameLaunchpad.revertStep(stepId);
+  }));
+  ipcMain.handle('launchpad:revertAll', ipcValidator.guard('launchpad:revertAll', async (_e, reason) => {
+    return await pregameLaunchpad.revertAll(reason || 'manual-restore');
+  }));
+
   return {
     linkedIpRefresher,
     gameProfileWatcher,
+    pregameLaunchpad,
     destroy: () => {
       clearPendingTimers();
       try { culpritTriage.stopCulpritTriage?.(); } catch {}

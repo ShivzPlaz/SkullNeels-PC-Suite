@@ -596,6 +596,35 @@ export default function SystemOverviewTab({
             </button>
           </div>
 
+          {/* Flagship Pre-Game Launchpad Quick Strip */}
+          <button
+            type="button"
+            onClick={() => onSelectTab('gaming', 'launchpad')}
+            data-testid="overview-launchpad-cta"
+            className="w-full chrono-plate rounded-2xl px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 text-left cursor-pointer group hover:border-[#ff5500]/45 transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Icon3D name="launchpad" size={32} active className="group-hover:scale-105 transition-transform" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs sm:text-[13px] font-extrabold tracking-[0.1em] uppercase text-white">
+                    Pre-Game Launchpad
+                  </span>
+                  <span className="text-[9.5px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#ff5500]/40 text-[#ff7a2f] bg-[#ff5500]/12">
+                    Auto-Restore
+                  </span>
+                </div>
+                <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                  Pre-flight RAM &amp; browser sweep, Gaming Ultra, DNS probe &amp; 1-click rollback
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#ff7a2f] group-hover:translate-x-0.5 transition-transform shrink-0">
+              Open Launchpad
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
+
           {/* 4 Compact Live Status KPI Cards — Crisp 3-Tier Typographic Hierarchy */}
           <div className="grid grid-cols-2 lg:grid-cols-[0.95fr_1.55fr_1fr_1fr] gap-4 tabular-nums">
             <div className="chrono-plate rounded-2xl p-4 space-y-1.5">

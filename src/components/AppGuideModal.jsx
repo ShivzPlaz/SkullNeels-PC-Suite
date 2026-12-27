@@ -18,7 +18,7 @@ export const GUIDE_PROGRESS_KEY = 'sn_app_guide_progress_v1';
 
 export const GUIDE_QUICK_STARTS = [
   { id: 'goal-disk', label: 'Free disk space', tab: 'cleaner', subTab: 'general', stepId: 'cleaner' },
-  { id: 'goal-gaming', label: 'Tune for gaming', tab: 'gaming', subTab: 'profiles', stepId: 'gaming' },
+  { id: 'goal-gaming', label: 'Tune for gaming', tab: 'gaming', subTab: 'launchpad', stepId: 'gaming' },
   { id: 'goal-slow', label: 'Fix slow boot', tab: 'optimizer', subTab: 'startup', stepId: 'optimizer' },
   { id: 'goal-safety', label: 'Backup & health', tab: 'security', subTab: null, stepId: 'security' }
 ];
@@ -183,13 +183,14 @@ export const GUIDE_STEPS = [
     icon: 'gaming',
     selector: '[data-tour="gaming"]',
     placement: 'right',
-    title: 'Gaming Hub & HUD Studio',
-    kicker: '8 Modules · Auto-Switch · Live Telemetry',
+    title: 'Gaming Hub & Pre-Game Launchpad',
+    kicker: '9 Modules · Launchpad · Auto-Restore',
     summary:
-      'Run Gaming Ultra Mode, auto-switch per-game profiles with crash-safe auto-revert, customize the frosted HUD, and track 1% / 0.1% frame pacing.',
+      'Run the Pre-Game Launchpad with one-click auto-restore, engage Gaming Ultra Mode, auto-switch per-game profiles, customize the frosted HUD, and track 1% / 0.1% frame pacing.',
     tip: 'Press Alt+Shift+P anytime to toggle your live in-game HUD.',
-    keywords: 'gaming ultra mode hud overlay studio frame pacing 1% low profiles auto switch latency history work benchmark alt shift p fps',
+    keywords: 'gaming launchpad pre-game pregame auto restore rollback ultra mode hud overlay studio frame pacing 1% low profiles auto switch latency history work benchmark alt shift p fps',
     tools: [
+      { label: 'Launchpad', tab: 'gaming', subTab: 'launchpad' },
       { label: 'Ultra Mode', tab: 'gaming', subTab: 'ultra' },
       { label: 'HUD Studio', tab: 'gaming', subTab: 'hudstyles' },
       { label: 'Frame Pacing', tab: 'gaming', subTab: 'framepacing' },
@@ -199,7 +200,7 @@ export const GUIDE_STEPS = [
       { label: 'Work Focus', tab: 'gaming', subTab: 'workprofiles' },
       { label: 'Benchmark', tab: 'gaming', subTab: 'benchmark' }
     ],
-    target: { tab: 'gaming', subTab: 'ultra', label: 'Open Gaming Hub' }
+    target: { tab: 'gaming', subTab: 'launchpad', label: 'Open Gaming Hub' }
   },
   {
     id: 'appstore',

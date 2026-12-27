@@ -1917,6 +1917,65 @@ const CHANNEL_VALIDATORS = {
     return ok([a.value, b.value]);
   },
   'gaming:clearSessionHistory': () => ok([]),
+  'launchpad:getState': () => ok([]),
+  'launchpad:configure': (args) => {
+    const patch = args[0];
+    if (patch === undefined || patch === null) return ok([{}]);
+    if (!isPlainObject(patch)) return fail('launchpad patch must be a plain object.');
+    const clean = {};
+    if (patch.autoTriggerEnabled !== undefined) {
+      const b = validateBoolean(patch.autoTriggerEnabled, 'autoTriggerEnabled');
+      if (!b.valid) return b;
+      clean.autoTriggerEnabled = b.value;
+    }
+    if (patch.autoRestoreOnExit !== undefined) {
+      const b = validateBoolean(patch.autoRestoreOnExit, 'autoRestoreOnExit');
+      if (!b.valid) return b;
+      clean.autoRestoreOnExit = b.value;
+    }
+    if (patch.enabledSteps !== undefined) {
+      if (!isPlainObject(patch.enabledSteps)) return fail('enabledSteps must be a plain object.');
+      const allowedSteps = new Set(['anti_cheat_guard', 'ram_headroom', 'browser_trim', 'gaming_ultra', 'dns_preflight', 'focus_shield']);
+      const cleanSteps = {};
+      for (const [k, v] of Object.entries(patch.enabledSteps)) {
+        if (!allowedSteps.has(k)) return fail(`Unsupported Launchpad step: ${k}`);
+        if (typeof v !== 'boolean') return fail(`enabledSteps.${k} must be a boolean.`);
+        cleanSteps[k] = v;
+      }
+      clean.enabledSteps = cleanSteps;
+    }
+    return ok([clean]);
+  },
+  'launchpad:run': (args) => {
+    const opts = args[0];
+    if (opts === undefined || opts === null) return ok([{}]);
+    if (!isPlainObject(opts)) return fail('launchpad run options must be a plain object.');
+    const clean = {};
+    if (opts.triggerSource !== undefined) {
+      if (opts.triggerSource !== 'manual' && opts.triggerSource !== 'auto-game-launch') {
+        return fail('triggerSource must be manual or auto-game-launch.');
+      }
+      clean.triggerSource = opts.triggerSource;
+    }
+    if (opts.gameName !== undefined) {
+      const r = validateString(opts.gameName, { allowEmpty: true, maxLength: 80, label: 'gameName' });
+      if (!r.valid) return r;
+      clean.gameName = r.value;
+    }
+    return ok([clean]);
+  },
+  'launchpad:revertStep': (args) => {
+    const allowedSteps = new Set(['anti_cheat_guard', 'ram_headroom', 'browser_trim', 'gaming_ultra', 'dns_preflight', 'focus_shield']);
+    const r = validateString(args[0], { maxLength: 40, label: 'stepId' });
+    if (!r.valid) return r;
+    if (!allowedSteps.has(r.value)) return fail(`Unsupported Launchpad step: ${r.value}`);
+    return ok([r.value]);
+  },
+  'launchpad:revertAll': (args) => {
+    if (args[0] === undefined || args[0] === null) return ok(['manual-restore']);
+    const r = validateString(args[0], { allowEmpty: true, maxLength: 60, label: 'reason' });
+    return r.valid ? ok([r.value || 'manual-restore']) : r;
+  },
   'diagnostics:getCrashLog': (args) => {
     const opts = args[0];
     if (opts === undefined || opts === null) return ok([{}]);

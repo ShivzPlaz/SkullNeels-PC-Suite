@@ -593,6 +593,17 @@ function renderSculptedGlyph(rawName, p, wellFill) {
           <polygon points="28,32.5 38,36.5 28,40.5" fill={ember} filter={glow} />
         </>
       );
+    case 'launchpad':
+      return (
+        <>
+          {/* Sculpted Hex Ignition Collar & Launch Chevron */}
+          <polygon points="32,8 52,19 52,45 32,56 12,45 12,19" fill={shadow} stroke={bright} strokeWidth="2.2" />
+          <polygon points="32,14 46,22 46,42 32,50 18,42 18,22" fill={wellFill} stroke={mid} strokeWidth="1.2" />
+          <polygon points="32,16 42,36 32,31 22,36" fill={bright} />
+          <polygon points="32,20 37.5,31.5 32,28.5 26.5,31.5" fill={ember} filter={glow} />
+          <polygon points="27,38 32,48 37,38 32,41" fill={ember} filter={glow} />
+        </>
+      );
     default:
       return (
         <>

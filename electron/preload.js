@@ -343,6 +343,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   previewDebloaterChanges: (ids) => ipcRenderer.invoke('debloater:previewChanges', ids),
   benchDiskUnbuffered: (opts) => ipcRenderer.invoke('storage:benchDiskUnbuffered', opts),
 
+  // Flagship: Pre-Game Launchpad with One-Click Auto-Restore
+  getLaunchpadState: () => ipcRenderer.invoke('launchpad:getState'),
+  configureLaunchpad: (patch) => ipcRenderer.invoke('launchpad:configure', patch),
+  runLaunchpad: (opts) => ipcRenderer.invoke('launchpad:run', opts),
+  revertLaunchpadStep: (stepId) => ipcRenderer.invoke('launchpad:revertStep', stepId),
+  revertLaunchpadAll: (reason) => ipcRenderer.invoke('launchpad:revertAll', reason),
+  onLaunchpadProgress: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('launchpad:progress', listener);
+    return () => ipcRenderer.removeListener('launchpad:progress', listener);
+  },
+
   // Floating Action Progress Widget (minimize running batch updates while in app or tray)
   updateProgressWidget: (payload) => ipcRenderer.invoke('progressWidget:update', payload),
   restoreProgressWidget: () => ipcRenderer.invoke('progressWidget:restore'),

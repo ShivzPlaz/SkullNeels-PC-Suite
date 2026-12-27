@@ -2741,13 +2741,54 @@ button:hover > span > .icon3d-stage .icon3d-sheen {
   }
 }
 
-:root[data-visual-mode="reduced_motion"] :is(.sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen::before, .sn-hlogo-core) {
+:root[data-visual-mode="reduced_motion"] :is(.sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen::before, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep) {
   animation: none !important;
+}
+
+@keyframes lpPulseRing {
+  0% { transform: scale(0.86); opacity: 0.85; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+
+@keyframes lpCompleteFlash {
+  0% { transform: scale(0.75); opacity: 0.95; }
+  55% { transform: scale(1.18); opacity: 0.45; }
+  100% { transform: scale(1.32); opacity: 0; }
+}
+
+@keyframes lpStepSweep {
+  0% { transform: translateX(-100%); opacity: 0.35; }
+  50% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-spin-cw-slow {
+    animation: snHlogoSpinCW 22s linear infinite;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-spin-cw-fast {
+    animation: snHlogoSpinCW 4.2s linear infinite;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-spin-ccw-slow {
+    animation: snHlogoSpinCCW 16s linear infinite;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-spin-ccw-fast {
+    animation: snHlogoSpinCCW 3.1s linear infinite;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-pulse-ring {
+    animation: lpPulseRing 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-complete-flash {
+    animation: lpCompleteFlash 920ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-step-sweep {
+    animation: lpStepSweep 1.15s ease-in-out infinite;
+  }
 }
 
 :root[data-visual-mode="lite"] .sn-optical-caustics-ring,
 :root[data-visual-mode="reduced_motion"] .sn-optical-caustics-ring,
-:root[data-visual-sleep="true"] :is(.animate-spin, .animate-pulse, .animate-bounce, .stage-lite-active, .stage-lite-settle, .stage-lite-ring-cw, .stage-lite-ring-ccw, .stage-lite-float, .stage-lite-lock-burst, .icon3d-active-halo, .sn-tab-enter, .sn-optical-caustics-ring, .theme-spin-slow, .theme-spin-reverse, .theme-arc-pulse, .theme-ruby-shimmer, .theme-matrix-fall, .theme-float-ambient, .theme-symbiote-pulse, .theme-glitch-shift, .theme-switch-wave, .a1-spin-fast, .a1-spin-med, .a1-spin-ccw-fast, .a1-spin-ccw-med, .a1-breathe-strong, .a1-ripple-ring, .a1-sweep-x, .a1-scan-y, .a1-float-y, .a1-rise-embers, .a1-rise-embers-slow, .a1-matrix-drop, .a1-traffic-lr, .a1-traffic-rl, .a1-glitch-step, .a1-spider-tingle, .a1-tendril-sway, .s1-emblem-breathe, .s1-emblem-halo, .a1-emit-base, .a1-emit-halo, .theme-emit-surge, .sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen, .sn-hlogo-core) {
+:root[data-visual-sleep="true"] :is(.animate-spin, .animate-pulse, .animate-bounce, .stage-lite-active, .stage-lite-settle, .stage-lite-ring-cw, .stage-lite-ring-ccw, .stage-lite-float, .stage-lite-lock-burst, .icon3d-active-halo, .sn-tab-enter, .sn-optical-caustics-ring, .theme-spin-slow, .theme-spin-reverse, .theme-arc-pulse, .theme-ruby-shimmer, .theme-matrix-fall, .theme-float-ambient, .theme-symbiote-pulse, .theme-glitch-shift, .theme-switch-wave, .a1-spin-fast, .a1-spin-med, .a1-spin-ccw-fast, .a1-spin-ccw-med, .a1-breathe-strong, .a1-ripple-ring, .a1-sweep-x, .a1-scan-y, .a1-float-y, .a1-rise-embers, .a1-rise-embers-slow, .a1-matrix-drop, .a1-traffic-lr, .a1-traffic-rl, .a1-glitch-step, .a1-spider-tingle, .a1-tendril-sway, .s1-emblem-breathe, .s1-emblem-halo, .a1-emit-base, .a1-emit-halo, .theme-emit-surge, .sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep) {
   animation-play-state: paused !important;
 }
 

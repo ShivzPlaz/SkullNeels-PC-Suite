@@ -1219,7 +1219,7 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
                   <GamingHubTab
                     onLog={addLog}
                     isAdmin={isAdmin}
-                    initialSubTab={subTabNav.target || 'ultra'}
+                    initialSubTab={subTabNav.target || 'launchpad'}
                     subTabKey={subTabNav.seq}
                     traySettings={traySettings}
                     onUpdateTraySetting={handleUpdateTraySetting}

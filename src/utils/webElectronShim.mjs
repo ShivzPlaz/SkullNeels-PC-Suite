@@ -128,6 +128,128 @@ export function createWebElectronAPI() {
   const updaterProgEmitter = createEmitter();
   const openUpdateEmitter = createEmitter();
   const postUpdateEmitter = createEmitter();
+  const launchpadEmitter = createEmitter();
+
+  const LAUNCHPAD_STEP_DEFS = [
+    {
+      id: 'anti_cheat_guard',
+      title: 'Anti-Cheat & Process Safety Check',
+      description: 'Verifies no protected game or anti-cheat session conflicts before modifying background memory.',
+      icon: 'security',
+      category: 'Safety',
+      reversible: false,
+      defaultEnabled: true
+    },
+    {
+      id: 'ram_headroom',
+      title: 'Idle RAM Headroom Trim',
+      description: 'Reclaims stale background working sets strictly before a game starts (auto-skipped while playing).',
+      icon: 'ram',
+      category: 'Memory',
+      reversible: false,
+      defaultEnabled: true
+    },
+    {
+      id: 'browser_trim',
+      title: 'Background Browser Memory Sweep',
+      description: 'Trims idle Chromium & Gecko tab memory without closing tabs or touching active foreground windows.',
+      icon: 'browser',
+      category: 'Browsers',
+      reversible: false,
+      defaultEnabled: true
+    },
+    {
+      id: 'gaming_ultra',
+      title: 'Gaming Ultra Mode & Power Plan',
+      description: 'Captures your current Windows power profile and engages Gaming Ultra Mode with full 1-click rollback.',
+      icon: 'gaming',
+      category: 'Power',
+      reversible: true,
+      defaultEnabled: true
+    },
+    {
+      id: 'dns_preflight',
+      title: 'DNS & Latency Pre-Flight Probe',
+      description: 'Measures active route responsiveness and confirms encrypted DNS readiness before match queues.',
+      icon: 'dns',
+      category: 'Network',
+      reversible: false,
+      defaultEnabled: true
+    },
+    {
+      id: 'focus_shield',
+      title: 'Background Focus Shield',
+      description: 'Engages reversible quiet maintenance pause so scheduled background sweeps stay silent during play.',
+      icon: 'work_focus',
+      category: 'Automation',
+      reversible: true,
+      defaultEnabled: true
+    }
+  ];
+
+  const loadPreviewLaunchpad = () => {
+    const defaults = {
+      version: 1,
+      autoTriggerEnabled: false,
+      autoRestoreOnExit: true,
+      enabledSteps: LAUNCHPAD_STEP_DEFS.reduce((acc, s) => { acc[s.id] = s.defaultEnabled; return acc; }, {}),
+      activeSession: null,
+      history: []
+    };
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('sn_launchpad_preview_v1') : null;
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaults,
+        ...parsed,
+        enabledSteps: { ...defaults.enabledSteps, ...(parsed?.enabledSteps || {}) },
+        history: Array.isArray(parsed?.history) ? parsed.history.slice(0, 12) : []
+      };
+    } catch {
+      return defaults;
+    }
+  };
+
+  let launchpadData = loadPreviewLaunchpad();
+  let launchpadRunning = false;
+
+  const savePreviewLaunchpad = () => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('sn_launchpad_preview_v1', JSON.stringify(launchpadData));
+      }
+    } catch {}
+  };
+
+  const getLaunchpadPublicState = () => {
+    const sess = launchpadData.activeSession;
+    let activeReversibleCount = 0;
+    let revertedCount = 0;
+    let totalReclaimedMb = 0;
+    if (sess && Array.isArray(sess.steps)) {
+      for (const s of sess.steps) {
+        if (s.reclaimedMb > 0) totalReclaimedMb += Number(s.reclaimedMb);
+        if (s.reversible && s.status === 'done' && !s.reverted) activeReversibleCount += 1;
+        if (s.reversible && s.reverted) revertedCount += 1;
+      }
+    }
+    return {
+      stepDefinitions: LAUNCHPAD_STEP_DEFS,
+      autoTriggerEnabled: Boolean(launchpadData.autoTriggerEnabled),
+      autoRestoreOnExit: Boolean(launchpadData.autoRestoreOnExit),
+      enabledSteps: { ...launchpadData.enabledSteps },
+      activeSession: sess ? {
+        ...sess,
+        steps: sess.steps.map((s) => ({ ...s })),
+        activeReversibleCount,
+        revertedCount,
+        totalReclaimedMb: Number(totalReclaimedMb.toFixed(1))
+      } : null,
+      history: launchpadData.history.slice(0, 12),
+      runInFlight: launchpadRunning
+    };
+  };
   const schedulerRunEmitter = createEmitter();
 
   let appTheme = 'forged-carbon';
@@ -2848,6 +2970,241 @@ export function createWebElectronAPI() {
     getBootStartupImpact: async () => ({ available: false, reason: 'Preview mode (no Windows Event Log)', totalBootMs: null, entries: [] }),
     previewDebloaterChanges: async () => ({ success: true, count: 0, items: [] }),
     benchDiskUnbuffered: async () => ({ ok: false, unbuffered: true, error: 'Unavailable in preview mode.' }),
+
+    // Flagship: Pre-Game Launchpad with One-Click Auto-Restore
+    getLaunchpadState: async () => getLaunchpadPublicState(),
+    configureLaunchpad: async (patch = {}) => {
+      if (typeof patch.autoTriggerEnabled === 'boolean') launchpadData.autoTriggerEnabled = patch.autoTriggerEnabled;
+      if (typeof patch.autoRestoreOnExit === 'boolean') launchpadData.autoRestoreOnExit = patch.autoRestoreOnExit;
+      if (patch.enabledSteps && typeof patch.enabledSteps === 'object') {
+        launchpadData.enabledSteps = { ...launchpadData.enabledSteps, ...patch.enabledSteps };
+      }
+      savePreviewLaunchpad();
+      return { success: true, state: getLaunchpadPublicState() };
+    },
+    runLaunchpad: async (opts = {}) => {
+      if (launchpadRunning) return { success: false, error: 'Launchpad is already running.', state: getLaunchpadPublicState() };
+      launchpadRunning = true;
+      const triggerSource = opts?.triggerSource === 'auto-game-launch' ? 'auto-game-launch' : 'manual';
+      const isAuto = triggerSource === 'auto-game-launch';
+      const startedAt = Date.now();
+      const sessionId = `lp-${startedAt}`;
+      const steps = LAUNCHPAD_STEP_DEFS.map((d) => ({
+        ...d,
+        status: 'pending',
+        beforeLabel: '',
+        afterLabel: '',
+        savedLabel: '',
+        detail: '',
+        reverted: false,
+        revertedAt: null,
+        previousSnapshot: null,
+        durationMs: 0,
+        reclaimedMb: 0
+      }));
+      launchpadData.activeSession = {
+        sessionId,
+        startedAt: new Date(startedAt).toISOString(),
+        completedAt: null,
+        triggerSource,
+        gameName: typeof opts?.gameName === 'string' ? opts.gameName : '',
+        status: 'running',
+        readinessPercent: 0,
+        gameActiveDetected: isAuto,
+        activeStepId: null,
+        steps
+      };
+      const emit = (activeStepId) => {
+        const doneCount = steps.filter((s) => s.status === 'done' || s.status === 'skipped' || s.status === 'reverted').length;
+        launchpadData.activeSession.activeStepId = activeStepId;
+        launchpadData.activeSession.readinessPercent = Math.round((doneCount / steps.length) * 100);
+        launchpadEmitter.emit({
+          phase: launchpadData.activeSession.status,
+          sessionId,
+          activeStepId,
+          readinessPercent: launchpadData.activeSession.readinessPercent,
+          activeSession: getLaunchpadPublicState().activeSession
+        });
+      };
+      const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      try {
+        for (const step of steps) {
+          const enabled = launchpadData.enabledSteps[step.id] !== false;
+          if (!enabled && step.id !== 'anti_cheat_guard') {
+            step.status = 'skipped';
+            step.savedLabel = 'Disabled';
+            step.detail = 'Disabled in your Launchpad checklist.';
+            emit(step.id);
+            await pause(120);
+            continue;
+          }
+          step.status = 'running';
+          emit(step.id);
+          await pause(280);
+          if (step.id === 'anti_cheat_guard') {
+            step.status = 'done';
+            step.beforeLabel = isAuto ? 'Game Active' : 'Idle Desktop';
+            step.afterLabel = 'User-Mode Safe';
+            step.savedLabel = isAuto ? 'RAM Trim Guarded' : 'All Steps Safe';
+            step.detail = isAuto
+              ? 'Active game detected — automatic RAM/browser trimming skipped to stay anti-cheat safe.'
+              : 'No active game or anti-cheat conflict detected. Full pre-game preparation cleared.';
+          } else if (step.id === 'ram_headroom') {
+            if (isAuto) {
+              step.status = 'skipped';
+              step.beforeLabel = 'Game Running';
+              step.afterLabel = 'Untouched';
+              step.savedLabel = 'Anti-Cheat Safe';
+              step.detail = 'Skipped automatically while a game is active (zero mid-game RAM flushing policy).';
+            } else {
+              step.status = 'done';
+              step.reclaimedMb = 1638.4;
+              step.beforeLabel = '14.2 GB';
+              step.afterLabel = '12.6 GB';
+              step.savedLabel = '-1638 MB';
+              step.detail = 'Reclaimed stale background working sets without touching protected processes.';
+            }
+          } else if (step.id === 'browser_trim') {
+            if (isAuto) {
+              step.status = 'skipped';
+              step.beforeLabel = 'Game Running';
+              step.afterLabel = 'Untouched';
+              step.savedLabel = 'Anti-Cheat Safe';
+              step.detail = 'Skipped automatically while a game is active to keep foreground gameplay uninterrupted.';
+            } else {
+              step.status = 'done';
+              step.reclaimedMb = 1124.8;
+              step.beforeLabel = '3.87 GB';
+              step.afterLabel = '2.77 GB';
+              step.savedLabel = '-1125 MB';
+              step.detail = 'Trimmed 22 background browser process(es) with all tabs kept open.';
+            }
+          } else if (step.id === 'gaming_ultra') {
+            const prevActive = Boolean(gamingStatus?.active);
+            if (prevActive) {
+              step.status = 'done';
+              step.reversible = false;
+              step.beforeLabel = 'Gaming Ultra';
+              step.afterLabel = 'Already Engaged';
+              step.savedLabel = 'Active';
+              step.detail = 'Gaming Ultra Mode was already active before Launchpad ran.';
+            } else {
+              gamingStatus = buildGamingUltraSnapshot(true);
+              step.status = 'done';
+              step.reversible = true;
+              step.previousSnapshot = { gamingUltraActive: false, powerScheme: 'Balanced' };
+              step.beforeLabel = 'Balanced';
+              step.afterLabel = 'Gaming Ultra';
+              step.savedLabel = 'Reversible';
+              step.detail = 'Engaged Gaming Ultra power profile with original scheme saved for 1-click auto-restore.';
+            }
+          } else if (step.id === 'dns_preflight') {
+            step.status = 'done';
+            step.beforeLabel = '28 ms';
+            step.afterLabel = '19 ms';
+            step.savedLabel = '-9 ms';
+            step.detail = 'Active resolver: Cloudflare (Encrypted DoH active).';
+          } else if (step.id === 'focus_shield') {
+            step.status = 'done';
+            step.reversible = true;
+            step.previousSnapshot = { focusShieldActive: false };
+            step.beforeLabel = 'Normal Alerts';
+            step.afterLabel = 'Shield Active';
+            step.savedLabel = 'Reversible';
+            step.detail = 'Scheduled background sweeps paused cleanly until you exit or click Restore All.';
+          }
+          step.durationMs = 280;
+          emit(step.id);
+        }
+        launchpadData.activeSession.status = 'ready';
+        launchpadData.activeSession.completedAt = new Date().toISOString();
+        launchpadData.activeSession.readinessPercent = 100;
+        launchpadData.history = [{
+          sessionId,
+          startedAt: launchpadData.activeSession.startedAt,
+          endedAt: launchpadData.activeSession.completedAt,
+          triggerSource,
+          gameName: launchpadData.activeSession.gameName || '',
+          status: 'ready',
+          totalReclaimedMb: steps.reduce((acc, s) => acc + (s.reclaimedMb || 0), 0),
+          stepsDone: steps.filter((s) => s.status === 'done').length,
+          stepsSkipped: steps.filter((s) => s.status === 'skipped').length,
+          stepsReverted: 0
+        }, ...launchpadData.history].slice(0, 12);
+        savePreviewLaunchpad();
+        emit(null);
+        return { success: true, sessionId, state: getLaunchpadPublicState() };
+      } finally {
+        launchpadRunning = false;
+      }
+    },
+    revertLaunchpadStep: async (stepId) => {
+      const sess = launchpadData.activeSession;
+      if (!sess) return { success: false, error: 'No active session.', state: getLaunchpadPublicState() };
+      const step = sess.steps.find((s) => s.id === stepId);
+      if (!step || !step.reversible || step.status !== 'done' || step.reverted) {
+        return { success: false, error: 'Step is not active or not reversible.', state: getLaunchpadPublicState() };
+      }
+      if (stepId === 'gaming_ultra') {
+        gamingStatus = buildGamingUltraSnapshot(false);
+        step.detail = 'Restored Balanced power profile.';
+      } else if (stepId === 'focus_shield') {
+        step.detail = 'Background Focus Shield disengaged — normal maintenance schedule restored.';
+      }
+      step.reverted = true;
+      step.revertedAt = new Date().toISOString();
+      step.status = 'reverted';
+      step.savedLabel = 'Restored';
+      const remaining = sess.steps.filter((s) => s.reversible && s.status === 'done' && !s.reverted).length;
+      if (remaining === 0) sess.status = 'restored';
+      savePreviewLaunchpad();
+      launchpadEmitter.emit({
+        phase: sess.status,
+        sessionId: sess.sessionId,
+        activeStepId: null,
+        readinessPercent: sess.readinessPercent,
+        activeSession: getLaunchpadPublicState().activeSession
+      });
+      return { success: true, revertedStepId: stepId, state: getLaunchpadPublicState() };
+    },
+    revertLaunchpadAll: async (reason = 'manual-restore') => {
+      const sess = launchpadData.activeSession;
+      if (!sess) return { success: true, revertedCount: 0, state: getLaunchpadPublicState() };
+      let revertedCount = 0;
+      for (const step of [...sess.steps].reverse()) {
+        if (step.reversible && step.status === 'done' && !step.reverted) {
+          if (step.id === 'gaming_ultra') {
+            gamingStatus = buildGamingUltraSnapshot(false);
+            step.detail = 'Restored Balanced power profile.';
+          } else if (step.id === 'focus_shield') {
+            step.detail = 'Background Focus Shield disengaged — normal maintenance schedule restored.';
+          }
+          step.reverted = true;
+          step.revertedAt = new Date().toISOString();
+          step.status = 'reverted';
+          step.savedLabel = 'Restored';
+          revertedCount += 1;
+        }
+      }
+      sess.status = 'restored';
+      sess.restoredAt = new Date().toISOString();
+      sess.restoreReason = reason;
+      launchpadData.history = launchpadData.history.map((h) => (
+        h.sessionId === sess.sessionId
+          ? { ...h, status: 'restored', stepsReverted: sess.steps.filter((s) => s.reverted).length }
+          : h
+      ));
+      savePreviewLaunchpad();
+      launchpadEmitter.emit({
+        phase: 'restored',
+        sessionId: sess.sessionId,
+        activeStepId: null,
+        readinessPercent: 0,
+        activeSession: getLaunchpadPublicState().activeSession
+      });
+      return { success: true, revertedCount, state: getLaunchpadPublicState() };
+    },
+    onLaunchpadProgress: (cb) => launchpadEmitter.on(cb),
 
     // Floating Action Progress Widget (no-op in browser preview)
     updateProgressWidget: async () => ({ visible: false }),
