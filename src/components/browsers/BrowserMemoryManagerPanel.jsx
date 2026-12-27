@@ -48,7 +48,7 @@ export default function BrowserMemoryManagerPanel({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl chrono-well border border-white/[0.08]">
-            <MemoryStick className="h-5 w-5 text-[#ff5500]" />
+            <MemoryStick className="h-5 w-5 text-[var(--accent-text)]" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -121,7 +121,7 @@ export default function BrowserMemoryManagerPanel({
             checked={protectForeground}
             disabled={trimming}
             onChange={(e) => onToggleProtectForeground(e.target.checked)}
-            className="h-4 w-4 rounded accent-[#ff5500] cursor-pointer"
+            className="h-4 w-4 rounded accent-[var(--th-accent)] cursor-pointer"
           />
           <span>Protect active foreground window</span>
           <span className="text-[11px] text-slate-400 hidden md:inline">

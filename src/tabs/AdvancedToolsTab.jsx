@@ -11,6 +11,7 @@ import OrphanShortcutsPanel from '../components/tools/OrphanShortcutsPanel';
 import LargeFilesPanel from '../components/tools/LargeFilesPanel';
 import DuplicateHunterPanel from '../components/tools/DuplicateHunterPanel';
 import MaintenanceSchedulerPanel from '../components/tools/MaintenanceSchedulerPanel';
+import AutomationRulesPanel from '../components/tools/AutomationRulesPanel';
 import DiskVisualizerPanel from '../components/tools/DiskVisualizerPanel';
 import GameCapturesPanel from '../components/tools/GameCapturesPanel';
 
@@ -18,7 +19,7 @@ const DevCacheAndInstallersPanel = lazy(() => import('../components/tools/DevCac
 
 const SECTION_DEFAULT_SUBTAB = {
   storage: 'visualizer',
-  apps: 'scheduler',
+  apps: 'automation',
   wifi: 'wifi',
   all: 'wifi'
 };
@@ -36,9 +37,9 @@ export default function AdvancedToolsTab({
   const resolveValidSubTab = (candidate) => {
     const allowedByMode = {
       storage: ['visualizer', 'captures', 'largefiles', 'duplicates', 'shortcuts'],
-      apps: ['scheduler'],
+      apps: ['automation', 'scheduler'],
       wifi: ['wifi'],
-      all: ['wifi', 'visualizer', 'captures', 'shortcuts', 'largefiles', 'duplicates', 'scheduler']
+      all: ['wifi', 'visualizer', 'captures', 'shortcuts', 'largefiles', 'duplicates', 'automation', 'scheduler']
     };
     const allowed = allowedByMode[sectionMode] || allowedByMode.all;
     if (candidate && allowed.includes(candidate)) return candidate;
@@ -201,11 +202,12 @@ export default function AdvancedToolsTab({
 
   const allUtilityTabs = [
     { id: 'wifi', label: 'Wi-Fi Keys', icon: 'wifi', badge: `${wifiData.savedNetworks.length} SAVED` },
-    { id: 'visualizer', label: 'Space Visualizer', icon: 'storage', badge: 'SUNBURST' },
+    { id: 'visualizer', label: 'Space Visualizer', icon: 'space_sunburst', badge: 'SUNBURST' },
     { id: 'captures', label: 'Game Captures', icon: 'game_captures', badge: 'CLIPS' },
     { id: 'largefiles', label: 'Large Files', icon: 'largefiles', badge: storage.largeFiles.length > 0 ? `${storage.largeFiles.length}` : '>500MB' },
     { id: 'duplicates', label: 'Duplicate Hunter', icon: 'duplicates', badge: storage.duplicateGroups.length > 0 ? `${storage.duplicateGroups.length} SETS` : 'SHA-256' },
     { id: 'shortcuts', label: 'Orphans & Links', icon: 'shortcuts', badge: (storage.brokenShortcuts.length + storage.emptyDirs.length) > 0 ? `${storage.brokenShortcuts.length + storage.emptyDirs.length}` : 'READY' },
+    { id: 'automation', label: 'Automation Rules', icon: 'automation_rules', badge: 'IF → THEN' },
     { id: 'scheduler', label: 'Maintenance Scheduler', icon: 'scheduler', badge: scheduler.taskStatus.exists ? 'ACTIVE' : 'STANDBY' }
   ];
 
@@ -213,7 +215,7 @@ export default function AdvancedToolsTab({
     sectionMode === 'storage'
       ? allUtilityTabs.filter(t => ['visualizer', 'captures', 'largefiles', 'duplicates', 'shortcuts'].includes(t.id))
       : sectionMode === 'apps'
-      ? allUtilityTabs.filter(t => ['scheduler'].includes(t.id))
+      ? allUtilityTabs.filter(t => ['automation', 'scheduler'].includes(t.id))
       : sectionMode === 'wifi'
       ? allUtilityTabs.filter(t => t.id === 'wifi')
       : allUtilityTabs;
@@ -228,16 +230,16 @@ export default function AdvancedToolsTab({
         }
       : sectionMode === 'apps'
       ? {
-          icon: 'scheduler',
-          title: 'Apps & Automated Maintenance',
+          icon: 'automation_rules',
+          title: 'Automation Rules & Scheduler',
           badge: '2 UTILITIES',
-          desc: 'Browser extension permission security audit and Windows Task Scheduler automation.'
+          desc: 'Smart IF → THEN automation rules with anti-cheat guards, dry-run previews, undo log, and Windows Task Scheduler maintenance.'
         }
       : {
           icon: 'apps',
           title: 'Advanced System & Hardware Tools',
-          badge: '8 UTILITIES',
-          desc: 'Saved Wi-Fi key viewer, extension inspector, sunburst visualizer, game captures manager, large file eraser, SHA-256 duplicate hunter, and scheduler.'
+          badge: '9 UTILITIES',
+          desc: 'Saved Wi-Fi key viewer, extension inspector, sunburst visualizer, game captures manager, large file eraser, SHA-256 duplicate hunter, automation rules, and scheduler.'
         };
 
   return (
@@ -252,7 +254,7 @@ export default function AdvancedToolsTab({
                   <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                     {sectionMeta.title}
                   </h2>
-                  <span className="chrono-badge bg-[#ff5500]/15 text-[#ff661a] border border-[#ff5500]/40 font-mono rounded-full">
+                  <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                     {sectionMeta.badge}
                   </span>
                 </div>
@@ -366,6 +368,10 @@ export default function AdvancedToolsTab({
           onAbortScan={storage.handleAbortStorageScan}
           onPermanentDeleteFile={storage.handleDeleteFile}
         />
+      )}
+
+      {activeSubTab === 'automation' && (
+        <AutomationRulesPanel onLog={onLog} />
       )}
 
       {activeSubTab === 'scheduler' && (

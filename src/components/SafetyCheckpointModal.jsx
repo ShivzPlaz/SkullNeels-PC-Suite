@@ -50,13 +50,13 @@ export default function SafetyCheckpointModal({
       ref={dialogRef}
       closedby={isCreating ? 'none' : 'any'}
       aria-label="Safety Checkpoint Recommended"
-      className="sn-modal-dialog chrono-popover rounded-2xl max-w-md w-[min(28rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 overflow-hidden font-sans border-t-2 border-t-[#ff5500]/70 shadow-[0_24px_70px_rgba(0,0,0,0.92)] m-auto"
+      className="sn-modal-dialog chrono-popover rounded-2xl max-w-md w-[min(28rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 overflow-hidden font-sans border-t-2 border-t-[rgba(var(--th-accent-rgb),0.7)] shadow-[0_24px_70px_rgba(0,0,0,0.92)] m-auto"
     >
       <div className="flex flex-col max-h-[88vh]">
         {/* Header (Pinned) */}
         <div className="px-5 py-4 flex items-start justify-between border-b border-white/[0.08] shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#ff5500]/15 border border-[#ff5500]/40 flex items-center justify-center text-[#ff5500] shadow-[0_0_12px_rgba(255,85,0,0.25)] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[rgba(var(--th-accent-rgb),0.15)] border border-[rgba(var(--th-accent-rgb),0.4)] flex items-center justify-center text-[var(--accent-text)] shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.25)] shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -83,7 +83,7 @@ export default function SafetyCheckpointModal({
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
           <div className="chrono-well p-3.5 rounded-xl space-y-2 text-xs font-sans">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="text-[10px] font-mono font-bold text-[#ff5500] uppercase tracking-wider">
+              <span className="text-[10px] font-mono font-bold text-[var(--accent-text)] uppercase tracking-wider">
                 TARGET ACTION:
               </span>
               <span className="font-bold text-white text-xs">

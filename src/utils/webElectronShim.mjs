@@ -250,6 +250,124 @@ export function createWebElectronAPI() {
       runInFlight: launchpadRunning
     };
   };
+
+  const automationEmitter = createEmitter();
+  const AUTO_TRIGGER_TYPES = [
+    { id: 'game_launch', label: 'Game launches', description: 'Fires when a tracked game process starts (RAM trim auto-guarded).' },
+    { id: 'game_exit', label: 'Game exits', description: 'Fires when a tracked game session closes.' },
+    { id: 'idle_ac', label: 'PC idle on AC power', description: 'Fires after the system stays idle while plugged in.' },
+    { id: 'ram_threshold', label: 'System RAM crosses %', description: 'Fires when memory usage stays above your chosen threshold.' },
+    { id: 'browser_ram_threshold', label: 'Browser RAM crosses MB', description: 'Fires when open browsers exceed your chosen MB budget.' }
+  ];
+  const AUTO_ACTION_TYPES = [
+    { id: 'engage_gaming_ultra', label: 'Engage Gaming Ultra Mode', reversible: true, category: 'Power', description: 'Captures current power plan and engages Gaming Ultra.' },
+    { id: 'restore_defaults', label: 'Restore Defaults', reversible: false, category: 'Power', description: 'Reverts active Gaming Ultra and Focus Shield overrides.' },
+    { id: 'trim_idle_ram', label: 'Trim Idle RAM Safely', reversible: false, category: 'Memory', gameGuarded: true, description: 'Reclaims idle working sets (auto-skipped during active gameplay).' },
+    { id: 'trim_browsers', label: 'Trim Background Browsers', reversible: false, category: 'Browsers', gameGuarded: true, description: 'Trims idle Chromium & Gecko tab memory without closing tabs.' },
+    { id: 'switch_dns', label: 'Switch DNS Preset', reversible: true, category: 'Network', description: 'Switches active adapter DNS with original preset saved for undo.' },
+    { id: 'dns_latency_check', label: 'Run DNS Latency Check', reversible: false, category: 'Network', description: 'Read-only ping probe verifying resolver responsiveness.' },
+    { id: 'quick_clean_temp', label: 'Quick Clean Temp Cache', reversible: false, category: 'Cleanup', description: 'Safely sweeps stale user temp files with zero system file risk.' }
+  ];
+  const AUTO_TEMPLATES = [
+    {
+      templateId: 'tpl-competitive-launch',
+      name: 'Competitive Launch Boost',
+      description: 'Boosts power plan and verifies DNS latency whenever a game starts (zero mid-game RAM flush).',
+      trigger: { type: 'game_launch', gameName: '' },
+      actions: [{ type: 'engage_gaming_ultra' }, { type: 'dns_latency_check' }],
+      cooldownMinutes: 2
+    },
+    {
+      templateId: 'tpl-post-game-cooldown',
+      name: 'Post-Game Cool-Down',
+      description: 'Restores Balanced power and safely trims idle background RAM right after a game exits.',
+      trigger: { type: 'game_exit', gameName: '' },
+      actions: [{ type: 'restore_defaults' }, { type: 'trim_idle_ram' }],
+      cooldownMinutes: 2
+    },
+    {
+      templateId: 'tpl-browser-relief',
+      name: 'Heavy Browser Relief',
+      description: 'Trims background browser memory automatically when open tabs exceed 4 GB (skipped mid-game).',
+      trigger: { type: 'browser_ram_threshold', thresholdMb: 4096 },
+      actions: [{ type: 'trim_browsers' }],
+      cooldownMinutes: 15
+    },
+    {
+      templateId: 'tpl-idle-ac-refresh',
+      name: 'Idle AC Refresh',
+      description: 'Sweeps stale temp files and trims idle RAM after 15 minutes idle on AC power.',
+      trigger: { type: 'idle_ac', idleMinutes: 15 },
+      actions: [{ type: 'quick_clean_temp' }, { type: 'trim_idle_ram' }],
+      cooldownMinutes: 60
+    }
+  ];
+  const AUTO_ACTION_MAP = new Map(AUTO_ACTION_TYPES.map((a) => [a.id, a]));
+
+  const loadPreviewAutomation = () => {
+    const nowIso = new Date().toISOString();
+    const defaults = {
+      version: 1,
+      paused: false,
+      rules: [
+        {
+          id: 'rule-seed-launch',
+          name: 'Competitive Launch Boost',
+          description: 'Boosts power plan and checks DNS latency when a game launches.',
+          enabled: true,
+          trigger: { type: 'game_launch', gameName: '' },
+          actions: [{ type: 'engage_gaming_ultra' }, { type: 'dns_latency_check' }],
+          cooldownMinutes: 2,
+          lastRunAt: null,
+          runCount: 0,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        },
+        {
+          id: 'rule-seed-browser',
+          name: 'Heavy Browser Relief',
+          description: 'Trims idle background browser memory when tabs exceed 4 GB.',
+          enabled: true,
+          trigger: { type: 'browser_ram_threshold', thresholdMb: 4096 },
+          actions: [{ type: 'trim_browsers' }],
+          cooldownMinutes: 15,
+          lastRunAt: null,
+          runCount: 0,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        }
+      ],
+      executionLog: []
+    };
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('sn_automation_rules_v1') : null;
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaults,
+        ...parsed,
+        rules: Array.isArray(parsed?.rules) ? parsed.rules : defaults.rules,
+        executionLog: Array.isArray(parsed?.executionLog) ? parsed.executionLog.slice(0, 60) : []
+      };
+    } catch {
+      return defaults;
+    }
+  };
+
+  let autoData = loadPreviewAutomation();
+  const savePreviewAutomation = () => {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('sn_automation_rules_v1', JSON.stringify(autoData));
+    } catch {}
+  };
+  const getAutomationPublicState = () => ({
+    paused: Boolean(autoData.paused),
+    rules: autoData.rules.map((r) => ({ ...r, trigger: { ...r.trigger }, actions: r.actions.map((a) => ({ ...a })) })),
+    executionLog: autoData.executionLog.map((e) => ({ ...e, steps: (e.steps || []).map((s) => ({ ...s })) })),
+    triggerTypes: AUTO_TRIGGER_TYPES,
+    actionTypes: AUTO_ACTION_TYPES,
+    starterTemplates: AUTO_TEMPLATES
+  });
   const schedulerRunEmitter = createEmitter();
 
   let appTheme = 'forged-carbon';
@@ -315,7 +433,14 @@ export function createWebElectronAPI() {
       ping: false
     },
     enablePerAppBandwidth: false,
-    visualMode: 'full_3d',
+    visualMode: (() => {
+      try {
+        const stored = globalThis.localStorage?.getItem('skullneel_visual_mode');
+        return stored === 'full_3d' || stored === 'lite' || stored === 'reduced_motion' ? stored : 'full_3d';
+      } catch {
+        return 'full_3d';
+      }
+    })(),
     hibernateWindowInTray: false,
     autoCheckUpdatesWeekly: true
   };
@@ -3205,6 +3330,170 @@ export function createWebElectronAPI() {
       return { success: true, revertedCount, state: getLaunchpadPublicState() };
     },
     onLaunchpadProgress: (cb) => launchpadEmitter.on(cb),
+
+    // Smart Automation Rules Builder (IF -> THEN)
+    getAutomationState: async () => getAutomationPublicState(),
+    configureAutomation: async (patch = {}) => {
+      if (typeof patch.paused === 'boolean') autoData.paused = patch.paused;
+      savePreviewAutomation();
+      const st = getAutomationPublicState();
+      automationEmitter.emit(st);
+      return { success: true, state: st };
+    },
+    saveAutomationRule: async (raw) => {
+      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.actions) || raw.actions.length === 0) {
+        return { success: false, error: 'Select at least one THEN action.', state: getAutomationPublicState() };
+      }
+      const nowIso = new Date().toISOString();
+      const existing = raw.id ? autoData.rules.find((r) => r.id === raw.id) : null;
+      const next = {
+        id: existing?.id || raw.id || `rule-${Math.random().toString(16).slice(2, 10)}`,
+        name: String(raw.name || 'Untitled Rule').trim().slice(0, 80),
+        description: String(raw.description || '').trim().slice(0, 180),
+        enabled: raw.enabled !== undefined ? Boolean(raw.enabled) : true,
+        trigger: { ...raw.trigger },
+        actions: raw.actions.map((a) => ({ ...a })),
+        cooldownMinutes: Number.isFinite(Number(raw.cooldownMinutes)) ? Math.max(0, Math.min(240, Math.round(Number(raw.cooldownMinutes)))) : 10,
+        lastRunAt: existing?.lastRunAt || null,
+        runCount: existing?.runCount || 0,
+        createdAt: existing?.createdAt || nowIso,
+        updatedAt: nowIso
+      };
+      autoData.rules = existing
+        ? autoData.rules.map((r) => (r.id === existing.id ? next : r))
+        : [next, ...autoData.rules];
+      savePreviewAutomation();
+      const st = getAutomationPublicState();
+      automationEmitter.emit(st);
+      return { success: true, rule: next, state: st };
+    },
+    deleteAutomationRule: async (ruleId) => {
+      autoData.rules = autoData.rules.filter((r) => r.id !== ruleId);
+      savePreviewAutomation();
+      const st = getAutomationPublicState();
+      automationEmitter.emit(st);
+      return { success: true, deletedId: ruleId, state: st };
+    },
+    dryRunAutomationRule: async (ruleOrId, ctx = {}) => {
+      const target = typeof ruleOrId === 'string'
+        ? autoData.rules.find((r) => r.id === ruleOrId)
+        : ruleOrId;
+      if (!target) return { success: false, error: 'Rule not found.' };
+      const gameActive = Boolean(ctx?.gameActive) || target.trigger?.type === 'game_launch';
+      const steps = (target.actions || []).map((a) => {
+        const meta = AUTO_ACTION_MAP.get(a.type) || { label: a.type, reversible: false, gameGuarded: false };
+        const guarded = Boolean(meta.gameGuarded && gameActive);
+        return {
+          type: a.type,
+          label: a.type === 'switch_dns' ? `${meta.label} (${String(a.preset || 'cloudflare').toUpperCase()})` : meta.label,
+          verdict: guarded ? 'skipped_guarded' : 'will_run',
+          reversible: Boolean(meta.reversible && !guarded),
+          reason: guarded
+            ? 'Anti-cheat safe: RAM/browser trim is automatically skipped while a game is active.'
+            : meta.reversible
+              ? 'Captures previous value first so this change can be undone in 1 click.'
+              : 'Safe non-destructive user-mode operation.'
+        };
+      });
+      return {
+        success: true,
+        preview: {
+          ruleId: target.id || 'draft',
+          ruleName: target.name || 'Draft Rule',
+          trigger: target.trigger,
+          gameActive,
+          willRunCount: steps.filter((s) => s.verdict === 'will_run').length,
+          guardedSkipCount: steps.filter((s) => s.verdict === 'skipped_guarded').length,
+          reversibleCount: steps.filter((s) => s.reversible).length,
+          steps
+        }
+      };
+    },
+    runAutomationRule: async (ruleId, ctx = {}) => {
+      const rule = autoData.rules.find((r) => r.id === ruleId);
+      if (!rule) return { success: false, error: 'Rule not found.', state: getAutomationPublicState() };
+      const gameActive = Boolean(ctx?.gameActive) || rule.trigger?.type === 'game_launch';
+      const steps = [];
+      let anyRev = false;
+      for (const act of rule.actions || []) {
+        const meta = AUTO_ACTION_MAP.get(act.type) || { label: act.type, reversible: false, gameGuarded: false };
+        if (meta.gameGuarded && gameActive) {
+          steps.push({ type: act.type, label: meta.label, status: 'skipped', summary: 'Skipped automatically while a game is active (anti-cheat safe).', reversible: false, undone: false });
+          continue;
+        }
+        if (act.type === 'engage_gaming_ultra') {
+          gamingStatus = buildGamingUltraSnapshot(true);
+          anyRev = true;
+          steps.push({ type: act.type, label: meta.label, status: 'done', summary: 'Balanced → Gaming Ultra', reversible: true, undone: false, previousSnapshot: { gamingUltraActive: false, powerScheme: 'Balanced' } });
+        } else if (act.type === 'restore_defaults') {
+          gamingStatus = buildGamingUltraSnapshot(false);
+          steps.push({ type: act.type, label: meta.label, status: 'done', summary: 'Restored Balanced power defaults.', reversible: false, undone: false });
+        } else if (act.type === 'trim_idle_ram') {
+          steps.push({ type: act.type, label: meta.label, status: 'done', summary: 'Reclaimed 1420 MB idle working set.', reversible: false, undone: false });
+        } else if (act.type === 'trim_browsers') {
+          steps.push({ type: act.type, label: meta.label, status: 'done', summary: 'Trimmed 1125 MB across background browsers.', reversible: false, undone: false });
+        } else if (act.type === 'switch_dns') {
+          const preset = String(act.preset || 'cloudflare').toUpperCase();
+          anyRev = true;
+          steps.push({ type: act.type, label: `${meta.label} (${preset})`, status: 'done', summary: `System DHCP → ${preset}`, reversible: true, undone: false, previousSnapshot: { presetId: 'dhcp', presetName: 'System DHCP' } });
+        } else if (act.type === 'dns_latency_check') {
+          steps.push({ type: act.type, label: meta.label, status: 'done', summary: 'Cloudflare responded (19 ms).', reversible: false, undone: false });
+        } else if (act.type === 'quick_clean_temp') {
+          steps.push({ type: act.type, label: meta.label, status: 'done', summary: 'Swept 342 MB stale temp files.', reversible: false, undone: false });
+        }
+      }
+      const logEntry = {
+        id: `log-${Math.random().toString(16).slice(2, 10)}`,
+        ruleId: rule.id,
+        ruleName: rule.name,
+        triggerSource: gameActive ? 'game_launch' : 'manual',
+        gameActive,
+        timestamp: new Date().toISOString(),
+        steps,
+        reversible: anyRev,
+        undone: false,
+        undoneAt: null
+      };
+      autoData.rules = autoData.rules.map((r) => (r.id === rule.id ? { ...r, lastRunAt: logEntry.timestamp, runCount: (r.runCount || 0) + 1 } : r));
+      autoData.executionLog = [logEntry, ...autoData.executionLog].slice(0, 60);
+      savePreviewAutomation();
+      const st = getAutomationPublicState();
+      automationEmitter.emit(st);
+      return { success: true, logEntry, state: st };
+    },
+    undoAutomationExecution: async (logId) => {
+      const entry = autoData.executionLog.find((e) => e.id === logId);
+      if (!entry || !entry.reversible || entry.undone) {
+        return { success: false, error: 'Nothing reversible to undo.', state: getAutomationPublicState() };
+      }
+      let revertedCount = 0;
+      for (const s of [...entry.steps].reverse()) {
+        if (!s.reversible || s.undone) continue;
+        if (s.type === 'engage_gaming_ultra') {
+          gamingStatus = buildGamingUltraSnapshot(false);
+          s.summary = 'Restored Balanced.';
+        } else if (s.type === 'switch_dns') {
+          s.summary = 'Restored System DHCP.';
+        }
+        s.undone = true;
+        s.status = 'reverted';
+        revertedCount += 1;
+      }
+      entry.undone = true;
+      entry.undoneAt = new Date().toISOString();
+      savePreviewAutomation();
+      const st = getAutomationPublicState();
+      automationEmitter.emit(st);
+      return { success: true, revertedCount, state: st };
+    },
+    clearAutomationLog: async () => {
+      autoData.executionLog = [];
+      savePreviewAutomation();
+      const st = getAutomationPublicState();
+      automationEmitter.emit(st);
+      return { success: true, state: st };
+    },
+    onAutomationUpdated: (cb) => automationEmitter.on(cb),
 
     // Floating Action Progress Widget (no-op in browser preview)
     updateProgressWidget: async () => ({ visible: false }),

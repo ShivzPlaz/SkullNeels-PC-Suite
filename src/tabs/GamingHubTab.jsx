@@ -14,7 +14,7 @@ const WorkProfilesPanel = lazy(() => import('../components/profiles/WorkProfiles
 
 const GAMING_SUBTABS = [
   { id: 'launchpad', label: 'Pre-Game Launchpad', icon: 'launchpad', badge: 'FLAGSHIP' },
-  { id: 'ultra', label: 'Gaming Ultra Mode', icon: 'gaming', badge: 'BOOST' },
+  { id: 'ultra', label: 'Gaming Ultra Mode', icon: 'ultra_bolt', badge: 'BOOST' },
   { id: 'hudstyles', label: 'In-Game HUD & Overlay', icon: 'rig_studio_3d', badge: 'STUDIO' },
   { id: 'framepacing', label: 'Frame Pacing & Lows', icon: 'frame_pacing', badge: '1% LOW' },
   { id: 'profiles', label: 'Game Profiles & Auto-Switch', icon: 'game_profiles', badge: 'EXE' },
@@ -68,7 +68,7 @@ export default function GamingHubTab({
               <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                 Gaming Hub, Launchpad &amp; Rig Benchmark
               </h2>
-              <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40 font-mono">
+              <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                 ALL GAMING CONFIGS
               </span>
             </div>

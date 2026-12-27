@@ -166,7 +166,7 @@ export default function RigBenchmarkPanel({ onLog }) {
           <div className="chrono-well rounded-xl p-4 space-y-1.5">
             <div className="flex items-center justify-between text-[10px] uppercase text-slate-400">
               <span>Overall Suite Score</span>
-              <Gauge className="w-4 h-4 text-[#ff661a]" />
+              <Gauge className="w-4 h-4 text-[var(--accent-text)]" />
             </div>
             <div className="text-2xl font-black text-white">
               {latest ? latest.overallScore.toLocaleString() : '--'}

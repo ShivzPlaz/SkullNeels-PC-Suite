@@ -177,7 +177,7 @@ export default function BrowserExtensionsPanel({ onLog }) {
               onClick={() => setRiskFilter(id)}
               className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
                 riskFilter === id
-                  ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-white'
+                  ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-white'
                   : 'chrono-well border-white/10 text-slate-400 hover:text-white'
               }`}
             >

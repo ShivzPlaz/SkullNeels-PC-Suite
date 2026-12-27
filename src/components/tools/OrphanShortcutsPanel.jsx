@@ -40,7 +40,7 @@ export default function OrphanShortcutsPanel({
               disabled={isScanningShortcuts}
               className="px-4 py-2 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 transition cursor-pointer flex items-center space-x-1.5"
             >
-              {isScanningShortcuts ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" /> : <Search className="w-3.5 h-3.5" />}
+              {isScanningShortcuts ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <Search className="w-3.5 h-3.5" />}
               <span>{isScanningShortcuts ? 'SCANNING...' : 'SCAN ORPHANS'}</span>
             </button>
 
@@ -136,7 +136,7 @@ export default function OrphanShortcutsPanel({
           label: isScanningShortcuts ? 'SCANNING...' : 'SCAN ORPHANS',
           onClick: onScanShortcuts,
           disabled: isScanningShortcuts,
-          icon: isScanningShortcuts ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" /> : <Search className="w-3.5 h-3.5" />
+          icon: isScanningShortcuts ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <Search className="w-3.5 h-3.5" />
         }}
         primaryAction={{
           label: isCleaningShortcuts ? 'CLEANING...' : `CLEAN ALL (${emptyDirs.length + brokenShortcuts.length})`,

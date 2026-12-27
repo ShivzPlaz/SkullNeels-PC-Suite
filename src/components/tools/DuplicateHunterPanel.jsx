@@ -208,7 +208,7 @@ export default function DuplicateHunterPanel({
                   <span className="text-[10px] text-slate-400">
                     {(group.algorithm || 'SHA-256').toUpperCase()}: <strong className="text-cyan-400">{group.hash.slice(0, 14)}...</strong>
                   </span>
-                  <span className="text-[10px] font-bold text-[#ff661a] bg-[#ff5500]/10 px-2 py-0.5 rounded border border-[#ff5500]/30">
+                  <span className="text-[10px] font-bold text-[var(--accent-text)] bg-[rgba(var(--th-accent-rgb),0.1)] px-2 py-0.5 rounded border border-[rgba(var(--th-accent-rgb),0.3)]">
                     {group.files.length} COPIES • {group.sizeMB} MB EACH
                   </span>
                 </div>
@@ -225,9 +225,9 @@ export default function DuplicateHunterPanel({
                           disabled={fIdx === 0}
                           onClick={() => toggleSelect(f.path)}
                           aria-label={`Select duplicate ${f.name}`}
-                          className={`shrink-0 ${fIdx === 0 ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer text-[#ff5500]'}`}
+                          className={`shrink-0 ${fIdx === 0 ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer text-[var(--accent-text)]'}`}
                         >
-                          {isChecked ? <CheckSquare className="w-4 h-4 text-[#ff5500]" /> : <Square className="w-4 h-4 text-slate-600" />}
+                          {isChecked ? <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" /> : <Square className="w-4 h-4 text-slate-600" />}
                         </button>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center space-x-2">

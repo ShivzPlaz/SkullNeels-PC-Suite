@@ -27,11 +27,11 @@ export default function StickyActionBar({
     <div
       role="region"
       aria-label="Selection actions"
-      className={`sticky bottom-0 z-30 mt-3 rounded-2xl chrono-plate border border-white/[0.14] border-t-2 border-t-[#ff5500]/55 px-4 py-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] flex flex-wrap items-center justify-between gap-3 ${className}`}
+      className={`sticky bottom-0 z-30 mt-3 rounded-2xl chrono-plate border border-white/[0.14] border-t-2 border-t-[rgba(var(--th-accent-rgb),0.55)] px-4 py-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] flex flex-wrap items-center justify-between gap-3 ${className}`}
     >
       {/* Left: Live selection summary */}
       <div className="flex items-center gap-2.5 min-w-0">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ff5500]/15 border border-[#ff5500]/45 text-xs font-mono font-extrabold text-[#ff7029] whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[rgba(var(--th-accent-rgb),0.15)] border border-[rgba(var(--th-accent-rgb),0.45)] text-xs font-mono font-extrabold text-[var(--accent-text)] whitespace-nowrap">
           <CheckSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>
             {countNum}

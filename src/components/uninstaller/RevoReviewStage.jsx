@@ -56,7 +56,7 @@ export default function RevoReviewStage({
             onClick={() => setLeftoverViewTab('registry')}
             className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center space-x-1.5 cursor-pointer ${
               leftoverViewTab === 'registry'
-                ? 'bg-[#ff5500]/20 border border-[#ff5500]/70 text-[#ff7733]'
+                ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[rgba(var(--th-accent-rgb),0.7)] text-[var(--accent-text)]'
                 : 'chrono-btn-subtle text-slate-400 hover:text-white'
             }`}
           >
@@ -69,7 +69,7 @@ export default function RevoReviewStage({
             onClick={() => setLeftoverViewTab('files')}
             className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center space-x-1.5 cursor-pointer ${
               leftoverViewTab === 'files'
-                ? 'bg-[#ff5500]/20 border border-[#ff5500]/70 text-[#ff7733]'
+                ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[rgba(var(--th-accent-rgb),0.7)] text-[var(--accent-text)]'
                 : 'chrono-btn-subtle text-slate-400 hover:text-white'
             }`}
           >
@@ -108,21 +108,21 @@ export default function RevoReviewStage({
               <label
                 key={item.id}
                 className={`p-3 rounded-xl border flex items-start space-x-3 cursor-pointer transition ${
-                  item.checked ? 'bg-[#ff5500]/10 border-[#ff5500]/45' : 'chrono-well opacity-70'
+                  item.checked ? 'bg-[rgba(var(--th-accent-rgb),0.1)] border-[rgba(var(--th-accent-rgb),0.45)]' : 'chrono-well opacity-70'
                 }`}
               >
                 <input
                   type="checkbox"
                   checked={item.checked}
                   onChange={() => onToggleRegItem(item.id)}
-                  className="mt-1 accent-[#ff5500] w-4 h-4 shrink-0 cursor-pointer"
+                  className="mt-1 accent-[var(--th-accent)] w-4 h-4 shrink-0 cursor-pointer"
                 />
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] font-bold bg-black/70 text-cyan-300 border border-cyan-500/30 px-1.5 py-0.5 rounded">
                       {item.hive} • {item.kind}
                     </span>
-                    <span className="text-[10px] font-bold text-[#ff7733]">
+                    <span className="text-[10px] font-bold text-[var(--accent-text)]">
                       {item.reason}
                     </span>
                   </div>
@@ -153,7 +153,7 @@ export default function RevoReviewStage({
               <div
                 key={item.id}
                 className={`p-3 rounded-xl border flex items-start justify-between gap-2 transition ${
-                  item.checked ? 'bg-[#ff5500]/10 border-[#ff5500]/45' : 'chrono-well opacity-70'
+                  item.checked ? 'bg-[rgba(var(--th-accent-rgb),0.1)] border-[rgba(var(--th-accent-rgb),0.45)]' : 'chrono-well opacity-70'
                 }`}
               >
                 <label className="flex items-start space-x-3 min-w-0 flex-1 cursor-pointer">
@@ -161,7 +161,7 @@ export default function RevoReviewStage({
                     type="checkbox"
                     checked={item.checked}
                     onChange={() => onToggleFileItem(item.id)}
-                    className="mt-1 accent-[#ff5500] w-4 h-4 shrink-0 cursor-pointer"
+                    className="mt-1 accent-[var(--th-accent)] w-4 h-4 shrink-0 cursor-pointer"
                   />
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -169,7 +169,7 @@ export default function RevoReviewStage({
                         {item.kind}
                       </span>
                       <span className="text-[10px] text-slate-300">{item.reason}</span>
-                      <span className="text-[10px] font-bold text-[#ff661a]">
+                      <span className="text-[10px] font-bold text-[var(--accent-text)]">
                         ({item.itemCount} item{item.itemCount === 1 ? '' : 's'} • {item.sizeMB} MB)
                       </span>
                     </div>

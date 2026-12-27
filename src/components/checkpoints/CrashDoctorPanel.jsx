@@ -93,7 +93,7 @@ export default function CrashDoctorPanel({ onLog }) {
               runAnalysis(next);
             }}
             aria-label="Crash Doctor lookback window"
-            className="bg-[#07090e] border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-[#ff5500]"
+            className="bg-[#07090e] border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-[var(--th-accent)]"
           >
             <option value={7}>Last 7 Days</option>
             <option value={30}>Last 30 Days</option>

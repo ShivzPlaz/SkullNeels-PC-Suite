@@ -159,7 +159,7 @@ export default function DecisionsTriagePanel({ onSelectTab, onLog }) {
                 onClick={() => applyPreset(preset)}
                 className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono font-bold transition cursor-pointer border ${
                   isSelected
-                    ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-white'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-white'
                     : 'chrono-btn-subtle border-white/15 text-slate-300 hover:text-white'
                 }`}
               >

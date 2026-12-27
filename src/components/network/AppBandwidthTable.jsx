@@ -28,7 +28,7 @@ export default function AppBandwidthTable({
             type="checkbox"
             checked={Boolean(enablePerAppBandwidth)}
             onChange={onTogglePerAppBandwidth}
-            className="w-4 h-4 accent-[#ff5500] rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ff5500] focus-visible:outline-offset-2"
+            className="w-4 h-4 accent-[var(--th-accent)] rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--th-accent)] focus-visible:outline-offset-2"
           />
           <Icon3D name="network" size={18} active={Boolean(enablePerAppBandwidth)} className="shrink-0" />
           <span className="text-xs font-extrabold text-white uppercase tracking-wider">
@@ -113,9 +113,9 @@ export default function AppBandwidthTable({
                           type="button"
                           aria-description="Sortable"
                           onClick={() => onSortAppBw(col.key, col.label)}
-                          className={`w-full min-h-[32px] px-3 py-1.5 flex items-center gap-1.5 hover:text-white hover:bg-white/[0.04] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ff5500] focus-visible:outline-offset-[-2px] ${
+                          className={`w-full min-h-[32px] px-3 py-1.5 flex items-center gap-1.5 hover:text-white hover:bg-white/[0.04] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--th-accent)] focus-visible:outline-offset-[-2px] ${
                             col.align === 'right' ? 'justify-end' : 'justify-start'
-                          } ${isSorted ? 'text-[#ff7029] font-extrabold' : 'text-slate-400 font-bold'}`}
+                          } ${isSorted ? 'text-[var(--accent-text)] font-extrabold' : 'text-slate-400 font-bold'}`}
                         >
                           <span>{col.label}</span>
                           <ArrowUpDown className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
@@ -161,7 +161,7 @@ export default function AppBandwidthTable({
                         </td>
                         <td className="px-3 py-2 text-right text-slate-400">{row.pid}</td>
                         <td className="px-3 py-2 text-right text-[#22f3c4] font-bold">{row.downFormattedText}</td>
-                        <td className="px-3 py-2 text-right text-[#ff7029] font-bold">{row.upFormattedText}</td>
+                        <td className="px-3 py-2 text-right text-[var(--accent-text)] font-bold">{row.upFormattedText}</td>
                         <td className="px-3 py-2 text-right text-slate-200">{row.sessionTotalText}</td>
                         <td className="px-3 py-2 text-right">
                           {isProtected ? (

@@ -164,7 +164,7 @@ export default React.memo(function ChronoGaugeCard({
   valueText = '0%',
   subLabel = '',
   percent = 0,
-  accentColor = '#ff661a',
+  accentColor = null,
   actionLabel = null,
   secondaryPill = null,
   onAction = null,

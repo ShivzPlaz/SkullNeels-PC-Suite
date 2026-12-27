@@ -54,7 +54,7 @@ export default function RevoCompleteStage({
         </div>
         <div className="chrono-well p-3 rounded-xl">
           <div className="text-[10px] text-slate-500">DISK RECLAIMED</div>
-          <div className="font-extrabold text-[#ff661a] mt-1">
+          <div className="font-extrabold text-[var(--accent-text)] mt-1">
             {deleteResult?.deletedFileCount ?? 0} Paths ({deleteResult?.freedMB ?? 0} MB)
           </div>
         </div>

@@ -194,13 +194,13 @@ export default function UpdateModal({
       ref={dialogRef}
       closedby={downloading ? 'none' : 'any'}
       aria-labelledby="update-modal-title"
-      className="sn-modal-dialog chrono-popover rounded-2xl w-[min(46rem,calc(100vw-2rem))] max-h-[min(44rem,calc(100vh-3rem))] border-t-2 border-t-[#ff5500] p-0 text-slate-100 overflow-hidden shadow-2xl m-auto"
+      className="sn-modal-dialog chrono-popover rounded-2xl w-[min(46rem,calc(100vw-2rem))] max-h-[min(44rem,calc(100vh-3rem))] border-t-2 border-t-[var(--th-accent)] p-0 text-slate-100 overflow-hidden shadow-2xl m-auto"
     >
       <div className="flex flex-col max-h-[min(44rem,calc(100vh-3rem))] font-sans">
         {/* Header */}
         <div className="px-5 py-4 border-b border-white/[0.08] chrono-well flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#ff5500]/15 border border-[#ff5500]/45 flex items-center justify-center text-[#ff661a] shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[rgba(var(--th-accent-rgb),0.15)] border border-[rgba(var(--th-accent-rgb),0.45)] flex items-center justify-center text-[var(--accent-text)] shrink-0">
               <Icon3D name="suite_update" size={24} active />
             </div>
             <div className="min-w-0">
@@ -240,7 +240,7 @@ export default function UpdateModal({
                 type="checkbox"
                 checked={Boolean(autoCheckUpdatesWeekly)}
                 onChange={(e) => onToggleWeeklyCheck?.(e.target.checked)}
-                className="w-4 h-4 accent-[#ff5500] rounded cursor-pointer"
+                className="w-4 h-4 accent-[var(--th-accent)] rounded cursor-pointer"
               />
               <span>
                 Weekly stable update check <span className="text-slate-400 font-mono text-[10.5px]">(notify only — never auto-downloads)</span>
@@ -253,7 +253,7 @@ export default function UpdateModal({
               disabled={checking || downloading}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 hover:text-white transition cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin text-[#ff661a]' : ''}`} aria-hidden="true" />
+              <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin text-[var(--accent-text)]' : ''}`} aria-hidden="true" />
               <span>{checking ? 'CHECKING...' : 'CHECK UPDATES'}</span>
             </button>
           </div>
@@ -333,7 +333,7 @@ export default function UpdateModal({
                     <span className="text-sm font-extrabold text-white">
                       Update Available: v{availableUpdate.version}
                     </span>
-                    <span className="chrono-badge bg-[#ff5500]/15 text-[#ff7029] border border-[#ff5500]/45">
+                    <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.45)]">
                       STABLE RELEASE
                     </span>
                   </div>
@@ -377,7 +377,7 @@ export default function UpdateModal({
                   <div className="space-y-3 text-xs">
                     {parsedNotes.changes.length > 0 && (
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-[10.5px] font-mono font-bold text-[#ff7029] uppercase">
+                        <div className="flex items-center gap-1.5 text-[10.5px] font-mono font-bold text-[var(--accent-text)] uppercase">
                           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>What Changed</span>
                         </div>
@@ -445,7 +445,7 @@ export default function UpdateModal({
                         ? 'Launching Verified Setup & Restarting...'
                         : `Downloading ${downloadProgress.fileName || 'Setup'}...`}
                     </span>
-                    <span className="text-[#ff7029] font-bold shrink-0">
+                    <span className="text-[var(--accent-text)] font-bold shrink-0">
                       {downloadProgress.percent || 0}%
                       {downloadProgress.totalBytes > 0
                         ? ` (${formatBytesShort(downloadProgress.receivedBytes)} / ${formatBytesShort(downloadProgress.totalBytes)})`
@@ -455,7 +455,7 @@ export default function UpdateModal({
                   <progress
                     value={downloadProgress.percent || 0}
                     max={100}
-                    className="w-full h-2 rounded-full overflow-hidden accent-[#ff5500]"
+                    className="w-full h-2 rounded-full overflow-hidden accent-[var(--th-accent)]"
                   />
                   {downloadProgress.phase === 'installing' && (
                     <p className="text-[11px] text-slate-300 leading-relaxed">

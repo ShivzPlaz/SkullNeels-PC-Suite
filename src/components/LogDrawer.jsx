@@ -17,11 +17,11 @@ export default function LogDrawer({ isOpen, onClose, logs, onClearLogs }) {
       {/* Console Bar */}
       <div className="h-10 bg-[#0b0f17]/90 px-4 flex items-center justify-between border-b border-white/[0.08]">
         <div className="flex items-center space-x-2.5">
-          <Terminal className="w-4 h-4 text-[#ff661a]" />
+          <Terminal className="w-4 h-4 text-[var(--accent-text)]" />
           <span className="text-xs font-extrabold text-white tracking-widest uppercase">
             SKULLNEEL'S PC SUITE // EXECUTION STREAM
           </span>
-          <span className="text-[10px] bg-black/60 text-[#ff5500] border border-[#ff5500]/30 px-2 py-0.5 rounded font-bold">
+          <span className="text-[10px] bg-black/60 text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.3)] px-2 py-0.5 rounded font-bold">
             {logs.length} RECORDS
           </span>
         </div>
@@ -79,7 +79,7 @@ export default function LogDrawer({ isOpen, onClose, logs, onClearLogs }) {
                   <div className="flex items-center space-x-2">
                     <span className="font-bold text-white">{typeof log.title === 'object' ? JSON.stringify(log.title) : log.title}</span>
                     {log.command && (
-                      <span className="text-[10px] bg-black/80 text-[#ff5500] border border-[#ff5500]/30 px-1.5 py-0.2 rounded font-mono">
+                      <span className="text-[10px] bg-black/80 text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.3)] px-1.5 py-0.2 rounded font-mono">
                         {typeof log.command === 'object' ? JSON.stringify(log.command) : log.command}
                       </span>
                     )}

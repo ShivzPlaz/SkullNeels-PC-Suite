@@ -117,14 +117,14 @@ export default function RevoUninstallerModal({
       ref={dialogRef}
       closedby={isBusy ? 'none' : 'any'}
       aria-label={`Uninstall ${app.name}`}
-      className="sn-modal-dialog chrono-plate rounded-2xl max-w-4xl w-[min(56rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 shadow-[0_30px_90px_rgba(0,0,0,0.96)] border-t border-t-[#ff5500]/65 overflow-hidden font-sans m-auto"
+      className="sn-modal-dialog chrono-plate rounded-2xl max-w-4xl w-[min(56rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 shadow-[0_30px_90px_rgba(0,0,0,0.96)] border-t border-t-[rgba(var(--th-accent-rgb),0.65)] overflow-hidden font-sans m-auto"
     >
       <div className="flex flex-col max-h-[88vh]">
 
         {/* TOP HEADER */}
         <div className="px-5 py-4 border-b border-white/[0.08] bg-black/35 flex items-start justify-between gap-3 shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-black/60 border border-[#ff5500]/50 flex items-center justify-center text-[#ff661a] shadow-[0_0_16px_rgba(255,85,0,0.3)] shrink-0 overflow-hidden p-1.5">
+            <div className="w-10 h-10 rounded-xl bg-black/60 border border-[rgba(var(--th-accent-rgb),0.5)] flex items-center justify-center text-[var(--accent-text)] shadow-[0_0_16px_rgba(var(--th-accent-rgb),0.3)] shrink-0 overflow-hidden p-1.5">
               {appIcon ? (
                 <img src={appIcon} alt="" className="w-full h-full object-contain" />
               ) : (
@@ -136,7 +136,7 @@ export default function RevoUninstallerModal({
                 <h3 className="text-sm font-extrabold text-white uppercase tracking-wider truncate">
                   {app.name}
                 </h3>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff661a] border border-[#ff5500]/40 font-mono">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono">
                   {app.sourceType === 'appx' ? 'STORE APP' : app.windowsInstaller ? 'MSI' : 'WIN32 EXE'}
                 </span>
                 {app.sizeMB > 0 && (
@@ -182,7 +182,7 @@ export default function RevoUninstallerModal({
                   isDone
                     ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
                     : isCurr
-                    ? 'bg-[#ff5500]/20 border-[#ff5500]/70 text-[#ff7733] shadow-[0_0_12px_rgba(255,85,0,0.25)]'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.7)] text-[var(--accent-text)] shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.25)]'
                     : 'bg-white/[0.02] border-white/[0.06] text-slate-500'
                 }`}
               >
@@ -229,7 +229,7 @@ export default function RevoUninstallerModal({
 
           {stage === 'creating_checkpoint' && (
             <div className="chrono-well p-8 rounded-xl text-center space-y-3">
-              <Loader2 className="w-8 h-8 animate-spin text-[#ff5500] mx-auto" />
+              <Loader2 className="w-8 h-8 animate-spin text-[var(--accent-text)] mx-auto" />
               <div className="text-sm font-extrabold text-white uppercase tracking-wider">
                 Capturing Windows System Restore Point...
               </div>
@@ -241,7 +241,7 @@ export default function RevoUninstallerModal({
 
           {stage === 'running_native' && (
             <div className="chrono-well p-6 rounded-xl space-y-4 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-[#ff5500]/15 border border-[#ff5500]/50 flex items-center justify-center text-[#ff661a] mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-[rgba(var(--th-accent-rgb),0.15)] border border-[rgba(var(--th-accent-rgb),0.5)] flex items-center justify-center text-[var(--accent-text)] mx-auto">
                 <Loader2 className="w-6 h-6 animate-spin" />
               </div>
               <div className="space-y-1">

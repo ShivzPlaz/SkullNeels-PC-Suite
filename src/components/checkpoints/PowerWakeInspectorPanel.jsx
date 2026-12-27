@@ -135,7 +135,7 @@ export default function PowerWakeInspectorPanel({ onLog }) {
 
             <div className="chrono-well rounded-xl p-3.5 space-y-1">
               <div className="text-[10px] text-slate-400 uppercase flex items-center gap-1.5">
-                <Timer className="w-3.5 h-3.5 text-[#ff661a]" />
+                <Timer className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 <span>Active Blockers &amp; Timers</span>
               </div>
               <div className="text-xs font-bold text-white">

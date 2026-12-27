@@ -210,7 +210,7 @@ export default function GameCapturesPanel({ onLog }) {
                 onClick={() => setSourceFilter(src)}
                 className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer border whitespace-nowrap ${
                   sourceFilter === src
-                    ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-white'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-white'
                     : 'chrono-btn-subtle border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
@@ -271,7 +271,7 @@ export default function GameCapturesPanel({ onLog }) {
                           aria-label={`Select ${clip.name}`}
                           className="text-slate-300 hover:text-white cursor-pointer"
                         >
-                          {checked ? <CheckSquare className="w-4 h-4 text-[#ff661a]" /> : <Square className="w-4 h-4" />}
+                          {checked ? <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" /> : <Square className="w-4 h-4" />}
                         </button>
                       </td>
                       <td className="py-2.5 px-3 max-w-[340px]">

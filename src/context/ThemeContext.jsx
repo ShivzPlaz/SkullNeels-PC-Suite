@@ -13,7 +13,8 @@ import {
 import {
   getThemeCollectorArtUrl,
   getThemeCollectorEmissionUrl,
-  preloadThemeArtAssets
+  preloadThemeArtAssets,
+  subscribeThemeArtLoaded
 } from '../themes/themeCollectorArt';
 import {
   applyThemeDomTokens,
@@ -90,6 +91,13 @@ export function ThemeProvider({ children }) {
     try {
       localStorage.setItem('skullneel_theme', theme.id);
     } catch {}
+  }, [theme]);
+
+  // Also refresh --th-art-url / --th-emit-url once async theme plates finish preloading on reload
+  useEffect(() => {
+    return subscribeThemeArtLoaded(() => {
+      syncThemeToDomImmediate(theme);
+    });
   }, [theme]);
 
   useLayoutEffect(() => {

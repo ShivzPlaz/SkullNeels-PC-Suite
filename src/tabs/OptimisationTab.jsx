@@ -327,7 +327,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
                 <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                   PC Optimization & System Tuning
                 </h2>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40 font-mono">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                   TUNING ENGINE
                 </span>
               </div>
@@ -343,7 +343,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
           disabled={isLoading}
           className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#ff5500]' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
           <span>REFRESH TELEMETRY</span>
         </button>
       </div>
@@ -417,7 +417,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
                     percent={pct}
                     valueText={`${pct}%`}
                     label={driveTag}
-                    accentColor={pct > 90 ? '#ef4444' : pct > 75 ? '#f59e0b' : '#ff661a'}
+                    accentColor={pct > 90 ? '#ef4444' : pct > 75 ? '#f59e0b' : undefined}
                   />
                   <div className="space-y-1 flex-1 min-w-0">
                     <div className="text-xs font-extrabold text-white tracking-wider uppercase">
@@ -552,7 +552,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
                       : 'bg-slate-900/60 border-white/15 text-slate-400';
                 const isBusy = busyStartup === key;
                 const rowBorder = isChecked
-                  ? 'border-[#ff5500]/55'
+                  ? 'border-[rgba(var(--th-accent-rgb),0.55)]'
                   : isProtected
                     ? 'border-amber-500/25'
                     : isDelayed
@@ -574,9 +574,9 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
                       })}
                       aria-label={`Select startup ${item.Name}`}
                       title={isProtected ? (item.ProtectedReason || 'Protected startup item cannot be modified') : `Select ${item.Name}`}
-                      className={`shrink-0 ${isProtected ? 'opacity-30 cursor-not-allowed text-slate-600' : 'text-[#ff5500] cursor-pointer'}`}
+                      className={`shrink-0 ${isProtected ? 'opacity-30 cursor-not-allowed text-slate-600' : 'text-[var(--accent-text)] cursor-pointer'}`}
                     >
-                      {isChecked ? <CheckSquare className="w-4 h-4 text-[#ff5500]" /> : <Square className="w-4 h-4 text-slate-600" />}
+                      {isChecked ? <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" /> : <Square className="w-4 h-4 text-slate-600" />}
                     </button>
                     <div className="truncate pr-2 space-y-0.5 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -783,7 +783,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
               <div
                 key={svc.name}
                 className={`chrono-list-row chrono-well p-3.5 rounded-xl flex items-start justify-between gap-3 ${
-                  isSysMainHddWarning ? 'border-amber-500/60' : isChecked ? 'border-[#ff5500]/55' : ''
+                  isSysMainHddWarning ? 'border-amber-500/60' : isChecked ? 'border-[rgba(var(--th-accent-rgb),0.55)]' : ''
                 }`}
               >
                 <button
@@ -796,9 +796,9 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
                     return next;
                   })}
                   aria-label={`Select service ${svc.displayName}`}
-                  className={`mt-0.5 shrink-0 ${svc.isOptimized ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer text-[#ff5500]'}`}
+                  className={`mt-0.5 shrink-0 ${svc.isOptimized ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer text-[var(--accent-text)]'}`}
                 >
-                  {isChecked ? <CheckSquare className="w-4 h-4 text-[#ff5500]" /> : <Square className="w-4 h-4 text-slate-600" />}
+                  {isChecked ? <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" /> : <Square className="w-4 h-4 text-slate-600" />}
                 </button>
                 <div className="space-y-1.5 pr-2 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -848,7 +848,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
                   >
                     {isBusy ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" />
                         <span>APPLYING...</span>
                       </>
                     ) : svc.isOptimized ? (

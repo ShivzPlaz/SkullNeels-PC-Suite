@@ -60,7 +60,7 @@ export default function LargeFilesPanel({
                 Large File &amp; Drive Space Scanner
               </h3>
               {largeFiles.length > 0 && (
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff661a] border border-[#ff5500]/40 font-mono">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono">
                   {(largeFiles.reduce((s, f) => s + (f.sizeMB || 0), 0) / 1024).toFixed(2)} GB TOTAL
                 </span>
               )}
@@ -209,7 +209,7 @@ export default function LargeFilesPanel({
                 <div
                   key={file.path}
                   className={`chrono-well p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                    isConfirming ? 'border-rose-500/70 bg-rose-950/20' : isChecked ? 'border-[#ff5500]/55' : 'hover:border-white/20'
+                    isConfirming ? 'border-rose-500/70 bg-rose-950/20' : isChecked ? 'border-[rgba(var(--th-accent-rgb),0.55)]' : 'hover:border-white/20'
                   }`}
                 >
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -217,9 +217,9 @@ export default function LargeFilesPanel({
                       type="button"
                       onClick={() => toggleSelect(file.path)}
                       aria-label={`Select ${file.name}`}
-                      className="mt-0.5 text-[#ff5500] shrink-0 cursor-pointer"
+                      className="mt-0.5 text-[var(--accent-text)] shrink-0 cursor-pointer"
                     >
-                      {isChecked ? <CheckSquare className="w-4 h-4 text-[#ff5500]" /> : <Square className="w-4 h-4 text-slate-600" />}
+                      {isChecked ? <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" /> : <Square className="w-4 h-4 text-slate-600" />}
                     </button>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="text-xs font-bold text-white truncate">{file.name}</div>
@@ -230,7 +230,7 @@ export default function LargeFilesPanel({
                   </div>
 
                   <div className="flex items-center space-x-2 shrink-0 self-end sm:self-center">
-                    <span className="font-mono text-xs font-bold text-[#ff661a] bg-[#ff5500]/10 px-2.5 py-1.5 rounded-lg border border-[#ff5500]/35">
+                    <span className="font-mono text-xs font-bold text-[var(--accent-text)] bg-[rgba(var(--th-accent-rgb),0.1)] px-2.5 py-1.5 rounded-lg border border-[rgba(var(--th-accent-rgb),0.35)]">
                       {file.sizeMB >= 1024 ? `${(file.sizeMB / 1024).toFixed(2)} GB (${file.sizeMB} MB)` : `${file.sizeMB} MB`}
                     </span>
 

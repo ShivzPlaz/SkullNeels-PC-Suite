@@ -15,7 +15,7 @@ export default function RevoConsoleLog({
         className="w-full px-5 py-2 flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 hover:text-white transition cursor-pointer bg-white/[0.02]"
       >
         <span className="flex items-center space-x-2">
-          <Terminal className="w-3.5 h-3.5 text-[#ff661a]" />
+          <Terminal className="w-3.5 h-3.5 text-[var(--accent-text)]" />
           <span>Live Operation &amp; Verification Log ({opLogs.length} events)</span>
         </span>
         {logsExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}

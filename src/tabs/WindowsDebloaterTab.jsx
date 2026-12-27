@@ -428,7 +428,7 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false, 
                 <h2 className={`${embedded ? 'text-sm' : 'text-base'} font-extrabold text-white tracking-wider uppercase font-sans`}>
                   {hideGamingBanner ? 'Windows OS Debloater & Privacy Tweaks' : 'Windows Kernel & Gaming Optimizer'}
                 </h2>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40 font-mono">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                   {activeCount} / {debloaters.length} OPTIMIZED
                 </span>
               </div>
@@ -456,7 +456,7 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false, 
             disabled={isLoading}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer whitespace-nowrap"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#ff5500]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
             <span>SCAN TWEAKS</span>
           </button>
 
@@ -493,7 +493,7 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false, 
       {!hideGamingBanner && (
       <div className={`chrono-plate rounded-2xl p-6 shadow-2xl border transition-all relative overflow-hidden ${
         gamingMode.active 
-          ? 'border-[#ff5500] shadow-[0_0_30px_rgba(255,85,0,0.25)]' 
+          ? 'border-[var(--th-accent)] shadow-[0_0_30px_rgba(var(--th-accent-rgb),0.25)]' 
           : 'border-white/[0.08]'
       }`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative z-10">
@@ -503,11 +503,11 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false, 
               percent={debloatPercent}
               valueText={`${debloatPercent}%`}
               label="DEBLOAT"
-              accentColor={gamingMode.active ? '#ff661a' : '#22f3c4'}
+              accentColor={gamingMode.active ? null : '#22f3c4'}
             />
             <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-all ${
               gamingMode.active 
-                ? 'bg-[#ff5500]/20 border border-[#ff5500] shadow-[0_0_20px_rgba(var(--th-accent-rgb),0.4)]' 
+                ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[var(--th-accent)] shadow-[0_0_20px_rgba(var(--th-accent-rgb),0.4)]' 
                 : 'chrono-well text-slate-300 border border-white/[0.1]'
             }`}>
               <Icon3D name="gaming" size={28} active={gamingMode.active} />
@@ -604,7 +604,7 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false, 
                     : isLaptopHibernationWarning
                     ? 'chrono-well border-amber-500/50'
                     : selectedDebloatIds.has(tweak.id)
-                    ? 'chrono-well border-[#ff5500]/60'
+                    ? 'chrono-well border-[rgba(var(--th-accent-rgb),0.6)]'
                     : 'chrono-well border-white/[0.08]'
                 }`}
               >
@@ -621,9 +621,9 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false, 
                           return next;
                         })}
                         aria-label={`Select ${tweak.name}`}
-                        className={`mt-0.5 shrink-0 ${tweak.isApplied ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer text-[#ff5500]'}`}
+                        className={`mt-0.5 shrink-0 ${tweak.isApplied ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer text-[var(--accent-text)]'}`}
                       >
-                        {selectedDebloatIds.has(tweak.id) ? <CheckSquare className="w-4 h-4 text-[#ff5500]" /> : <Square className="w-4 h-4 text-slate-600" />}
+                        {selectedDebloatIds.has(tweak.id) ? <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" /> : <Square className="w-4 h-4 text-slate-600" />}
                       </button>
                       <span className="text-xs font-bold text-white leading-tight block">
                         {tweak.name}
@@ -655,7 +655,7 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false, 
                     <span className="text-slate-500 font-bold uppercase">
                       {tweak.id === 'hibernation' ? 'hiberfil.sys:' : 'Impact:'}
                     </span>
-                    <span className="text-[#ff5500] bg-[#ff5500]/10 px-2 py-0.5 rounded border border-[#ff5500]/30 font-bold">
+                    <span className="text-[var(--accent-text)] bg-[rgba(var(--th-accent-rgb),0.1)] px-2 py-0.5 rounded border border-[rgba(var(--th-accent-rgb),0.3)] font-bold">
                       {tweak.reclaimImpact}
                     </span>
                   </div>

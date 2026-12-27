@@ -32,7 +32,7 @@ export default function DNSChangerTab({ onLog, isAdmin, embedded = false }) {
                   <h2 className="text-base font-extrabold text-white tracking-wider uppercase">
                     DNS Engine &amp; Native DoH Tunnel
                   </h2>
-                  <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+                  <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                     KERNEL DOH
                   </span>
                 </div>
@@ -45,7 +45,7 @@ export default function DNSChangerTab({ onLog, isAdmin, embedded = false }) {
         )}
 
         <div className="flex items-center space-x-2 chrono-well border border-white/[0.1] px-3 py-1.5 rounded-xl text-xs shrink-0">
-          <Wifi className="w-3.5 h-3.5 text-[#ff5500]" />
+          <Wifi className="w-3.5 h-3.5 text-[var(--accent-text)]" />
           <span className="text-slate-500 font-mono text-[11px] font-bold">ADAPTER:</span>
           <select
             value={dns.selectedAdapter}

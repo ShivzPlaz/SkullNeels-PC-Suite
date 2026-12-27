@@ -41,7 +41,7 @@ export default function WifiKeysPanel({
             disabled={isWifiLoading}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer self-start sm:self-auto"
           >
-            <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 ${isWifiLoading ? 'animate-spin text-[#ff5500]' : ''}`} />
+            <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 ${isWifiLoading ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
             <span>REFRESH NETWORKS</span>
           </button>
         </div>

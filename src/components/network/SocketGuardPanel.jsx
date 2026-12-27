@@ -59,7 +59,7 @@ export default function SocketGuardPanel({
   const bwSafety = resolveSafety('network_app_bandwidth');
 
   return (
-    <div className="chrono-plate rounded-2xl p-5 shadow-2xl space-y-4 border-t border-t-[#ff5500]/40">
+    <div className="chrono-plate rounded-2xl p-5 shadow-2xl space-y-4 border-t border-t-[rgba(var(--th-accent-rgb),0.4)]">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
         <div className="flex items-center space-x-3 min-w-0">
           <div className="w-9 h-9 rounded-xl chrono-well border border-white/[0.1] flex items-center justify-center shrink-0">
@@ -70,7 +70,7 @@ export default function SocketGuardPanel({
               <h3 className="font-extrabold text-white text-xs uppercase tracking-wider">
                 Active Connections &amp; Socket Guard
               </h3>
-              <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+              <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)]">
                 {filteredConnections.length} ACTIVE
               </span>
             </div>
@@ -99,7 +99,7 @@ export default function SocketGuardPanel({
               value={connFilter}
               onChange={(e) => setConnFilter(e.target.value)}
               placeholder="Filter process or port..."
-              className="bg-[#07090e] border border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-[#ff5500] w-44"
+              className="bg-[#07090e] border border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-[var(--th-accent)] w-44"
             />
           </div>
 
@@ -108,7 +108,7 @@ export default function SocketGuardPanel({
             disabled={isLoadingConns}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingConns ? 'animate-spin text-[#ff5500]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingConns ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
             <span>SCAN</span>
           </button>
         </div>
@@ -122,7 +122,7 @@ export default function SocketGuardPanel({
               onClick={() => setCategoryFilter('all')}
               className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition cursor-pointer border whitespace-nowrap shrink-0 ${
                 categoryFilter === 'all'
-                  ? 'bg-[#ff5500]/15 border-[#ff5500]/60 text-[#ff8844]'
+                  ? 'bg-[rgba(var(--th-accent-rgb),0.15)] border-[rgba(var(--th-accent-rgb),0.6)] text-[var(--accent-text)]'
                   : 'chrono-btn-subtle text-slate-400 hover:text-white'
               }`}
             >
@@ -248,7 +248,7 @@ export default function SocketGuardPanel({
       <div className="grid grid-cols-1 2xl:grid-cols-2 gap-2.5 max-h-[54vh] overflow-y-auto pr-1">
         {isLoadingConns ? (
           <div className="chrono-well p-6 rounded-xl text-center text-xs text-slate-400 font-mono flex items-center justify-center space-x-2 2xl:col-span-2">
-            <Loader2 className="w-4 h-4 animate-spin text-[#ff5500]" />
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-text)]" />
             <span>Inspecting TCP Sockets, Digital Signatures &amp; Threat Signals...</span>
           </div>
         ) : filteredConnections.length === 0 ? (
@@ -324,8 +324,8 @@ export default function SocketGuardPanel({
 
                     <div className="text-[11px] text-slate-300 truncate">
                       Local: <strong className="text-slate-100 select-all">{formatEndpoint(localAddr, localPort)}</strong>
-                      <span className="mx-2 text-[#ff5500]">→</span>
-                      Remote: <strong className="text-[#ff5500] select-all">{formatEndpoint(remoteAddr, remotePort)}</strong>
+                      <span className="mx-2 text-[var(--accent-text)]">→</span>
+                      Remote: <strong className="text-[var(--accent-text)] select-all">{formatEndpoint(remoteAddr, remotePort)}</strong>
                       {cls.signerName && (
                         <span className="ml-2 text-[10px] text-slate-400">
                           • {cls.signerName}

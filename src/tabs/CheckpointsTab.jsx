@@ -478,7 +478,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
                 <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                   Safety Checkpoints & System Restore History
                 </h2>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                   {points.length} SNAPSHOTS
                 </span>
               </div>
@@ -505,7 +505,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
             title="Launch Windows System Restore recovery wizard"
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 transition cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-[#ff5500]" />
+            <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-text)]" />
             <span>LAUNCH RESTORE WIZARD</span>
           </button>
 
@@ -515,7 +515,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
             className="p-2 rounded-xl chrono-btn-subtle text-slate-400 hover:text-white transition cursor-pointer"
             title="Refresh history"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#ff5500]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
           </button>
         </div>
       </div>
@@ -538,7 +538,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
               value={customDesc}
               onChange={(e) => setCustomDesc(e.target.value)}
               placeholder="e.g. PC Suite: Manual Snapshot before major app install"
-              className="flex-1 bg-[#07090e] border border-[#1b2230] rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-[#ff5500]"
+              className="flex-1 bg-[#07090e] border border-[#1b2230] rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-[var(--th-accent)]"
               required
             />
             <button
@@ -758,7 +758,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
           onClick={() => setActiveView('timeline')}
           className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center space-x-2 ${
             activeView === 'timeline'
-              ? 'bg-[#ff5500]/20 border border-[#ff5500] text-white shadow-[0_0_12px_rgba(255,85,0,0.3)]'
+              ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[var(--th-accent)] text-white shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.3)]'
               : 'chrono-btn-subtle text-slate-400'
           }`}
         >
@@ -774,7 +774,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
           onClick={() => setActiveView('ledger')}
           className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center space-x-2 ${
             activeView === 'ledger'
-              ? 'bg-[#ff5500]/20 border border-[#ff5500] text-white shadow-[0_0_12px_rgba(255,85,0,0.3)]'
+              ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[var(--th-accent)] text-white shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.3)]'
               : 'chrono-btn-subtle text-slate-400'
           }`}
         >
@@ -790,7 +790,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
           onClick={() => setActiveView('actions')}
           className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center space-x-2 ${
             activeView === 'actions'
-              ? 'bg-[#ff5500]/20 border border-[#ff5500] text-white shadow-[0_0_12px_rgba(255,85,0,0.3)]'
+              ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[var(--th-accent)] text-white shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.3)]'
               : 'chrono-btn-subtle text-slate-400'
           }`}
         >
@@ -806,7 +806,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
           onClick={() => setActiveView('backup')}
           className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center space-x-2 ${
             activeView === 'backup'
-              ? 'bg-[#ff5500]/20 border border-[#ff5500] text-white shadow-[0_0_12px_rgba(255,85,0,0.3)]'
+              ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[var(--th-accent)] text-white shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.3)]'
               : 'chrono-btn-subtle text-slate-400'
           }`}
         >
@@ -922,7 +922,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
 
           {isLoading ? (
             <div className="chrono-well p-8 rounded-2xl text-center text-xs text-slate-400 flex items-center justify-center space-x-2">
-              <Loader2 className="w-4 h-4 animate-spin text-[#ff5500]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-text)]" />
               <span>Querying Windows System Restore sequence table...</span>
             </div>
           ) : points.length === 0 ? (
@@ -941,7 +941,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
                 >
                   <div className="space-y-1">
                     <div className="flex items-center space-x-2.5">
-                      <span className="text-xs font-bold text-[#ff5500] bg-[#ff5500]/10 px-2 py-0.5 rounded border border-[#ff5500]/30">
+                      <span className="text-xs font-bold text-[var(--accent-text)] bg-[rgba(var(--th-accent-rgb),0.1)] px-2 py-0.5 rounded border border-[rgba(var(--th-accent-rgb),0.3)]">
                         #{typeof p.sequenceNumber === 'number' || typeof p.sequenceNumber === 'string' ? p.sequenceNumber : (points.length - idx)}
                       </span>
                       <h3 className="text-xs font-bold text-white tracking-wide font-sans">

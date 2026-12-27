@@ -158,7 +158,7 @@ export default React.memo(function CircularRamInstrument({
               <span className="text-[10px] font-mono font-bold text-cyan-400 tracking-widest uppercase">
                 {title}
               </span>
-              <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40 font-mono text-[9px]">
+              <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono text-[9px]">
                 SAFE WORKINGSET API
               </span>
             </div>
@@ -228,7 +228,7 @@ export default React.memo(function CircularRamInstrument({
                 ? 'bg-emerald-950/90 border border-emerald-500 text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.35)]'
                 : isFlushing
                 ? 'bg-[#e04b00] text-white cursor-wait opacity-90'
-                : 'bg-gradient-to-b from-[#ff6600] to-[#e64700] hover:from-[#ff771a] hover:to-[#f05000] text-white border-t border-white/25 border-b border-black/80 shadow-[0_4px_16px_rgba(255,85,0,0.5),inset_0_1px_0_rgba(255,255,255,0.25)] active:scale-95'
+                : 'bg-gradient-to-b from-[#ff6600] to-[#e64700] hover:from-[#ff771a] hover:to-[#f05000] text-white border-t border-white/25 border-b border-black/80 shadow-[0_4px_16px_rgba(var(--th-accent-rgb),0.5),inset_0_1px_0_rgba(255,255,255,0.25)] active:scale-95'
             }`}
           >
             {isFlushing ? (

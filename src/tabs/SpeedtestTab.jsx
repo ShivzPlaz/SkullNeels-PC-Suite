@@ -424,7 +424,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
               <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                 Precision Network Speedtest
               </h2>
-              <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+              <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                 MULTI-STREAM BENCH
               </span>
             </div>
@@ -441,7 +441,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
             <span className="text-[10px] text-slate-400 uppercase font-bold">LIVE</span>
             <span className="text-emerald-300 font-bold">↓ {liveNicBw.downFormattedText || `${Number(liveNicBw.downMBps || 0).toFixed(2)} MB/s`}</span>
             <span className="text-slate-600">|</span>
-            <span className="text-[#ff7029] font-bold">↑ {liveNicBw.upFormattedText || `${Number(liveNicBw.upMBps || 0).toFixed(2)} MB/s`}</span>
+            <span className="text-[var(--accent-text)] font-bold">↑ {liveNicBw.upFormattedText || `${Number(liveNicBw.upMBps || 0).toFixed(2)} MB/s`}</span>
             <span className="text-slate-600 hidden sm:inline">•</span>
             <span className="text-slate-300 text-[10px] hidden sm:inline">{liveNicBw.sessionTotalText || '0 B'}</span>
             {onToggleNetOverlay && (
@@ -511,7 +511,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   </linearGradient>
                   <linearGradient id="ulGrad" x1="0" y1="0" x2="1" y2="0">
                     <stop offset="0%" stopColor="#f59e0b" />
-                    <stop offset="100%" stopColor="#ff5500" />
+                    <stop offset="100%" stopColor="var(--th-accent)" />
                   </linearGradient>
                 </defs>
 
@@ -598,7 +598,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
               <div className="absolute inset-x-0 bottom-2 flex flex-col items-center text-center pointer-events-none">
                 <span className={`text-[10px] font-mono font-extrabold tracking-[0.2em] uppercase px-2 py-0.5 rounded border mb-1 ${
                   stage === 'upload'
-                    ? 'bg-[#ff5500]/15 text-[#ff7029] border-[#ff5500]/40'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border-[rgba(var(--th-accent-rgb),0.4)]'
                     : stage === 'download'
                       ? 'bg-emerald-950/70 text-[#22f3c4] border-emerald-500/40'
                       : stage === 'ping'
@@ -612,7 +612,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                 <div className="text-2xl font-black font-mono text-white tracking-tight leading-none">
                   {formatSpeedValue(dialBps, unit)}
                 </div>
-                <div className="text-[11px] font-mono font-bold text-[#ff7029] mt-0.5">
+                <div className="text-[11px] font-mono font-bold text-[var(--accent-text)] mt-0.5">
                   {unit}
                 </div>
               </div>
@@ -767,7 +767,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   <div
                     className={`h-full transition-all duration-200 ${
                       stage === 'upload'
-                        ? 'bg-gradient-to-r from-amber-500 to-[#ff5500]'
+                        ? 'bg-gradient-to-r from-amber-500 to-[var(--th-accent)]'
                         : 'bg-gradient-to-r from-cyan-400 to-[#22f3c4]'
                     }`}
                     style={{ width: `${Math.max(stage === 'idle' ? 0 : 4, progressPct)}%` }}
@@ -835,9 +835,9 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
               </div>
 
               {/* UPLOAD RESULT */}
-              <div className="chrono-well p-4 rounded-2xl border border-[#ff5500]/35 space-y-1.5">
+              <div className="chrono-well p-4 rounded-2xl border border-[rgba(var(--th-accent-rgb),0.35)] space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                  <span className="flex items-center space-x-1.5 text-[#ff7029]">
+                  <span className="flex items-center space-x-1.5 text-[var(--accent-text)]">
                     <ArrowUp className="w-3.5 h-3.5" />
                     <span>UPLOAD SPEED</span>
                   </span>
@@ -845,7 +845,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                 </div>
                 <div className="text-3xl font-black font-mono text-white">
                   {uploadBps !== null ? formatSpeedValue(uploadBps, unit) : '—'}
-                  <span className="text-sm font-bold text-[#ff7029] ml-2">{unit}</span>
+                  <span className="text-sm font-bold text-[var(--accent-text)] ml-2">{unit}</span>
                 </div>
                 <div className="text-[11px] font-mono text-slate-400 flex flex-wrap gap-2">
                   {uploadBps !== null ? (
@@ -864,7 +864,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   <div className="pt-1.5 mt-1 border-t border-white/10 grid grid-cols-3 gap-1.5 text-[10px] font-mono">
                     <div className="bg-black/35 rounded-md px-1.5 py-0.5 flex items-center justify-between">
                       <span className="text-slate-400">TOP</span>
-                      <span className="text-[#ff7029] font-bold">{formatSpeedValue(ulStats.peakBps, unit)}</span>
+                      <span className="text-[var(--accent-text)] font-bold">{formatSpeedValue(ulStats.peakBps, unit)}</span>
                     </div>
                     <div className="bg-black/35 rounded-md px-1.5 py-0.5 flex items-center justify-between">
                       <span className="text-slate-400">AVG</span>
@@ -938,7 +938,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                       </div>
                       <div className="h-7 w-[1px] bg-white/10" />
                       <div>
-                        <span className="text-[10px] text-[#ff7029] block">UL LOADED</span>
+                        <span className="text-[10px] text-[var(--accent-text)] block">UL LOADED</span>
                         <strong className="text-white text-base">
                           {uploadPingMs !== null ? `${uploadPingMs} ms` : '—'}
                         </strong>
@@ -960,7 +960,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                 </span>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-[#22f3c4]">● Download</span>
-                  <span className="text-[#ff7029]">● Upload</span>
+                  <span className="text-[var(--accent-text)]">● Upload</span>
                   <span className="text-slate-300">
                     Top: {formatSpeedValue(dlStats ? Math.max(dlStats.peakBps, ulStats?.peakBps || 0) : chartPeakBps, unit)} {unit}
                   </span>
@@ -990,7 +990,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   {ulLine && (
                     <polyline
                       fill="none"
-                      stroke={isLight ? '#ea580c' : '#ff661a'}
+                      stroke={isLight ? '#ea580c' : 'var(--th-accent)'}
                       strokeWidth="2.4"
                       strokeLinejoin="round"
                       strokeLinecap="round"
@@ -1106,7 +1106,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   <span className="text-emerald-300 font-bold">
                     ↓ {formatSpeedValue(h.downloadBps, unit)} {unit}
                   </span>
-                  <span className="text-[#ff7029] font-bold">
+                  <span className="text-[var(--accent-text)] font-bold">
                     ↑ {formatSpeedValue(h.uploadBps, unit)} {unit}
                   </span>
                   <span className="text-cyan-300 text-[11px]">

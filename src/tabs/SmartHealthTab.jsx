@@ -369,7 +369,7 @@ export default function SmartHealthTab({ onLog }) {
         <div className="chrono-plate rounded-2xl p-4 space-y-1">
           <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase tracking-wider">
             <span>Peak NVMe / SSD Temp</span>
-            <Thermometer className="w-4 h-4 text-[#ff661a]" />
+            <Thermometer className="w-4 h-4 text-[var(--accent-text)]" />
           </div>
           <div
             className={`text-2xl font-black ${
@@ -557,7 +557,7 @@ export default function SmartHealthTab({ onLog }) {
 
                     <div className="chrono-well rounded-xl p-2.5">
                       <div className="text-[9.5px] text-slate-400 uppercase flex items-center gap-1">
-                        <Thermometer className="w-3 h-3 text-[#ff661a]" />
+                        <Thermometer className="w-3 h-3 text-[var(--accent-text)]" />
                         <span>Thermal Zone</span>
                       </div>
                       <div className={`text-sm font-black mt-0.5 ${tempTone.badgeClass}`}>

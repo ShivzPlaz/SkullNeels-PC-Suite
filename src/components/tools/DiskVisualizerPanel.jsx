@@ -239,7 +239,7 @@ export default function DiskVisualizerPanel({ onLog }) {
                 if (next !== 'custom') runScan(next);
               }}
               aria-label="Disk visualizer drive scope"
-              className="bg-[#07090e] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-[#ff5500]"
+              className="bg-[#07090e] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-[var(--th-accent)]"
             >
               {driveOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -253,7 +253,7 @@ export default function DiskVisualizerPanel({ onLog }) {
                 value={customPath}
                 onChange={(e) => setCustomPath(e.target.value)}
                 placeholder="e.g. C:\Users"
-                className="bg-[#07090e] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-mono w-44 focus:outline-none focus:border-[#ff5500]"
+                className="bg-[#07090e] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-mono w-44 focus:outline-none focus:border-[var(--th-accent)]"
               />
             )}
 
@@ -287,9 +287,9 @@ export default function DiskVisualizerPanel({ onLog }) {
                 <div className="text-[9.5px] text-slate-400 uppercase tracking-wider">Volume Capacity ({volumeStats.root})</div>
                 <div className="text-sm font-black text-white mt-0.5">{formatBytes(volumeStats.totalBytes)}</div>
               </div>
-              <div className="rounded-xl bg-black/35 border border-[#ff661a]/25 px-3 py-2">
+              <div className="rounded-xl bg-black/35 border border-[rgba(var(--th-accent-rgb),0.25)] px-3 py-2">
                 <div className="text-[9.5px] text-slate-400 uppercase tracking-wider">Occupied Space ({volumeStats.usedPercent}%)</div>
-                <div className="text-sm font-black text-[#ff7029] mt-0.5">{formatBytes(volumeStats.usedBytes)}</div>
+                <div className="text-sm font-black text-[var(--accent-text)] mt-0.5">{formatBytes(volumeStats.usedBytes)}</div>
               </div>
               <div className="rounded-xl bg-emerald-950/35 border border-emerald-500/35 px-3 py-2">
                 <div className="text-[9.5px] text-emerald-300/90 uppercase tracking-wider flex items-center gap-1">
@@ -303,7 +303,7 @@ export default function DiskVisualizerPanel({ onLog }) {
             <div className="space-y-1">
               <div className="h-2.5 rounded-full bg-slate-900/90 overflow-hidden flex border border-white/10">
                 <div
-                  className="h-full bg-gradient-to-r from-[#ff5500] to-[#ff8533] transition-all duration-300"
+                  className="h-full bg-gradient-to-r from-[var(--th-accent)] to-[#ff8533] transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, volumeStats.usedPercent))}%` }}
                   title={`Occupied: ${formatBytes(volumeStats.usedBytes)} (${volumeStats.usedPercent}%)`}
                 />
@@ -316,7 +316,7 @@ export default function DiskVisualizerPanel({ onLog }) {
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-sm bg-[#ff661a]" />
+                    <span className="w-2 h-2 rounded-sm bg-[var(--th-accent)]" />
                     Occupied ({formatBytes(volumeStats.usedBytes)})
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-[#22f3c4]">
@@ -362,7 +362,7 @@ export default function DiskVisualizerPanel({ onLog }) {
                     onClick={() => jumpToBreadcrumb(idx)}
                     className={`px-2 py-0.5 rounded-lg transition cursor-pointer ${
                       idx === breadcrumbs.length - 1
-                        ? 'bg-[#ff5500]/20 text-[#ff7029] font-bold'
+                        ? 'bg-[rgba(var(--th-accent-rgb),0.2)] text-[var(--accent-text)] font-bold'
                         : 'text-slate-300 hover:text-white hover:bg-white/5'
                     }`}
                   >
@@ -386,7 +386,7 @@ export default function DiskVisualizerPanel({ onLog }) {
 
         {scanning ? (
           <div className="chrono-well rounded-2xl p-10 flex flex-col items-center justify-center gap-3 text-slate-300 font-mono text-xs">
-            <Loader2 className="w-7 h-7 text-[#ff661a] animate-spin" />
+            <Loader2 className="w-7 h-7 text-[var(--accent-text)] animate-spin" />
             <span>Walking folder hierarchy and reading available volume free space...</span>
           </div>
         ) : !currentNode ? (

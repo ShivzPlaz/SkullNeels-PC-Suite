@@ -115,7 +115,7 @@ export default function RouteDiagnosticsPanel({ onLog }) {
                 handleRunTrace(p.host);
               }}
               disabled={running}
-              className="chrono-well px-2.5 py-1 rounded-lg border border-white/10 hover:border-[#ff5500]/50 text-slate-300 hover:text-white cursor-pointer transition"
+              className="chrono-well px-2.5 py-1 rounded-lg border border-white/10 hover:border-[rgba(var(--th-accent-rgb),0.5)] text-slate-300 hover:text-white cursor-pointer transition"
             >
               {p.label}
             </button>

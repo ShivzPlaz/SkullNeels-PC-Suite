@@ -318,7 +318,7 @@ export default function BrowserCleanTab({ onLog, embedded = false }) {
                 <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                   Browser Cache & Storage Purge
                 </h2>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                   {Object.keys(groupedBrowsers).length} DETECTED
                 </span>
               </div>
@@ -346,7 +346,7 @@ export default function BrowserCleanTab({ onLog, embedded = false }) {
             disabled={isScanning || isCleaning || selectedIds.size === 0}
             className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
-            {isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" /> : <Search className="w-3.5 h-3.5" />}
+            {isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <Search className="w-3.5 h-3.5" />}
             <span>{isScanning ? 'SCANNING...' : 'ANALYZE'}</span>
           </button>
 
@@ -385,10 +385,9 @@ export default function BrowserCleanTab({ onLog, embedded = false }) {
             percent={Math.round((selectedIds.size / Math.max(1, targets.length)) * 100)}
             valueText={`${selectedIds.size}/${targets.length}`}
             label="PURGE"
-            accentColor="#ff661a"
           />
           <div className="space-y-0.5">
-            <div className="text-slate-400">SCANNED JUNK: <strong className="text-[#ff661a] font-bold">{formatBytes(totalCalculatedBytes)}</strong></div>
+            <div className="text-slate-400">SCANNED JUNK: <strong className="text-[var(--accent-text)] font-bold">{formatBytes(totalCalculatedBytes)}</strong></div>
             <div className="text-[11px] text-slate-400">
               DETECTED BROWSERS: <strong className="text-white">{Object.keys(groupedBrowsers).length}</strong> • Only ticked browsers trigger lock checks
             </div>
@@ -430,7 +429,7 @@ export default function BrowserCleanTab({ onLog, embedded = false }) {
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                   <div className="flex items-center space-x-2">
                     <span className="font-extrabold text-sm text-white tracking-wide uppercase font-sans">{browser.name}</span>
-                    <span className="text-[10px] bg-black/60 text-[#ff5500] border border-[#ff5500]/30 px-2 py-0.5 rounded font-mono font-bold">
+                    <span className="text-[10px] bg-black/60 text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.3)] px-2 py-0.5 rounded font-mono font-bold">
                       INSTALLED
                     </span>
                   </div>
@@ -463,21 +462,21 @@ export default function BrowserCleanTab({ onLog, embedded = false }) {
                         onClick={() => toggleSelect(item.id)}
                         className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                           isSelected
-                            ? 'chrono-plate border-t-[#ff5500]/50'
+                            ? 'chrono-plate border-t-[rgba(var(--th-accent-rgb),0.5)]'
                             : 'chrono-well border-white/[0.07] opacity-80 hover:opacity-100'
                         }`}
                       >
                         <div className="flex items-start space-x-3 min-w-0 flex-1">
                           <button
                             type="button"
-                            className="text-[#ff5500] shrink-0 mt-0.5"
+                            className="text-[var(--accent-text)] shrink-0 mt-0.5"
                             onClick={(e) => {
                               e.stopPropagation();
                               toggleSelect(item.id);
                             }}
                           >
                             {isSelected ? (
-                              <CheckSquare className="w-4 h-4 text-[#ff5500]" />
+                              <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" />
                             ) : (
                               <Square className="w-4 h-4 text-slate-600" />
                             )}
@@ -544,7 +543,7 @@ export default function BrowserCleanTab({ onLog, embedded = false }) {
           label: isScanning ? 'SCANNING...' : 'ANALYZE',
           onClick: () => handleAnalyze(),
           disabled: isScanning || isCleaning || selectedIds.size === 0,
-          icon: isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" /> : <Search className="w-3.5 h-3.5" />
+          icon: isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <Search className="w-3.5 h-3.5" />
         }}
         primaryAction={{
           label: isCleaning ? 'CLEANING...' : 'CLEAN SELECTED',

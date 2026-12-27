@@ -401,7 +401,7 @@ export default function HealthWizardCard({ onLog, onSelectTab, onRefreshOverview
                         {action.title}
                       </span>
                     </div>
-                    {status?.state === 'running' && <Loader2 className="w-3.5 h-3.5 text-[#ff661a] animate-spin shrink-0" />}
+                    {status?.state === 'running' && <Loader2 className="w-3.5 h-3.5 text-[var(--accent-text)] animate-spin shrink-0" />}
                     {status?.state === 'done' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
                     {status?.state === 'warn' && <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                     {!status && Number(action.pointsValue) > 0 && (
@@ -437,7 +437,7 @@ export default function HealthWizardCard({ onLog, onSelectTab, onRefreshOverview
                         e.stopPropagation();
                         onSelectTab(action.targetTab, action.targetSubTab || null);
                       }}
-                      className="text-[10.5px] font-mono font-bold text-[#ff7029] hover:underline flex items-center gap-0.5 cursor-pointer"
+                      className="text-[10.5px] font-mono font-bold text-[var(--accent-text)] hover:underline flex items-center gap-0.5 cursor-pointer"
                     >
                       <span>INSPECT</span>
                       <ArrowUpRight className="w-3 h-3" />

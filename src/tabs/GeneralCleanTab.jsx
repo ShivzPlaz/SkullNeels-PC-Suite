@@ -218,7 +218,7 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
                 <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                   General PC Cleaning Engine
                 </h2>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                   PRECISION PURGE
                 </span>
               </div>
@@ -246,7 +246,7 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
             disabled={isScanning || isCleaning || selectedIds.size === 0}
             className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
-            {isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" /> : <Search className="w-3.5 h-3.5" />}
+            {isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <Search className="w-3.5 h-3.5" />}
             <span>{isScanning ? 'SCANNING...' : 'ANALYZE'}</span>
           </button>
 
@@ -285,10 +285,9 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
             percent={Math.round((selectedIds.size / Math.max(1, targets.length)) * 100)}
             valueText={`${selectedIds.size}/${targets.length}`}
             label="QUEUED"
-            accentColor="#ff661a"
           />
           <div className="space-y-0.5">
-            <div className="text-slate-400">RECOVERABLE SPACE: <strong className="text-[#ff661a] font-bold">{formatBytes(totalCalculatedBytes)}</strong></div>
+            <div className="text-slate-400">RECOVERABLE SPACE: <strong className="text-[var(--accent-text)] font-bold">{formatBytes(totalCalculatedBytes)}</strong></div>
             <div className="text-[11px] text-slate-400">Safe lock-protected temp &amp; recycle cleaner</div>
           </div>
         </div>
@@ -303,7 +302,7 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Select Safe &amp; Recommended Only</span>
           </button>
-          <button type="button" onClick={selectAll} className="px-2.5 py-1 rounded-lg chrono-btn-subtle text-[#ff5500] hover:text-white font-bold cursor-pointer whitespace-nowrap">Select All</button>
+          <button type="button" onClick={selectAll} className="px-2.5 py-1 rounded-lg chrono-btn-subtle text-[var(--accent-text)] hover:text-white font-bold cursor-pointer whitespace-nowrap">Select All</button>
           <button type="button" onClick={deselectAll} className="px-2.5 py-1 rounded-lg chrono-btn-subtle text-slate-300 hover:text-white font-bold cursor-pointer whitespace-nowrap">Deselect All</button>
         </div>
       </div>
@@ -323,21 +322,21 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
               onClick={() => toggleSelect(target.id)}
               className={`chrono-list-row p-3.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                 isSelected
-                  ? 'chrono-plate border-t-[#ff5500]/60'
+                  ? 'chrono-plate border-t-[rgba(var(--th-accent-rgb),0.6)]'
                   : 'chrono-well border-white/[0.07] opacity-80 hover:opacity-100'
               }`}
             >
               <div className="flex items-start space-x-3 min-w-0 flex-1">
                 <button
                   type="button"
-                  className="text-[#ff5500] shrink-0 mt-0.5"
+                  className="text-[var(--accent-text)] shrink-0 mt-0.5"
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleSelect(target.id);
                   }}
                 >
                   {isSelected ? (
-                    <CheckSquare className="w-4 h-4 text-[#ff5500]" />
+                    <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" />
                   ) : (
                     <Square className="w-4 h-4 text-slate-600" />
                   )}
@@ -400,7 +399,7 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
           label: isScanning ? 'SCANNING...' : 'ANALYZE',
           onClick: () => handleAnalyze(),
           disabled: isScanning || isCleaning || selectedIds.size === 0,
-          icon: isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" /> : <Search className="w-3.5 h-3.5" />
+          icon: isScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <Search className="w-3.5 h-3.5" />
         }}
         primaryAction={{
           label: isCleaning ? 'CLEANING...' : 'CLEAN SELECTED',

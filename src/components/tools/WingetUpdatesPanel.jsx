@@ -88,7 +88,7 @@ export default function WingetUpdatesPanel({
                 STABLE-ONLY CHANNEL
               </span>
               {wingetHasScanned && (
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#ff5500]/15 border border-[#ff5500]/40 text-[#ff7029]">
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[rgba(var(--th-accent-rgb),0.15)] border border-[rgba(var(--th-accent-rgb),0.4)] text-[var(--accent-text)]">
                   {outdatedApps.length} OUTDATED
                 </span>
               )}
@@ -108,7 +108,7 @@ export default function WingetUpdatesPanel({
                   onChange={(e) => setWingetSearch(e.target.value)}
                   aria-label="Filter outdated Winget packages"
                   placeholder="Filter packages..."
-                  className="bg-[#07090e] border border-[#1b2230] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#ff5500] font-mono"
+                  className="bg-[#07090e] border border-[#1b2230] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-[var(--th-accent)] font-mono"
                 />
               </div>
             )}
@@ -119,7 +119,7 @@ export default function WingetUpdatesPanel({
               disabled={isScanningWinget || Boolean(updatingWingetId)}
               className="px-4 py-2 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 transition cursor-pointer flex items-center space-x-1.5 disabled:opacity-50"
             >
-              {isScanningWinget ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff5500]" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              {isScanningWinget ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <RefreshCw className="w-3.5 h-3.5" />}
               <span>{isScanningWinget ? 'SCANNING...' : 'SCAN UPDATES'}</span>
             </button>
 
@@ -229,17 +229,17 @@ export default function WingetUpdatesPanel({
         )}
 
         {updatingWingetId && wingetProgress && (
-          <div className="chrono-well p-3.5 rounded-xl border border-[#ff5500]/50 space-y-2 font-mono text-xs">
+          <div className="chrono-well p-3.5 rounded-xl border border-[rgba(var(--th-accent-rgb),0.5)] space-y-2 font-mono text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center space-x-2 min-w-0">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff661a] shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)] shrink-0" />
                 <span className="text-white font-bold truncate">
                   {wingetProgress.id}: {wingetProgress.line || wingetProgress.stage}
                 </span>
               </div>
               <div className="flex items-center space-x-2 shrink-0">
                 {typeof wingetProgress.percent === 'number' && (
-                  <span className="text-[#ff7029] font-bold">{wingetProgress.percent}%</span>
+                  <span className="text-[var(--accent-text)] font-bold">{wingetProgress.percent}%</span>
                 )}
                 <button
                   type="button"
@@ -254,7 +254,7 @@ export default function WingetUpdatesPanel({
             {typeof wingetProgress.percent === 'number' && (
               <div className="w-full h-1.5 rounded-full bg-black/75 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#ff5500] to-[#ff8533] transition-all duration-200"
+                  className="h-full bg-gradient-to-r from-[var(--th-accent)] to-[#ff8533] transition-all duration-200"
                   style={{ width: `${Math.max(4, wingetProgress.percent)}%` }}
                 />
               </div>
@@ -348,7 +348,7 @@ export default function WingetUpdatesPanel({
                           }
                         >
                           {isChecked && !isCheckboxDisabled ? (
-                            <CheckSquare className="w-4 h-4 text-[#ff5500]" />
+                            <CheckSquare className="w-4 h-4 text-[var(--accent-text)]" />
                           ) : (
                             <Square className="w-4 h-4 text-slate-500" />
                           )}

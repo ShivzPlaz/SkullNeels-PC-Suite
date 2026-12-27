@@ -39,7 +39,7 @@ export default function RevoPrepareStage({
     <div className="space-y-4">
       {isInspecting || !inspectInfo ? (
         <div className="chrono-well p-6 rounded-xl flex items-center justify-center space-x-3 text-xs font-mono text-slate-300">
-          <Loader2 className="w-4 h-4 animate-spin text-[#ff5500]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-text)]" />
           <span>Inspecting registry uninstall targets, install directory, and active process locks...</span>
         </div>
       ) : (
@@ -69,7 +69,7 @@ export default function RevoPrepareStage({
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-slate-500 uppercase font-bold">Install Directory</span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                  inspectInfo.installDirExists ? 'bg-[#ff5500]/15 text-[#ff661a] border border-[#ff5500]/40' : 'bg-slate-900 text-slate-400'
+                  inspectInfo.installDirExists ? 'bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)]' : 'bg-slate-900 text-slate-400'
                 }`}>
                   {inspectInfo.installDirExists ? 'ON DISK' : 'UNSPECIFIED / MISSING'}
                 </span>
@@ -164,12 +164,12 @@ export default function RevoPrepareStage({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <label className="flex items-start space-x-2.5 p-2.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer hover:border-[#ff5500]/40 transition">
+              <label className="flex items-start space-x-2.5 p-2.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer hover:border-[rgba(var(--th-accent-rgb),0.4)] transition">
                 <input
                   type="checkbox"
                   checked={createCheckpoint}
                   onChange={(e) => setCreateCheckpoint(e.target.checked)}
-                  className="mt-0.5 accent-[#ff5500] w-4 h-4 cursor-pointer"
+                  className="mt-0.5 accent-[var(--th-accent)] w-4 h-4 cursor-pointer"
                 />
                 <div>
                   <div className="font-bold text-slate-200">Create System Restore Point First</div>

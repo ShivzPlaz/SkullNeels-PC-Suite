@@ -99,7 +99,7 @@ export default function NextDnsAutoRefreshBar({ onLog }) {
               onClick={() => handleSelectInterval(opt.minutes)}
               className={`px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer disabled:opacity-50 ${
                 active
-                  ? 'bg-[#ff5500]/20 border-[#ff5500] text-white'
+                  ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[var(--th-accent)] text-white'
                   : 'chrono-well border-white/10 text-slate-400 hover:text-white'
               }`}
             >

@@ -34,7 +34,7 @@ function OverviewPanelFallback() {
 }
 
 const OVERVIEW_SUBTABS = [
-  { id: 'cockpit', label: 'Cockpit & Health', icon: 'overview' },
+  { id: 'cockpit', label: 'Cockpit & Health', icon: 'cockpit_gauge' },
   { id: 'hardware', label: 'Hardware, Power & Drivers', icon: 'cpu_chip' },
   { id: 'triage', label: 'Diagnostics & Triage', icon: 'triage_scorer' }
 ];
@@ -454,7 +454,7 @@ export default function SystemOverviewTab({
               valueText={`${ramPercent}%`}
               subLabel={ramFlashBadge ? `FREED ${ramFlashBadge}` : (sysStats ? `${sysStats.usedMemGB} / ${sysStats.totalMemGB} GB` : 'Reading RAM...')}
               percent={ramPercent}
-              accentColor={ramPercent > 85 ? '#ef4444' : '#ff661a'}
+              accentColor={ramPercent > 85 ? '#ef4444' : undefined}
               actionLabel={isFlushingRam ? 'TRIMMING' : ramFlashBadge ? ramFlashBadge : 'TRIM'}
               actionLoading={isFlushingRam}
               onAction={handleTrimRam}
@@ -466,7 +466,7 @@ export default function SystemOverviewTab({
               valueText={`${diskPercent}%`}
               subLabel={primaryDrive ? `${primaryDrive.freeFormatted} FREE` : 'Scanning drives...'}
               percent={diskPercent}
-              accentColor={diskPercent > 88 ? '#ef4444' : '#ff661a'}
+              accentColor={diskPercent > 88 ? '#ef4444' : undefined}
               secondaryPill="STORAGE →"
               onClick={() => onSelectTab('storage', 'visualizer')}
               size="lg"
@@ -507,7 +507,7 @@ export default function SystemOverviewTab({
             >
               <div className="w-11 h-11 flex items-center justify-center">
                 {isQuickCleaning ? (
-                  <Loader2 className="w-7 h-7 animate-spin text-[#ff7029]" />
+                  <Loader2 className="w-7 h-7 animate-spin text-[var(--accent-text)]" />
                 ) : (
                   <Icon3D name="general" size={34} active className="group-hover:scale-110 transition-transform" />
                 )}
@@ -520,7 +520,7 @@ export default function SystemOverviewTab({
                   Temp &amp; Cache Sweep
                 </div>
               </div>
-              <div className="absolute bottom-0 inset-x-4 h-[2px] bg-gradient-to-r from-transparent via-[#ff621a]/80 to-transparent" />
+              <div className="absolute bottom-0 inset-x-4 h-[2px] bg-gradient-to-r from-transparent via-[rgba(var(--th-accent-rgb),0.8)] to-transparent" />
             </button>
 
             <button
@@ -528,12 +528,12 @@ export default function SystemOverviewTab({
               onClick={handleToggleGamingUltra}
               disabled={isTogglingGaming}
               className={`glass-action-tile glass-action-ember rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-center text-center space-y-3 cursor-pointer group overflow-hidden ${
-                gamingStatus.active ? 'border-[#ff661a]/60 bg-[#ff5500]/[0.08]' : ''
+                gamingStatus.active ? 'border-[rgba(var(--th-accent-rgb),0.6)] bg-[rgba(var(--th-accent-rgb),0.08)]' : ''
               }`}
             >
               <div className="w-11 h-11 flex items-center justify-center">
                 {isTogglingGaming ? (
-                  <Loader2 className="w-7 h-7 animate-spin text-[#ff7029]" />
+                  <Loader2 className="w-7 h-7 animate-spin text-[var(--accent-text)]" />
                 ) : (
                   <Icon3D name="gaming" size={34} active={gamingStatus.active} className="group-hover:scale-110 transition-transform" />
                 )}
@@ -542,14 +542,14 @@ export default function SystemOverviewTab({
                 <div className="text-[13px] font-extrabold tracking-[0.11em] text-white uppercase leading-snug flex items-center justify-center space-x-1.5">
                   <span>GAMING ULTRA</span>
                   {gamingStatus.active && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#ff661a] shadow-[0_0_8px_#ff5500]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--th-accent)] shadow-[0_0_8px_rgba(var(--th-accent-rgb),0.75)]" />
                   )}
                 </div>
-                <div className={`text-[11px] font-mono leading-snug ${gamingStatus.active ? 'text-[#ff7a2f] font-bold' : 'text-slate-300/90'}`}>
+                <div className={`text-[11px] font-mono leading-snug ${gamingStatus.active ? 'text-[var(--accent-text)] font-bold' : 'text-slate-300/90'}`}>
                   {gamingStatus.active ? 'ENGAGED • 0% PARK' : '1-Click Boost Mode'}
                 </div>
               </div>
-              <div className={`absolute bottom-0 inset-x-4 h-[2px] bg-gradient-to-r from-transparent ${gamingStatus.active ? 'via-[#ff5500]' : 'via-[#ff621a]/75'} to-transparent`} />
+              <div className={`absolute bottom-0 inset-x-4 h-[2px] bg-gradient-to-r from-transparent ${gamingStatus.active ? 'via-[var(--th-accent)]' : 'via-[rgba(var(--th-accent-rgb),0.75)]'} to-transparent`} />
             </button>
 
             <button
@@ -601,7 +601,7 @@ export default function SystemOverviewTab({
             type="button"
             onClick={() => onSelectTab('gaming', 'launchpad')}
             data-testid="overview-launchpad-cta"
-            className="w-full chrono-plate rounded-2xl px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 text-left cursor-pointer group hover:border-[#ff5500]/45 transition-colors"
+            className="w-full chrono-plate rounded-2xl px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 text-left cursor-pointer group hover:border-[rgba(var(--th-accent-rgb),0.45)] transition-colors"
           >
             <div className="flex items-center gap-3 min-w-0">
               <Icon3D name="launchpad" size={32} active className="group-hover:scale-105 transition-transform" />
@@ -610,7 +610,7 @@ export default function SystemOverviewTab({
                   <span className="text-xs sm:text-[13px] font-extrabold tracking-[0.1em] uppercase text-white">
                     Pre-Game Launchpad
                   </span>
-                  <span className="text-[9.5px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#ff5500]/40 text-[#ff7a2f] bg-[#ff5500]/12">
+                  <span className="text-[9.5px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[rgba(var(--th-accent-rgb),0.4)] text-[var(--accent-text)] bg-[rgba(var(--th-accent-rgb),0.12)]">
                     Auto-Restore
                   </span>
                 </div>
@@ -619,7 +619,7 @@ export default function SystemOverviewTab({
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#ff7a2f] group-hover:translate-x-0.5 transition-transform shrink-0">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-text)] group-hover:translate-x-0.5 transition-transform shrink-0">
               Open Launchpad
               <ArrowUpRight className="w-3.5 h-3.5" />
             </span>
@@ -640,7 +640,7 @@ export default function SystemOverviewTab({
                   Elevated UAC Session
                 </div>
               ) : (
-                <button type="button" onClick={onRestartAdmin} className="text-[11px] text-[#ff661a] underline font-sans font-bold hover:text-white cursor-pointer">
+                <button type="button" onClick={onRestartAdmin} className="text-[11px] text-[var(--accent-text)] underline font-sans font-bold hover:text-white cursor-pointer">
                   Elevate Access
                 </button>
               )}
@@ -723,7 +723,7 @@ export default function SystemOverviewTab({
                   </div>
                 </div>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#ff7029] shrink-0 transition" />
+              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--accent-text)] shrink-0 transition" />
             </button>
 
             <button
@@ -742,7 +742,7 @@ export default function SystemOverviewTab({
                   </div>
                 </div>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#ff7029] shrink-0 transition" />
+              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--accent-text)] shrink-0 transition" />
             </button>
           </div>
         </div>
@@ -782,7 +782,7 @@ export default function SystemOverviewTab({
                     type="checkbox"
                     checked={includePublicIpInDiag}
                     onChange={(e) => setIncludePublicIpInDiag(e.target.checked)}
-                    className="w-3.5 h-3.5 accent-[#ff5500] rounded cursor-pointer"
+                    className="w-3.5 h-3.5 accent-[var(--th-accent)] rounded cursor-pointer"
                   />
                   <span>Include Public IP</span>
                 </label>
@@ -794,7 +794,7 @@ export default function SystemOverviewTab({
                   title="Re-scan WMI/CIM rig specs"
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-[11px] font-mono font-bold text-slate-200 hover:text-white transition cursor-pointer disabled:opacity-50"
                 >
-                  <RefreshCw className={`w-3 h-3 ${isRefreshingRig ? 'animate-spin text-[#ff661a]' : ''}`} />
+                  <RefreshCw className={`w-3 h-3 ${isRefreshingRig ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
                   <span>RESCAN</span>
                 </button>
 

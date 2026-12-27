@@ -224,19 +224,20 @@ export const GUIDE_STEPS = [
   {
     id: 'apps',
     group: 'Apps & Automation',
-    icon: 'scheduler',
+    icon: 'automation_rules',
     selector: '[data-tour="apps"]',
     placement: 'right',
-    title: 'Maintenance Scheduler',
-    kicker: 'Task Scheduler · Recurring Automation',
+    title: 'Automation Rules & Scheduler',
+    kicker: 'IF → THEN Rules · Dry-Run · Task Scheduler',
     summary:
-      'Schedule lightweight recurring cleanup jobs via Windows Task Scheduler with limited privileges only — zero silent system tweaks.',
-    tip: 'Scheduled tasks run only when enabled and can be removed at any time.',
-    keywords: 'scheduler automation recurring task maintenance cron timer',
+      'Create user-mode IF → THEN automation rules with built-in anti-cheat guards, dry-run previews, starter templates, and an undo log — alongside recurring Windows Task Scheduler jobs.',
+    tip: 'Always run Dry-Run first to preview which actions execute or get safely skipped mid-game.',
+    keywords: 'automation rules if then dry run undo log templates scheduler recurring task maintenance cron timer',
     tools: [
+      { label: 'Automation Rules', tab: 'apps', subTab: 'automation' },
       { label: 'Scheduler', tab: 'apps', subTab: 'scheduler' }
     ],
-    target: { tab: 'apps', subTab: 'scheduler', label: 'Open Scheduler' }
+    target: { tab: 'apps', subTab: 'automation', label: 'Open Automation' }
   },
   {
     id: 'network',

@@ -1976,6 +1976,118 @@ const CHANNEL_VALIDATORS = {
     const r = validateString(args[0], { allowEmpty: true, maxLength: 60, label: 'reason' });
     return r.valid ? ok([r.value || 'manual-restore']) : r;
   },
+  'automation:getState': () => ok([]),
+  'automation:configure': (args) => {
+    const patch = args[0];
+    if (patch === undefined || patch === null) return ok([{}]);
+    if (!isPlainObject(patch)) return fail('automation patch must be a plain object.');
+    const clean = {};
+    if (patch.paused !== undefined) {
+      const b = validateBoolean(patch.paused, 'paused');
+      if (!b.valid) return b;
+      clean.paused = b.value;
+    }
+    return ok([clean]);
+  },
+  'automation:saveRule': (args) => {
+    const raw = args[0];
+    if (!isPlainObject(raw)) return fail('rule must be a plain object.');
+    const clean = {};
+    if (raw.id !== undefined) {
+      const r = validateString(raw.id, { allowEmpty: true, maxLength: 64, label: 'id' });
+      if (!r.valid) return r;
+      if (r.value) clean.id = r.value;
+    }
+    const nameRes = validateString(raw.name, { maxLength: 80, label: 'name' });
+    if (!nameRes.valid) return nameRes;
+    clean.name = nameRes.value;
+    if (raw.description !== undefined) {
+      const d = validateString(raw.description, { allowEmpty: true, maxLength: 180, label: 'description' });
+      if (!d.valid) return d;
+      clean.description = d.value;
+    }
+    if (raw.enabled !== undefined) {
+      const b = validateBoolean(raw.enabled, 'enabled');
+      if (!b.valid) return b;
+      clean.enabled = b.value;
+    }
+    if (raw.cooldownMinutes !== undefined) {
+      const n = Number(raw.cooldownMinutes);
+      if (!Number.isFinite(n) || n < 0 || n > 240) return fail('cooldownMinutes must be 0..240.');
+      clean.cooldownMinutes = Math.round(n);
+    }
+    if (!isPlainObject(raw.trigger)) return fail('trigger must be a plain object.');
+    const allowedTriggers = new Set(['game_launch', 'game_exit', 'idle_ac', 'ram_threshold', 'browser_ram_threshold']);
+    if (!allowedTriggers.has(raw.trigger.type)) return fail(`Unsupported trigger type: ${raw.trigger.type}`);
+    clean.trigger = { type: raw.trigger.type };
+    if (raw.trigger.gameName !== undefined) {
+      const g = validateString(raw.trigger.gameName, { allowEmpty: true, maxLength: 80, label: 'gameName' });
+      if (!g.valid) return g;
+      clean.trigger.gameName = g.value;
+    }
+    if (raw.trigger.idleMinutes !== undefined) {
+      const n = Number(raw.trigger.idleMinutes);
+      if (!Number.isFinite(n) || n < 5 || n > 240) return fail('idleMinutes must be 5..240.');
+      clean.trigger.idleMinutes = Math.round(n);
+    }
+    if (raw.trigger.thresholdPct !== undefined) {
+      const n = Number(raw.trigger.thresholdPct);
+      if (!Number.isFinite(n) || n < 50 || n > 95) return fail('thresholdPct must be 50..95.');
+      clean.trigger.thresholdPct = Math.round(n);
+    }
+    if (raw.trigger.thresholdMb !== undefined) {
+      const n = Number(raw.trigger.thresholdMb);
+      if (!Number.isFinite(n) || n < 1024 || n > 16384) return fail('thresholdMb must be 1024..16384.');
+      clean.trigger.thresholdMb = Math.round(n);
+    }
+    const allowedActions = new Set(['engage_gaming_ultra', 'restore_defaults', 'trim_idle_ram', 'trim_browsers', 'switch_dns', 'dns_latency_check', 'quick_clean_temp']);
+    const allowedPresets = new Set(['cloudflare', 'quad9', 'adguard', 'dhcp']);
+    const arrRes = validateArray(
+      raw.actions,
+      (act) => {
+        if (!isPlainObject(act) || !allowedActions.has(act.type)) return fail(`Unsupported action type.`);
+        const entry = { type: act.type };
+        if (act.type === 'switch_dns') {
+          const p = String(act.preset || 'cloudflare').toLowerCase();
+          if (!allowedPresets.has(p)) return fail(`Unsupported DNS preset: ${p}`);
+          entry.preset = p;
+        }
+        return ok(entry);
+      },
+      { maxLength: 6, label: 'actions' }
+    );
+    if (!arrRes.valid) return arrRes;
+    if (arrRes.value.length === 0) return fail('Select at least one THEN action.');
+    clean.actions = arrRes.value;
+    return ok([clean]);
+  },
+  'automation:deleteRule': (args) => {
+    const r = validateString(args[0], { maxLength: 64, label: 'ruleId' });
+    return r.valid ? ok([r.value]) : r;
+  },
+  'automation:dryRun': (args) => {
+    const target = args[0];
+    if (typeof target === 'string') {
+      const r = validateString(target, { maxLength: 64, label: 'ruleId' });
+      if (!r.valid) return r;
+      return ok([r.value, isPlainObject(args[1]) ? { ...(typeof args[1].gameActive === 'boolean' ? { gameActive: args[1].gameActive } : {}) } : {}]);
+    }
+    if (isPlainObject(target)) {
+      return ok([target, isPlainObject(args[1]) ? { ...(typeof args[1].gameActive === 'boolean' ? { gameActive: args[1].gameActive } : {}) } : {}]);
+    }
+    return fail('dryRun target must be a ruleId string or plain object.');
+  },
+  'automation:runRule': (args) => {
+    const r = validateString(args[0], { maxLength: 64, label: 'ruleId' });
+    if (!r.valid) return r;
+    const ctx = isPlainObject(args[1]) && typeof args[1].gameActive === 'boolean' ? { gameActive: args[1].gameActive } : {};
+    return ok([r.value, ctx]);
+  },
+  'automation:undoExecution': (args) => {
+    const r = validateString(args[0], { maxLength: 64, label: 'logId' });
+    return r.valid ? ok([r.value]) : r;
+  },
+  'automation:clearLog': () => ok([]),
   'diagnostics:getCrashLog': (args) => {
     const opts = args[0];
     if (opts === undefined || opts === null) return ok([{}]);

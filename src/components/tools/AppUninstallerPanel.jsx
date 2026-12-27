@@ -58,7 +58,7 @@ export default React.memo(function AppUninstallerPanel({
 
   return (
     <div data-search-target="apps-uninstaller" className="space-y-4">
-      <div className="chrono-plate rounded-2xl p-4 shadow-2xl space-y-3 border-t border-t-[#ff5500]/40">
+      <div className="chrono-plate rounded-2xl p-4 shadow-2xl space-y-3 border-t border-t-[rgba(var(--th-accent-rgb),0.4)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -87,7 +87,7 @@ export default React.memo(function AppUninstallerPanel({
                   }}
                   aria-label="Search installed apps and uninstaller"
                   placeholder="Search installed apps..."
-                  className="bg-[#07090e] border border-[#1b2230] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#ff5500] font-mono"
+                  className="bg-[#07090e] border border-[#1b2230] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-[var(--th-accent)] font-mono"
                 />
               </div>
             )}
@@ -99,7 +99,7 @@ export default React.memo(function AppUninstallerPanel({
               aria-label="Refresh installed apps list"
               className="p-2 rounded-xl chrono-btn-subtle text-slate-400 hover:text-white transition cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isAppsLoading ? 'animate-spin text-[#ff5500]' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isAppsLoading ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
             </button>
           </div>
         </div>
@@ -195,7 +195,7 @@ export default React.memo(function AppUninstallerPanel({
                           if (app.version) metaParts.push(`v${app.version}`);
                           return metaParts.length > 0 ? <span> · {metaParts.join(' · ')}</span> : <span> · Registered App</span>;
                         })()}
-                        {app.sizeMB > 0 && <span className="text-[#ff7029] font-bold"> · {app.sizeMB} MB</span>}
+                        {app.sizeMB > 0 && <span className="text-[var(--accent-text)] font-bold"> · {app.sizeMB} MB</span>}
                       </div>
                       {installFolder && (
                         <div className="text-[10px] text-slate-400 font-mono truncate" title={installFolder}>

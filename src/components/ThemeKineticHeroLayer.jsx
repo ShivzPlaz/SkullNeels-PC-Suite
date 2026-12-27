@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { getThemeCollectorConfig } from '../themes/themeCollectorConfig.mjs';
-import { getThemeCollectorEmissionUrl } from '../themes/themeCollectorArt';
+import { getThemeCollectorEmissionUrl, subscribeThemeArtLoaded } from '../themes/themeCollectorArt';
 import ThemeKineticCanvas from './ThemeKineticCanvas';
 
 /**
@@ -53,9 +53,14 @@ function getBreathVars(themeId) {
  *   4) Layer C (kinetic canvas) adds bespoke subtle particles/rain/embers.
  * Auto-freezes cleanly to 0% GPU/CPU during fullscreen games (visualSleep).
  */
-export default React.memo(function ThemeKineticHeroLayer({ themeId = 'forged-carbon' }) {
+export default React.memo(function ThemeKineticHeroLayer({ themeId = 'forged-carbon', emitUrl: emitUrlProp = null }) {
   const cfg = getThemeCollectorConfig(themeId);
-  const emitUrl = getThemeCollectorEmissionUrl(themeId);
+  const [, setArtRev] = useState(0);
+  const emitUrl = emitUrlProp || getThemeCollectorEmissionUrl(themeId);
+  useEffect(() => {
+    if (emitUrl) return undefined;
+    return subscribeThemeArtLoaded(() => setArtRev((n) => n + 1));
+  }, [themeId, emitUrl]);
   const surgeMode = cfg.emitSurgeMode || 'orbital-sweep';
   const breathVars = getBreathVars(themeId);
 
@@ -121,9 +126,14 @@ export default React.memo(function ThemeKineticHeroLayer({ themeId = 'forged-car
  * Zero gray haze, zero particles, zero sweeping.
  * ONLY the real glowing features breathe smoothly on a GPU opacity-only loop.
  */
-export const ThemeStaticEmblemGlow = React.memo(function ThemeStaticEmblemGlow({ themeId = 'forged-carbon' }) {
+export const ThemeStaticEmblemGlow = React.memo(function ThemeStaticEmblemGlow({ themeId = 'forged-carbon', emitUrl: emitUrlProp = null }) {
   const cfg = getThemeCollectorConfig(themeId);
-  const emitUrl = getThemeCollectorEmissionUrl(themeId);
+  const [, setArtRev] = useState(0);
+  const emitUrl = emitUrlProp || getThemeCollectorEmissionUrl(themeId);
+  useEffect(() => {
+    if (emitUrl) return undefined;
+    return subscribeThemeArtLoaded(() => setArtRev((n) => n + 1));
+  }, [themeId, emitUrl]);
   const breathVars = getBreathVars(themeId);
 
   return (

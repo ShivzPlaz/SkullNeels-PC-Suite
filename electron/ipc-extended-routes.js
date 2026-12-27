@@ -14,6 +14,7 @@ const crashLog = require('./engines/crash-log');
 const dnsVerifier = require('./engines/dns-verifier');
 const telemetryService = require('./engines/telemetry-service');
 const pregameLaunchpadModule = require('./engines/pregame-launchpad');
+const automationRulesModule = require('./engines/automation-rules');
 const configLedger = require('./engines/config-ledger');
 
 /**
@@ -385,8 +386,10 @@ function registerExtendedIpcRoutes({
         const isNowActive = Boolean(status?.activeProfile || status?.active);
         if (isNowActive && !wasWatcherActive) {
           void pregameLaunchpad?.handleAutoGameEvent('game-started', { gameName: nextActiveName }).catch(() => {});
+          void automationRules?.handleEvent('game_launch', { gameName: nextActiveName, gameActive: true }).catch(() => {});
         } else if (!isNowActive && wasWatcherActive) {
           void pregameLaunchpad?.handleAutoGameEvent('game-exited', { gameName: lastWatcherGameName }).catch(() => {});
+          void automationRules?.handleEvent('game_exit', { gameName: lastWatcherGameName, gameActive: false }).catch(() => {});
         }
         wasWatcherActive = isNowActive;
         lastWatcherGameName = nextActiveName;
@@ -465,6 +468,79 @@ function registerExtendedIpcRoutes({
       try {
         getMainWindow()?.webContents?.send('launchpad:progress', payload);
       } catch {}
+    }
+  });
+
+  const automationRules = automationRulesModule.createAutomationRulesEngine({
+    userDataPath,
+    isGameActive: async () => {
+      try {
+        const st = gameProfileWatcher?.getStatus?.() || {};
+        return { active: Boolean(st?.activeProfile || st?.active), gameName: st?.activeProfile?.name || '' };
+      } catch {
+        return { active: false };
+      }
+    },
+    getGamingUltraStatus: async () => await optimizer.getGamingUltraModeStatus(),
+    setGamingUltraMode: async (enable) => await optimizer.setGamingUltraMode(Boolean(enable)),
+    restoreDefaults: async (reason) => await pregameLaunchpad.revertAll(reason || 'automation-rule'),
+    trimIdleRam: async () => {
+      if (typeof optimizer.flushRamWorkingSet === 'function') {
+        const r = await optimizer.flushRamWorkingSet();
+        const bytes = Number(r?.freedBytes ?? 0) || 0;
+        return { ok: Boolean(r?.success !== false), freedMb: bytes / (1024 * 1024), error: r?.error };
+      }
+      return { ok: false, error: 'System RAM trim unavailable.' };
+    },
+    trimBrowsers: async () => await browserMemory.freeSelectedBrowserMemory(browserMemory.ALLOWED_BROWSER_IDS, {
+      protectForeground: true,
+      minWorkingSetMb: 40
+    }),
+    getCurrentDns: async () => {
+      const adapters = await network.getNetworkAdapters?.().catch(() => []);
+      const primary = Array.isArray(adapters) && adapters[0]?.Name ? adapters[0].Name : '';
+      return primary ? await dns.getCurrentDns?.(primary, userDataPath).catch(() => ({ presetId: 'dhcp', presetName: 'System DHCP' })) : { presetId: 'dhcp', presetName: 'System DHCP' };
+    },
+    switchDns: async (preset) => {
+      const adapters = await network.getNetworkAdapters?.().catch(() => []);
+      const primary = Array.isArray(adapters) && adapters[0]?.Name ? adapters[0].Name : '';
+      if (!primary) return { success: false, error: 'No active adapter found.' };
+      if (preset === 'dhcp') {
+        const res = await dns.revertToDefaultDns?.(primary, { userDataPath });
+        return { ...(res || { success: false }), presetName: 'System DHCP' };
+      }
+      const presetObj = dns.PRESETS?.[preset];
+      if (!presetObj) return { success: false, error: `Unknown DNS preset: ${preset}` };
+      const res = await dns.setDnsServers?.(primary, presetObj.ipv4 || [], presetObj.ipv6 || [], {
+        userDataPath,
+        dohTemplate: presetObj.doh
+      });
+      return { ...(res || { success: false }), presetName: presetObj.name || preset.toUpperCase() };
+    },
+    probeDnsLatency: async () => {
+      const adapters = await network.getNetworkAdapters?.().catch(() => []);
+      const primary = Array.isArray(adapters) && adapters[0]?.Name ? adapters[0].Name : '';
+      const curDns = primary ? await dns.getCurrentDns?.(primary, userDataPath).catch(() => null) : null;
+      const pingRes = await network.runPing?.('1.1.1.1', 2).catch(() => null);
+      return {
+        ok: pingRes?.success !== false,
+        pingMs: Number(pingRes?.avgLatency ?? pingRes?.avgMs ?? 0) || null,
+        presetName: curDns?.presetName || 'System DNS'
+      };
+    },
+    quickCleanTemp: async () => {
+      if (typeof cleaner.quickCleanCache === 'function') {
+        const res = await cleaner.quickCleanCache().catch((e) => ({ success: false, error: e?.message }));
+        const freedBytes = Number(res?.totalFreed ?? 0) || 0;
+        return { success: res?.success !== false, freedMb: freedBytes / (1024 * 1024), error: res?.error };
+      }
+      return { success: false, error: 'Cleaner unavailable.' };
+    },
+    recordLedger: async (entry) => {
+      try { await configLedger.recordSuiteChange?.(entry, userDataPath); } catch {}
+    },
+    onUpdate: (nextState) => {
+      try { getMainWindow()?.webContents?.send('automation:updated', nextState); } catch {}
     }
   });
 
@@ -936,10 +1012,37 @@ function registerExtendedIpcRoutes({
     return await pregameLaunchpad.revertAll(reason || 'manual-restore');
   }));
 
+  // Smart Automation Rules Builder (IF -> THEN)
+  ipcMain.handle('automation:getState', ipcValidator.guard('automation:getState', () => {
+    return automationRules.getState();
+  }));
+  ipcMain.handle('automation:configure', ipcValidator.guard('automation:configure', (_e, patch) => {
+    return automationRules.configure(patch || {});
+  }));
+  ipcMain.handle('automation:saveRule', ipcValidator.guard('automation:saveRule', (_e, rule) => {
+    return automationRules.saveRule(rule);
+  }));
+  ipcMain.handle('automation:deleteRule', ipcValidator.guard('automation:deleteRule', (_e, ruleId) => {
+    return automationRules.deleteRule(ruleId);
+  }));
+  ipcMain.handle('automation:dryRun', ipcValidator.guard('automation:dryRun', async (_e, ruleOrId, ctx) => {
+    return await automationRules.dryRun(ruleOrId, ctx || {});
+  }));
+  ipcMain.handle('automation:runRule', ipcValidator.guard('automation:runRule', async (_e, ruleId, ctx) => {
+    return await automationRules.runRule(ruleId, ctx || {});
+  }));
+  ipcMain.handle('automation:undoExecution', ipcValidator.guard('automation:undoExecution', async (_e, logId) => {
+    return await automationRules.undoExecution(logId);
+  }));
+  ipcMain.handle('automation:clearLog', ipcValidator.guard('automation:clearLog', () => {
+    return automationRules.clearLog();
+  }));
+
   return {
     linkedIpRefresher,
     gameProfileWatcher,
     pregameLaunchpad,
+    automationRules,
     destroy: () => {
       clearPendingTimers();
       try { culpritTriage.stopCulpritTriage?.(); } catch {}

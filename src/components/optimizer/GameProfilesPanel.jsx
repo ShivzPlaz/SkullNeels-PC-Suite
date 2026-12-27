@@ -404,7 +404,7 @@ export default function GameProfilesPanel({ onLog }) {
   const activeProf = watcherStatus.activeProfile;
 
   return (
-    <div data-search-target="optimizer-game-profiles" className="chrono-plate rounded-2xl p-4 sm:p-5 space-y-4 border-t border-t-[#ff5500]/40">
+    <div data-search-target="optimizer-game-profiles" className="chrono-plate rounded-2xl p-4 sm:p-5 space-y-4 border-t border-t-[rgba(var(--th-accent-rgb),0.4)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <Icon3D name="gaming" size={22} active className="shrink-0" />
@@ -568,7 +568,7 @@ export default function GameProfilesPanel({ onLog }) {
               disabled={browsingExe}
               className="px-2.5 py-1.5 rounded-lg chrono-btn-subtle text-[10.5px] font-bold text-slate-200 hover:text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              {browsingExe ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FolderOpen className="w-3.5 h-3.5 text-[#ff7029]" />}
+              {browsingExe ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FolderOpen className="w-3.5 h-3.5 text-[var(--accent-text)]" />}
               <span>Browse .exe</span>
             </button>
             <button
@@ -577,7 +577,7 @@ export default function GameProfilesPanel({ onLog }) {
               aria-expanded={pickerMode === 'installed'}
               className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold border flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
                 pickerMode === 'installed'
-                  ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-white'
+                  ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-white'
                   : 'chrono-btn-subtle text-slate-200 hover:text-white'
               }`}
             >
@@ -590,7 +590,7 @@ export default function GameProfilesPanel({ onLog }) {
               aria-expanded={pickerMode === 'processes'}
               className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold border flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
                 pickerMode === 'processes'
-                  ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-white'
+                  ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-white'
                   : 'chrono-btn-subtle text-slate-200 hover:text-white'
               }`}
             >
@@ -660,7 +660,7 @@ export default function GameProfilesPanel({ onLog }) {
                         type="button"
                         title={g.fullPath || g.processName}
                         onClick={() => applyPickedExecutable(g.name, g.processName)}
-                        className="text-left rounded-lg px-2.5 py-2 border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#ff5500]/50 transition cursor-pointer flex items-center justify-between gap-2"
+                        className="text-left rounded-lg px-2.5 py-2 border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:border-[rgba(var(--th-accent-rgb),0.5)] transition cursor-pointer flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
                           <div className="text-[11.5px] font-bold text-white truncate">{g.name}</div>
@@ -825,14 +825,14 @@ export default function GameProfilesPanel({ onLog }) {
                 type="checkbox"
                 checked={Boolean(form.gamingUltraMode)}
                 onChange={(e) => setForm((f) => ({ ...f, gamingUltraMode: e.target.checked }))}
-                className="accent-[#ff5500] w-3.5 h-3.5 rounded cursor-pointer"
+                className="accent-[var(--th-accent)] w-3.5 h-3.5 rounded cursor-pointer"
               />
-              <Flame className={`w-3.5 h-3.5 shrink-0 ${form.gamingUltraMode ? 'text-[#ff7029]' : 'text-slate-500'}`} />
+              <Flame className={`w-3.5 h-3.5 shrink-0 ${form.gamingUltraMode ? 'text-[var(--accent-text)]' : 'text-slate-500'}`} />
               <span>
                 <strong className="text-white">Turn On Gaming Ultra Mode</strong> when this game launches (auto-reverts to original/default on close)
               </span>
             </label>
-            <span className={`text-[10px] font-mono ${form.gamingUltraMode ? 'text-[#ff7029]' : 'text-slate-400'}`}>
+            <span className={`text-[10px] font-mono ${form.gamingUltraMode ? 'text-[var(--accent-text)]' : 'text-slate-400'}`}>
               {form.gamingUltraMode ? 'Ultra Mode armed' : 'Plan & Priority only'}
             </span>
           </div>
@@ -844,7 +844,7 @@ export default function GameProfilesPanel({ onLog }) {
                 checked={form.hudCorner !== 'hidden' && form.hudMode !== 'off' && Boolean(form.autoShowHud)}
                 disabled={form.hudCorner === 'hidden' || form.hudMode === 'off'}
                 onChange={(e) => setForm((f) => ({ ...f, autoShowHud: e.target.checked }))}
-                className="accent-[#ff5500] w-3.5 h-3.5 rounded cursor-pointer"
+                className="accent-[var(--th-accent)] w-3.5 h-3.5 rounded cursor-pointer"
               />
               <span>
                 <strong className="text-white">Preferred HUD Mode</strong> when this game launches (auto-restores previous HUD on exit)
@@ -905,7 +905,7 @@ export default function GameProfilesPanel({ onLog }) {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono text-slate-400">
-                    <span>Ultra Mode: <strong className={(prof.gamingUltraMode !== undefined ? prof.gamingUltraMode : prof.powerPlan === 'ultimate_performance') ? 'text-[#ff7029]' : 'text-slate-400'}>{(prof.gamingUltraMode !== undefined ? prof.gamingUltraMode : prof.powerPlan === 'ultimate_performance') ? 'ON (Auto-Revert)' : 'OFF'}</strong></span>
+                    <span>Ultra Mode: <strong className={(prof.gamingUltraMode !== undefined ? prof.gamingUltraMode : prof.powerPlan === 'ultimate_performance') ? 'text-[var(--accent-text)]' : 'text-slate-400'}>{(prof.gamingUltraMode !== undefined ? prof.gamingUltraMode : prof.powerPlan === 'ultimate_performance') ? 'ON (Auto-Revert)' : 'OFF'}</strong></span>
                     <span>• Plan: <strong className="text-slate-200">{POWER_PLAN_LABELS[prof.powerPlan] || prof.powerPlan}</strong></span>
                     <span>• Priority: <strong className="text-cyan-300">{PRIORITY_MODE_LABELS[prof.priorityMode || (prof.powerPlan !== 'unchanged' ? 'high_foreground' : 'unchanged')]}</strong></span>
                     <span>• HUD Mode: <strong className="text-emerald-300">{prof.hudCorner === 'hidden' ? 'Off' : (HUD_MODE_LABELS[prof.hudMode] || 'Current')}</strong></span>
@@ -922,7 +922,7 @@ export default function GameProfilesPanel({ onLog }) {
                     title="Toggle Gaming Ultra Mode for this game (automatically reverts to original on game close)"
                     className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer transition whitespace-nowrap inline-flex items-center gap-1 ${
                       (prof.gamingUltraMode !== undefined ? prof.gamingUltraMode : prof.powerPlan === 'ultimate_performance')
-                        ? 'bg-[#ff5500]/20 border-[#ff5500]/55 text-[#ff8a4c] hover:bg-[#ff5500]/30'
+                        ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.55)] text-[#ff8a4c] hover:bg-[rgba(var(--th-accent-rgb),0.3)]'
                         : 'bg-slate-900/60 border-white/15 text-slate-400 hover:text-white'
                     }`}
                   >

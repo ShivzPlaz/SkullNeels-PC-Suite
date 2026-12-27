@@ -22,7 +22,7 @@ export default function DnsStatusBanner({
 }) {
   return (
     <div className={`chrono-plate rounded-2xl p-5 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-5 transition-all relative overflow-hidden ${
-      (matchedCustomProfile || isNextDnsActive) ? 'border-t-[#ff5500] border-l-[#ff5500]/50' : ''
+      (matchedCustomProfile || isNextDnsActive) ? 'border-t-[var(--th-accent)] border-l-[rgba(var(--th-accent-rgb),0.5)]' : ''
     }`}>
       <div className="flex items-center gap-4 flex-1 min-w-0">
         <ChronoGaugeCard
@@ -30,7 +30,7 @@ export default function DnsStatusBanner({
           percent={(matchedCustomProfile || isNextDnsActive || isCloudflareActive || currentDns.dohActive) ? 100 : isDefaultActive ? 45 : 80}
           valueText={(matchedCustomProfile || isNextDnsActive || isCloudflareActive || currentDns.dohActive) ? 'DoH' : isDefaultActive ? 'DHCP' : 'DNS'}
           label={isDefaultActive ? 'AUTO' : 'SHIELD'}
-          accentColor={(matchedCustomProfile || isNextDnsActive || isCloudflareActive || currentDns.dohActive) ? '#22f3c4' : '#ff661a'}
+          accentColor={(matchedCustomProfile || isNextDnsActive || isCloudflareActive || currentDns.dohActive) ? '#22f3c4' : undefined}
         />
         <div className="space-y-2.5 flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +137,7 @@ export default function DnsStatusBanner({
                   type="checkbox"
                   checked={Boolean(applyIpv6)}
                   onChange={(e) => onToggleApplyIpv6?.(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-slate-600 bg-black/70 accent-[#ff5500] cursor-pointer"
+                  className="w-3.5 h-3.5 rounded border-slate-600 bg-black/70 accent-[var(--th-accent)] cursor-pointer"
                 />
                 <span className="font-semibold">Activate IPv6 DNS when applying profiles &amp; presets</span>
               </label>
@@ -153,7 +153,7 @@ export default function DnsStatusBanner({
 
           {(isNextDnsActive || currentDns.dohTemplate) && (
             <div className="text-[11px] font-mono text-emerald-400/90 flex items-center space-x-1.5 pt-0.5">
-              <Lock className="w-3.5 h-3.5 text-[#ff5500]" />
+              <Lock className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               <span className="text-slate-400">Windows 11 Native DoH Template:</span>
               <span className="text-white font-bold bg-black/60 px-1.5 py-0.5 rounded border border-white/10 select-all">
                 {currentDns.dohTemplate || matchedCustomProfile?.doh || 'https://dns.nextdns.io/<profile-id>'}

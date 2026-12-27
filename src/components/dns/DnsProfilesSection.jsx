@@ -40,7 +40,7 @@ export default function DnsProfilesSection({
             <h3 className="text-xs font-extrabold text-white uppercase tracking-wider font-sans">
               Private &amp; Custom DNS Profiles
             </h3>
-            <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40 font-mono">
+            <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono">
               {customProfiles.length} CONFIGURED
             </span>
           </div>
@@ -96,13 +96,13 @@ export default function DnsProfilesSection({
               <div
                 key={profile.id}
                 className={`chrono-plate rounded-2xl p-5 shadow-2xl space-y-4 border-t transition ${
-                  isProfActive ? 'border-t-[#ff5500] border-l-[#ff5500]/50' : 'border-t-white/10'
+                  isProfActive ? 'border-t-[var(--th-accent)] border-l-[rgba(var(--th-accent-rgb),0.5)]' : 'border-t-white/10'
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
                   <div className="flex items-center space-x-3">
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-extrabold text-xs shadow-md font-mono ${
-                      isProfActive ? 'bg-[#ff5500] shadow-[0_0_12px_#ff5500]' : 'bg-[#1b2230]'
+                      isProfActive ? 'bg-[var(--th-accent)] shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.75)]' : 'bg-[#1b2230]'
                     }`}>
                       {isNext ? 'NEXT' : isCtrl ? 'CTRL' : isAdg ? 'ADG' : 'DNS'}
                     </div>
@@ -112,7 +112,7 @@ export default function DnsProfilesSection({
                           {profile.name}
                         </h4>
                         {profile.profileId && (
-                          <span className="font-mono text-[10px] bg-[#07090e] text-[#ff5500] border border-[#ff5500]/40 px-2 py-0.5 rounded font-bold">
+                          <span className="font-mono text-[10px] bg-[#07090e] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] px-2 py-0.5 rounded font-bold">
                             ID: {profile.profileId}
                           </span>
                         )}
@@ -140,7 +140,7 @@ export default function DnsProfilesSection({
                         className="flex items-center space-x-1.5 px-3 py-2 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer"
                         title="Calls dynamic IP endpoint to link your current public IP"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isSyncingIp ? 'animate-spin text-[#ff5500]' : ''}`} />
+                        <RefreshCw className={`w-3.5 h-3.5 ${isSyncingIp ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
                         <span>{isSyncingIp ? 'SYNCING...' : 'SYNC LINKED IP'}</span>
                       </button>
                     )}
@@ -150,7 +150,7 @@ export default function DnsProfilesSection({
                       className="flex items-center space-x-1 px-2.5 py-2 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 hover:text-white transition cursor-pointer"
                       title="Edit Profile"
                     >
-                      <Edit2 className="w-3.5 h-3.5 text-[#ff5500]" />
+                      <Edit2 className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                       <span>EDIT</span>
                     </button>
 
@@ -206,7 +206,7 @@ export default function DnsProfilesSection({
                     <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">IPv4 DNS Resolvers</span>
                     {profIpv4.length > 0 ? (
                       profIpv4.map((ip, i) => (
-                        <span key={i} className="text-[#ff5500] font-bold block select-all">{ip}</span>
+                        <span key={i} className="text-[var(--accent-text)] font-bold block select-all">{ip}</span>
                       ))
                     ) : (
                       <span className="text-slate-500 italic">None configured</span>

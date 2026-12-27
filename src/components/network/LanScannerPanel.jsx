@@ -156,7 +156,7 @@ export default function LanScannerPanel({ onLog }) {
                 onClick={() => setClassFilter(btn.id)}
                 className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer border whitespace-nowrap ${
                   classFilter === btn.id
-                    ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-white'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-white'
                     : 'chrono-btn-subtle border-white/10 text-slate-300 hover:text-white'
                 }`}
               >

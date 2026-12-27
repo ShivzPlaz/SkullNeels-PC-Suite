@@ -277,9 +277,9 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                 <span
                   className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider"
                   style={{
-                    borderColor: `${accentColor}66`,
-                    color: accentColor,
-                    background: `${accentColor}16`
+                    borderColor: 'rgba(var(--th-accent-rgb), 0.45)',
+                    color: 'var(--accent-text)',
+                    background: 'rgba(var(--th-accent-rgb), 0.14)'
                   }}
                 >
                   Auto-Restore Engine
@@ -302,11 +302,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                 onClick={() => handleRun({ triggerSource: 'manual' })}
                 disabled={isRunning || isRevertingAll}
                 data-testid="launchpad-run-btn"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-[0.12em] text-white shadow-lg transition-all cursor-pointer disabled:opacity-60 hover:brightness-110 active:scale-[0.99]"
-                style={{
-                  background: `linear-gradient(135deg, ${theme?.iconPalette?.accent?.[0] || accentColor}, ${accentColor})`,
-                  boxShadow: `0 6px 22px -6px ${accentGlow}99`
-                }}
+                className="chrono-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-[0.12em] cursor-pointer disabled:opacity-60 active:scale-[0.99]"
               >
                 {isRunning ? (
                   <>
@@ -627,9 +623,9 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                           <span
                             className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-full border tabular-nums"
                             style={{
-                              borderColor: `${accentColor}55`,
-                              color: step.status === 'skipped' ? (isLight ? '#475569' : '#94a3b8') : accentColor,
-                              background: step.status === 'skipped' ? 'transparent' : `${accentColor}14`
+                              borderColor: 'rgba(var(--th-accent-rgb), 0.4)',
+                              color: step.status === 'skipped' ? (isLight ? '#475569' : '#94a3b8') : 'var(--accent-text)',
+                              background: step.status === 'skipped' ? 'transparent' : 'rgba(var(--th-accent-rgb), 0.12)'
                             }}
                           >
                             {step.savedLabel}
@@ -670,7 +666,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
             className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.12em]">
-              <History className="w-3.5 h-3.5" style={{ color: accentColor }} />
+              <History className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               Recent Launchpad Runs ({state.history.length})
             </span>
             {historyOpen ? <ChevronUp className="w-4 h-4 opacity-70" /> : <ChevronDown className="w-4 h-4 opacity-70" />}
@@ -685,7 +681,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                   </div>
                   <div className="flex items-center gap-2">
                     {h.totalReclaimedMb > 0 && (
-                      <span style={{ color: accentColor }} className="font-bold">
+                      <span className="font-bold text-[var(--accent-text)]">
                         -{Math.round(h.totalReclaimedMb)} MB
                       </span>
                     )}

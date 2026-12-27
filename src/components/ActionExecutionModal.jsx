@@ -22,10 +22,10 @@ import { useActionModal } from '../context/ActionModalContext';
 
 const STATUS_STYLES = {
   RUNNING: {
-    badge: 'bg-[#ff5500]/20 text-[#ff8844] border-[#ff5500]/60',
-    border: 'border-[#ff5500]/50 shadow-[0_0_14px_rgba(255,85,0,0.16)]',
+    badge: 'bg-[rgba(var(--th-accent-rgb),0.2)] text-[var(--accent-text)] border-[rgba(var(--th-accent-rgb),0.6)]',
+    border: 'border-[rgba(var(--th-accent-rgb),0.5)] shadow-[0_0_14px_rgba(var(--th-accent-rgb),0.16)]',
     icon: Loader2,
-    iconClass: 'text-[#ff661a] animate-spin'
+    iconClass: 'text-[var(--accent-text)] animate-spin'
   },
   QUEUED: {
     badge: 'bg-slate-900 text-slate-400 border-white/10',
@@ -316,7 +316,7 @@ export default function ActionExecutionModal() {
   const hasFailed = failedCount > 0;
 
   let overallLabel = 'IN PROGRESS';
-  let overallBadgeClass = 'bg-[#ff5500]/15 text-[#ff7029] border-[#ff5500]/50';
+  let overallBadgeClass = 'bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border-[rgba(var(--th-accent-rgb),0.5)]';
   if (!isRunning) {
     if (mode === 'clean') {
       if (deletedCount > 0 && !hasLocked && !hasAdminRequired && !hasFailed) {
@@ -365,7 +365,7 @@ export default function ActionExecutionModal() {
         ref={dialogRef}
         closedby={isRunning ? 'none' : 'any'}
         aria-label={title}
-        className="sn-modal-dialog chrono-plate rounded-2xl max-w-3xl w-[min(48rem,calc(100vw-2rem))] p-0 text-slate-100 shadow-[0_28px_80px_rgba(0,0,0,0.98)] border-t-2 border-t-[#ff5500] overflow-hidden font-sans max-h-[88vh] m-auto"
+        className="sn-modal-dialog chrono-plate rounded-2xl max-w-3xl w-[min(48rem,calc(100vw-2rem))] p-0 text-slate-100 shadow-[0_28px_80px_rgba(0,0,0,0.98)] border-t-2 border-t-[var(--th-accent)] overflow-hidden font-sans max-h-[88vh] m-auto"
       >
       <div className="flex flex-col max-h-[88vh]">
         {/* Header */}
@@ -437,13 +437,13 @@ export default function ActionExecutionModal() {
             <div className="flex items-center justify-between text-[11px]">
               <div className="flex items-center space-x-2 text-slate-200 min-w-0">
                 {isRunning ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff661a] shrink-0" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)] shrink-0" />
                 ) : (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 )}
                 <span className="truncate">{liveNote || (isRunning ? 'Executing tasks...' : 'Execution finished.')}</span>
               </div>
-              <span className="text-[#ff7029] font-extrabold shrink-0 pl-2">
+              <span className="text-[var(--accent-text)] font-extrabold shrink-0 pl-2">
                 {progressPct}%
               </span>
             </div>
@@ -452,7 +452,7 @@ export default function ActionExecutionModal() {
               <div
                 className={`h-full transition-all duration-200 ${
                   isRunning
-                    ? 'bg-gradient-to-r from-[#ff5500] to-[#ff8533]'
+                    ? 'bg-gradient-to-r from-[var(--th-accent)] to-[#ff8533]'
                     : (hasFailed || hasAdminRequired) && succeededCount === 0 && deletedCount === 0
                       ? 'bg-rose-500'
                       : (hasLocked || hasAdminRequired || hasFailed)
@@ -487,7 +487,7 @@ export default function ActionExecutionModal() {
                 </div>
                 <div className="chrono-well p-2.5 rounded-xl">
                   <div className="text-[10px] text-slate-400 uppercase">Targets Actioned</div>
-                  <div className="text-sm font-extrabold text-[#ff7029] mt-0.5">
+                  <div className="text-sm font-extrabold text-[var(--accent-text)] mt-0.5">
                     {items.length}
                   </div>
                 </div>
@@ -514,7 +514,7 @@ export default function ActionExecutionModal() {
                 </div>
                 <div className="chrono-well p-2.5 rounded-xl">
                   <div className="text-[10px] text-slate-400 uppercase">Actions Processed</div>
-                  <div className="text-sm font-extrabold text-[#ff7029] mt-0.5">
+                  <div className="text-sm font-extrabold text-[var(--accent-text)] mt-0.5">
                     {items.length}
                   </div>
                 </div>
@@ -607,9 +607,9 @@ export default function ActionExecutionModal() {
                     )}
                     {item.solution && (
                       <div className="flex items-start space-x-2 text-slate-200">
-                        <Lightbulb className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isIssue ? 'text-[#ff7029]' : 'text-emerald-400'}`} />
+                        <Lightbulb className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isIssue ? 'text-[var(--accent-text)]' : 'text-emerald-400'}`} />
                         <div>
-                          <span className="font-mono font-bold uppercase text-[10px] text-[#ff7029] mr-1.5">
+                          <span className="font-mono font-bold uppercase text-[10px] text-[var(--accent-text)] mr-1.5">
                             Solution:
                           </span>
                           <span>{item.solution}</span>

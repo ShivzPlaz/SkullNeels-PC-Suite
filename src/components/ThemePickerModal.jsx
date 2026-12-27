@@ -84,7 +84,7 @@ export default function ThemePickerModal({ isOpen, onClose }) {
       }}
       className="fixed inset-0 z-[100] bg-black/62 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 font-sans"
     >
-      <div className="chrono-popover rounded-2xl max-w-5xl w-full border-t-2 border-t-[#ff5500] overflow-hidden flex flex-col max-h-[90vh] shadow-[0_28px_80px_rgba(0,0,0,0.92)]">
+      <div className="chrono-popover rounded-2xl max-w-5xl w-full border-t-2 border-t-[var(--th-accent)] overflow-hidden flex flex-col max-h-[90vh] shadow-[0_28px_80px_rgba(0,0,0,0.92)]">
         {/* 1. Pinned Modal Header */}
         <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between chrono-well shrink-0 gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -94,7 +94,7 @@ export default function ThemePickerModal({ isOpen, onClose }) {
                 <h3 className="text-sm font-extrabold text-white tracking-wider uppercase">
                   Themes Studio
                 </h3>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)]">
                   {themes.length} WORLDS · 2 EDITIONS
                 </span>
               </div>
@@ -136,7 +136,7 @@ export default function ThemePickerModal({ isOpen, onClose }) {
                   onClick={() => setCatalogEdition(ed.id)}
                   className={`text-left rounded-xl px-4 py-3 border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                     isTabActive
-                      ? 'chrono-well border-[#ff5500] ring-1 ring-[#ff5500]/45 bg-white/[0.06]'
+                      ? 'chrono-well border-[var(--th-accent)] ring-1 ring-[rgba(var(--th-accent-rgb),0.45)] bg-white/[0.06]'
                       : 'chrono-well border-white/10 hover:border-white/25'
                   }`}
                 >
@@ -198,7 +198,7 @@ export default function ThemePickerModal({ isOpen, onClose }) {
             </div>
 
             <div className="text-[10px] font-mono text-slate-400 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <MousePointerClick className="w-3 h-3 text-[#ff7029]" />
+              <MousePointerClick className="w-3 h-3 text-[var(--accent-text)]" />
               <span>
                 <strong className="text-white">{visibleThemes.length}</strong>{' '}
                 {isViewingAnimated ? 'Animated' : 'Static'} · Click to apply
@@ -234,7 +234,7 @@ export default function ThemePickerModal({ isOpen, onClose }) {
                 aria-pressed={isExactActive}
                 className={`group text-left rounded-2xl p-3.5 transition-all cursor-pointer border relative flex flex-col justify-between gap-2.5 ${
                   isExactActive
-                    ? 'chrono-well border-[#ff5500] ring-2 ring-[#ff5500]/45'
+                    ? 'chrono-well border-[var(--th-accent)] ring-2 ring-[rgba(var(--th-accent-rgb),0.45)]'
                     : 'chrono-well border-white/10 hover:border-white/30 hover:-translate-y-0.5'
                 }`}
               >

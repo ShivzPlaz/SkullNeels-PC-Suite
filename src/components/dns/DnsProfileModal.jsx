@@ -48,7 +48,7 @@ export default function DnsProfileModal({
       ref={dialogRef}
       closedby="any"
       aria-label={editingProfileId ? 'Edit Private DNS Profile' : 'Add New Private DNS Profile'}
-      className="sn-modal-dialog chrono-popover max-w-xl w-[min(36rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 overflow-hidden rounded-2xl border-t-2 border-t-[#ff5500] shadow-[0_24px_70px_rgba(0,0,0,0.92)] m-auto"
+      className="sn-modal-dialog chrono-popover max-w-xl w-[min(36rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 overflow-hidden rounded-2xl border-t-2 border-t-[var(--th-accent)] shadow-[0_24px_70px_rgba(0,0,0,0.92)] m-auto"
     >
       <div className="flex flex-col max-h-[88vh]">
         {/* Pinned Header */}
@@ -88,7 +88,7 @@ export default function DnsProfileModal({
                   onClick={() => onApplyPresetTemplate(prov)}
                   className={`py-1.5 px-2 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
                     profileForm.provider === prov || (prov === 'ControlD' && profileForm.provider === 'Control D')
-                      ? 'bg-[#ff5500]/20 border border-[#ff5500] text-white shadow-[0_0_10px_rgba(255,85,0,0.3)]'
+                      ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border border-[var(--th-accent)] text-white shadow-[0_0_10px_rgba(var(--th-accent-rgb),0.3)]'
                       : 'chrono-btn-subtle text-slate-300'
                   }`}
                 >
@@ -120,7 +120,7 @@ export default function DnsProfileModal({
                   value={profileForm.profileId}
                   onChange={(e) => onProfileIdChange(e.target.value)}
                   placeholder="e.g. abc123 or p0"
-                  className="w-full sn-input rounded-xl px-3 py-2 text-[#ff5500] font-bold"
+                  className="w-full sn-input rounded-xl px-3 py-2 text-[var(--accent-text)] font-bold"
                 />
               </div>
             </div>
@@ -176,7 +176,7 @@ export default function DnsProfileModal({
             <div className="space-y-1">
               <label htmlFor={`${uid}-doh`} className="text-slate-400 text-[11px] flex items-center justify-between">
                 <span>Windows 11 Native DoH Template URL</span>
-                <span className="text-[#ff5500] text-[10px]">Encrypted</span>
+                <span className="text-[var(--accent-text)] text-[10px]">Encrypted</span>
               </label>
               <input
                 id={`${uid}-doh`}

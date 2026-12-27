@@ -759,7 +759,7 @@ export default function AppStoreTab({
       {
         id: 'browse',
         label: 'Browse',
-        icon: 'apps',
+        icon: 'store_browse',
         badge: hasSearch ? `${browseMatchCount} MATCHES` : `${catalog?.apps?.length || 0} APPS`
       },
       {
@@ -801,7 +801,7 @@ export default function AppStoreTab({
               <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                 AppStore &amp; Runtime Center
               </h2>
-              <span className="chrono-badge bg-[#ff5500]/15 text-[#ff661a] border border-[#ff5500]/40 font-mono rounded-full">
+              <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                 3 SECTIONS
               </span>
             </div>
@@ -814,7 +814,7 @@ export default function AppStoreTab({
         {/* Real-Time Global Search Filter Across Browse, Updates & Uninstall */}
         <div className="w-full lg:w-[29rem] space-y-1.5">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#ff7029] absolute left-3.5 top-2.5" aria-hidden="true" />
+            <Search className="w-4 h-4 text-[var(--accent-text)] absolute left-3.5 top-2.5" aria-hidden="true" />
             <input
               type="text"
               data-testid="appstore-global-search"
@@ -822,7 +822,7 @@ export default function AppStoreTab({
               onChange={(e) => setStoreSearch(e.target.value)}
               aria-label="Search across all AppStore sections (Browse, Updates, and Uninstall)"
               placeholder="Search apps, drivers, roles, or updates..."
-              className="w-full bg-[#07090e] border border-[#1b2230] focus:border-[#ff5500] rounded-xl pl-10 pr-9 py-2 text-xs text-white focus:outline-none font-mono shadow-inner"
+              className="w-full bg-[#07090e] border border-[#1b2230] focus:border-[var(--th-accent)] rounded-xl pl-10 pr-9 py-2 text-xs text-white focus:outline-none font-mono shadow-inner"
             />
             {hasSearch && (
               <button
@@ -843,7 +843,7 @@ export default function AppStoreTab({
                 onClick={() => setActiveSubTab('browse')}
                 className={`px-2 py-0.5 rounded-md border cursor-pointer transition ${
                   activeSubTab === 'browse'
-                    ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-[#ff8844]'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-[var(--accent-text)]'
                     : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
@@ -854,7 +854,7 @@ export default function AppStoreTab({
                 onClick={() => setActiveSubTab('updates')}
                 className={`px-2 py-0.5 rounded-md border cursor-pointer transition ${
                   activeSubTab === 'updates'
-                    ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-[#ff8844]'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-[var(--accent-text)]'
                     : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
@@ -865,7 +865,7 @@ export default function AppStoreTab({
                 onClick={() => setActiveSubTab('uninstall')}
                 className={`px-2 py-0.5 rounded-md border cursor-pointer transition ${
                   activeSubTab === 'uninstall'
-                    ? 'bg-[#ff5500]/20 border-[#ff5500]/60 text-[#ff8844]'
+                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-[var(--accent-text)]'
                     : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
                 }`}
               >

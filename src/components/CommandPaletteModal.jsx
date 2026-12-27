@@ -254,7 +254,7 @@ export default function CommandPaletteModal({
       ref={dialogRef}
       closedby="any"
       aria-labelledby="command-palette-title"
-      className="sn-modal-dialog chrono-popover rounded-2xl w-[min(44rem,calc(100vw-2rem))] max-h-[min(39rem,calc(100vh-3rem))] border-t-2 border-t-[#ff5500] p-0 text-slate-100 overflow-hidden shadow-2xl m-auto"
+      className="sn-modal-dialog chrono-popover rounded-2xl w-[min(44rem,calc(100vw-2rem))] max-h-[min(39rem,calc(100vh-3rem))] border-t-2 border-t-[var(--th-accent)] p-0 text-slate-100 overflow-hidden shadow-2xl m-auto"
     >
       <div className="flex flex-col max-h-[min(39rem,calc(100vh-3rem))] font-sans">
         {/* Search Header */}
@@ -262,7 +262,7 @@ export default function CommandPaletteModal({
           <h2 id="command-palette-title" className="visually-hidden">
             Command Palette
           </h2>
-          <Search className="w-4 h-4 text-[#ff661a] shrink-0" aria-hidden="true" />
+          <Search className="w-4 h-4 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
           <label htmlFor="command-palette-search" className="visually-hidden">
             Search tabs, subtabs, and quick actions
           </label>
@@ -329,7 +329,7 @@ export default function CommandPaletteModal({
                       onClick={() => handleSelectItem(item)}
                       className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl cursor-pointer transition border ${
                         isSelected
-                          ? 'bg-[#ff5500]/18 border-[#ff5500]/65 shadow-[0_0_16px_rgba(var(--th-accent-rgb),0.18)]'
+                          ? 'bg-[rgba(var(--th-accent-rgb),0.18)] border-[rgba(var(--th-accent-rgb),0.65)] shadow-[0_0_16px_rgba(var(--th-accent-rgb),0.18)]'
                           : 'border-transparent hover:bg-white/[0.05]'
                       }`}
                     >
@@ -337,7 +337,7 @@ export default function CommandPaletteModal({
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                             item.kind === 'action'
-                              ? 'bg-[#ff5500]/15 border-[#ff5500]/40 text-[#ff7029]'
+                              ? 'bg-[rgba(var(--th-accent-rgb),0.15)] border-[rgba(var(--th-accent-rgb),0.4)] text-[var(--accent-text)]'
                               : 'bg-cyan-500/12 border-cyan-500/35 text-cyan-300'
                           }`}
                         >
@@ -374,7 +374,7 @@ export default function CommandPaletteModal({
                           </span>
                         )}
                         {isSelected && (
-                          <CornerDownLeft className="w-3.5 h-3.5 text-[#ff7029]" aria-hidden="true" />
+                          <CornerDownLeft className="w-3.5 h-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                         )}
                       </div>
                     </div>

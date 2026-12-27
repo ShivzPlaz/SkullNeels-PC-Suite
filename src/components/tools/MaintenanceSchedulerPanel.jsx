@@ -244,7 +244,7 @@ export default function MaintenanceSchedulerPanel({
                 id="scheduler-freq-select"
                 value={scheduleFreq}
                 onChange={(e) => setScheduleFreq(e.target.value)}
-                className="w-full bg-[#07090e] border border-white/[0.12] rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-[#ff5500]"
+                className="w-full bg-[#07090e] border border-white/[0.12] rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-[var(--th-accent)]"
               >
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly (Sundays)</option>
@@ -260,7 +260,7 @@ export default function MaintenanceSchedulerPanel({
                 value={scheduleTime}
                 onChange={(e) => setScheduleTime(e.target.value)}
                 disabled={scheduleFreq === 'onlogon'}
-                className="w-full bg-[#07090e] border border-white/[0.12] rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-[#ff5500] disabled:opacity-50"
+                className="w-full bg-[#07090e] border border-white/[0.12] rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-[var(--th-accent)] disabled:opacity-50"
               />
             </div>
           </div>

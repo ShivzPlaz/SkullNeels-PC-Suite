@@ -34,7 +34,7 @@ export default function CleanerHub({ onLog, isAdmin, onRestartAdmin, initialSubT
               <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                 System & Browser Cleanup
               </h2>
-              <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+              <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                 PRECISION PURGE
               </span>
             </div>

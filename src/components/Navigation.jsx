@@ -44,7 +44,7 @@ const NAV_SECTIONS = [
     secIcon: 'sec_apps',
     items: [
       { id: 'appstore', icon: 'appstore', label: 'AppStore', desc: 'Browse, Runtimes, Updates & Uninstall' },
-      { id: 'apps', icon: 'scheduler', label: 'Scheduler', desc: 'Auto-Maintenance Tasks' }
+      { id: 'apps', icon: 'automation_rules', label: 'Scheduler', desc: 'Rules & Auto-Maintenance' }
     ]
   },
   {
@@ -241,7 +241,7 @@ export default React.memo(function Navigation({
                           isActive
                             ? (isLight
                                 ? 'bg-white border-rose-500/35 shadow-sm'
-                                : 'bg-black/45 border-[#ff5500]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]')
+                                : 'bg-black/45 border-[rgba(var(--th-accent-rgb),0.45)] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]')
                             : (isLight
                                 ? 'bg-slate-900/[0.06] border-slate-900/10 group-hover:border-slate-900/20'
                                 : 'bg-black/30 border-white/[0.07] group-hover:border-white/[0.16]')
@@ -267,7 +267,7 @@ export default React.memo(function Navigation({
                     <ChevronRight
                       className={`w-3.5 h-3.5 shrink-0 transition-all duration-150 ${
                         isActive
-                          ? 'text-[#ff7a33] opacity-100 translate-x-0'
+                          ? 'text-[var(--accent-text)] opacity-100 translate-x-0'
                           : 'text-slate-500 opacity-0 -translate-x-1 group-hover:opacity-80 group-hover:translate-x-0'
                       }`}
                       aria-hidden="true"
@@ -305,7 +305,7 @@ export default React.memo(function Navigation({
               <div className="flex items-center justify-between text-[10px] font-mono tabular-nums">
                 <span className="text-slate-400">MEMORY</span>
                 <span className="text-white font-bold">
-                  {sysStats.usedMemGB}/{sysStats.totalMemGB} GB <span className="text-[#ff7029]">({ramPercent}%)</span>
+                  {sysStats.usedMemGB}/{sysStats.totalMemGB} GB <span className="text-[var(--accent-text)]">({ramPercent}%)</span>
                 </span>
               </div>
               <div className="w-full h-1.5 rounded-full sn-track overflow-hidden border border-white/[0.06]">
@@ -361,7 +361,7 @@ export default React.memo(function Navigation({
                   onClick={onToggleLogs}
                   className={`flex items-center justify-center gap-1 px-1.5 py-1 rounded-md border transition cursor-pointer whitespace-nowrap ${
                     isLogOpen
-                      ? 'bg-[#ff5500]/20 text-[#ff7733] border-[#ff5500]/45'
+                      ? 'bg-[rgba(var(--th-accent-rgb),0.2)] text-[var(--accent-text)] border-[rgba(var(--th-accent-rgb),0.45)]'
                       : 'border-white/10 hover:bg-white/10 text-slate-300'
                   }`}
                 >

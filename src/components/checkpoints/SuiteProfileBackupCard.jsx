@@ -171,7 +171,7 @@ export default function SuiteProfileBackupCard({ onLog }) {
             value={importText}
             onChange={(e) => setImportText(e.target.value)}
             placeholder='Paste exported JSON profile here ({"schemaVersion": 1, "data": {...}})'
-            className="flex-1 bg-[#07090e] border border-white/15 rounded-xl p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-[#ff5500]"
+            className="flex-1 bg-[#07090e] border border-white/15 rounded-xl p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-[var(--th-accent)]"
           />
           <button
             type="button"

@@ -355,6 +355,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('launchpad:progress', listener);
   },
 
+  // Smart Automation Rules Builder (IF -> THEN)
+  getAutomationState: () => ipcRenderer.invoke('automation:getState'),
+  configureAutomation: (patch) => ipcRenderer.invoke('automation:configure', patch),
+  saveAutomationRule: (rule) => ipcRenderer.invoke('automation:saveRule', rule),
+  deleteAutomationRule: (ruleId) => ipcRenderer.invoke('automation:deleteRule', ruleId),
+  dryRunAutomationRule: (ruleOrId, ctx) => ipcRenderer.invoke('automation:dryRun', ruleOrId, ctx),
+  runAutomationRule: (ruleId, ctx) => ipcRenderer.invoke('automation:runRule', ruleId, ctx),
+  undoAutomationExecution: (logId) => ipcRenderer.invoke('automation:undoExecution', logId),
+  clearAutomationLog: () => ipcRenderer.invoke('automation:clearLog'),
+  onAutomationUpdated: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('automation:updated', listener);
+    return () => ipcRenderer.removeListener('automation:updated', listener);
+  },
+
   // Floating Action Progress Widget (minimize running batch updates while in app or tray)
   updateProgressWidget: (payload) => ipcRenderer.invoke('progressWidget:update', payload),
   restoreProgressWidget: () => ipcRenderer.invoke('progressWidget:restore'),

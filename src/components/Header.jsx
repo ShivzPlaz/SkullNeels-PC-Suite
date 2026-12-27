@@ -205,7 +205,7 @@ export default React.memo(function Header({
             SKULLNEEL'S PC SUITE
           </span>
           {versionBadgeText && (
-            <span className="chrono-badge bg-[#ff5500]/15 text-[#ff6e26] border border-[#ff5500]/45 rounded-full px-2.5">
+            <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[#ff6e26] border border-[rgba(var(--th-accent-rgb),0.45)] rounded-full px-2.5">
               {versionBadgeText}
             </span>
           )}

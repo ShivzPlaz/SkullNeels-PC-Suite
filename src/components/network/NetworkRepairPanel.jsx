@@ -35,7 +35,7 @@ export default function NetworkRepairPanel({
               <select
                 value={selectedAdapter}
                 onChange={(e) => setSelectedAdapter(e.target.value)}
-                className="bg-[#07090e] border border-[#1b2230] text-slate-200 text-xs font-mono font-bold rounded-lg px-2.5 py-1 focus:outline-none focus:border-[#ff5500] cursor-pointer"
+                className="bg-[#07090e] border border-[#1b2230] text-slate-200 text-xs font-mono font-bold rounded-lg px-2.5 py-1 focus:outline-none focus:border-[var(--th-accent)] cursor-pointer"
               >
                 {adapters.map((adp, idx) => {
                   const adpName = safeText(adp?.Name, `Adapter ${idx + 1}`);
@@ -191,7 +191,7 @@ export default function NetworkRepairPanel({
               >
                 <div className="space-y-1.5 pr-2 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-[#ff5500] bg-[#ff5500]/10 px-1.5 py-0.2 rounded border border-[#ff5500]/30">
+                    <span className="font-mono text-xs font-bold text-[var(--accent-text)] bg-[rgba(var(--th-accent-rgb),0.1)] px-1.5 py-0.2 rounded border border-[rgba(var(--th-accent-rgb),0.3)]">
                       {action.number}
                     </span>
                     <h3 className="text-xs font-bold text-white tracking-wide">

@@ -1,5 +1,64 @@
 import React, { useId } from 'react';
 import { useTheme } from '../context/ThemeContext';
+import { getTheme3DProfile } from '../themes/theme3dProfiles.mjs';
+import { computeDynamicThemeIconColors } from '../utils/icon3dPalettes.mjs';
+
+function buildDynamic3DDefs(prefix, dyn, isLight = false) {
+  const glowOp = isLight ? 0.42 : 0.78;
+  const topHi = isLight ? '#ffffff' : '#f1f5f9';
+  const shadeEnd = isLight ? '#334155' : '#0f172a';
+  return (
+    <defs>
+      {/* Top sunlit 3D metallic face */}
+      <linearGradient id={`${prefix}TiBright`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor={topHi} stopOpacity={isLight ? '0.96' : '0.92'} />
+        <stop offset="32%" stopColor={dyn.chassisStart} />
+        <stop offset="100%" stopColor={dyn.chassisEnd} />
+      </linearGradient>
+      {/* Left mid-tone 3D brushed face */}
+      <linearGradient id={`${prefix}TiMid`} x1="0" y1="0" x2="0.6" y2="1">
+        <stop offset="0%" stopColor={dyn.chassisStart} />
+        <stop offset="65%" stopColor={dyn.chassisEnd} />
+        <stop offset="100%" stopColor={shadeEnd} stopOpacity={isLight ? '0.52' : '0.68'} />
+      </linearGradient>
+      {/* Right deeper 3D side extrusion face */}
+      <linearGradient id={`${prefix}TiShadow`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor={dyn.chassisEnd} />
+        <stop offset="100%" stopColor={shadeEnd} stopOpacity={isLight ? '0.78' : '0.90'} />
+      </linearGradient>
+      {/* Luminous tri-color core matching Icon3D AVIF coreGradient */}
+      <linearGradient id={`${prefix}Ember`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor={dyn.tertiaryRim} />
+        <stop offset="50%" stopColor={dyn.contrastPop} />
+        <stop offset="100%" stopColor={dyn.themeAnchor} />
+      </linearGradient>
+      {/* Glossy diagonal sheen highlight */}
+      <linearGradient id={`${prefix}Gloss`} x1="0" y1="0" x2="0.8" y2="0.9">
+        <stop offset="0%" stopColor="#ffffff" stopOpacity={isLight ? '0.62' : '0.52'} />
+        <stop offset="50%" stopColor="#ffffff" stopOpacity="0.12" />
+        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+      </linearGradient>
+      <filter id={`${prefix}MoltenGlow`} x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation={isLight ? '1.1' : '1.9'} result="g1" />
+        <feFlood floodColor={dyn.emissive} floodOpacity={glowOp} result="c1" />
+        <feComposite in="c1" in2="g1" operator="in" result="colored" />
+        <feMerge>
+          <feMergeNode in="colored" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+      <filter id={`${prefix}MetalDrop`} x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow
+          dx="0"
+          dy={isLight ? '1.6' : '2.4'}
+          stdDeviation={isLight ? '1.3' : '2.0'}
+          floodColor={isLight ? '#0f172a' : '#000000'}
+          floodOpacity={isLight ? '0.28' : '0.72'}
+        />
+      </filter>
+    </defs>
+  );
+}
 
 function buildDefs(prefix, palette, isLight = false) {
   const b = palette?.bright || ['#eef3f9', '#adb7c6', '#5d6778'];
@@ -492,116 +551,242 @@ function renderSculptedGlyph(rawName, p, wellFill) {
     case 'frame_pacing':
       return (
         <>
-          {/* Dual Frame-Time Oscilloscope Bezel */}
-          <rect x="10" y="16" width="44" height="32" rx="5" fill={shadow} stroke={bright} strokeWidth="2.3" />
-          <rect x="15" y="21" width="34" height="22" rx="2.5" fill={wellFill} stroke={mid} strokeWidth="1.2" />
-          <path d="M18 36H23L26 26L30 39L34 24L38 35H46" stroke={ember} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
-          <rect x="19" y="50" width="26" height="3.2" rx="1.6" fill={bright} />
+          {/* Floating Isometric 3D Frame-Time Display Slab */}
+          <polygon points="10,20 48,14 54,19 16,25" fill={bright} />
+          <polygon points="10,20 16,25 16,47 10,42" fill={mid} />
+          <polygon points="16,25 54,19 54,41 16,47" fill={shadow} />
+          <polygon points="19,28 51,23 51,38 19,43" fill={wellFill} fillOpacity="0.86" />
+          <path d="M21 37L26 35.5L29.5 28L34 38.5L39 26.5L43 34L49 32.5" stroke={ember} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <polygon points="26,46 44,43 47,49 23,52" fill={bright} />
+          <polygon points="16,25 36,22 24,45.5 16,47" fill={`url(#${p}Gloss)`} />
         </>
       );
     case 'game_profiles':
       return (
         <>
-          {/* Executable Target Reticle Crest */}
-          <polygon points="32,10 50,18 50,36 32,54 14,36 14,18" fill={shadow} stroke={bright} strokeWidth="2.3" strokeLinejoin="round" />
-          <polygon points="32,16 44,21.5 44,34 32,47 20,34 20,21.5" fill={wellFill} />
-          <circle cx="32" cy="30" r="7.5" fill="none" stroke={ember} strokeWidth="2.2" filter={glow} />
-          <path d="M32 19V25M32 35V41M21 30H27M37 30H43" stroke={ember} strokeWidth="2.2" strokeLinecap="round" filter={glow} />
-          <circle cx="32" cy="30" r="2.2" fill={bright} />
+          {/* Open Floating Isometric 3D Aim Reticle & Gem Core (no dark coin shell) */}
+          <polygon points="32,8 52,20 32,32 12,20" fill={bright} />
+          <polygon points="12,20 32,32 32,56 12,44" fill={mid} />
+          <polygon points="32,32 52,20 52,44 32,56" fill={shadow} />
+          <polygon points="32,19 42,25 42,39 32,45 22,39 22,25" fill={ember} filter={glow} />
+          <circle cx="32" cy="32" r="4.2" fill={bright} />
+          <path d="M32 14V20M32 44V50M16 32H22M42 32H48" stroke={ember} strokeWidth="2.5" strokeLinecap="round" filter={glow} />
+          <polygon points="32,8 52,20 32,32" fill={`url(#${p}Gloss)`} />
         </>
       );
     case 'latency_gauge':
       return (
         <>
-          {/* Precision Low-Latency Stopwatch */}
-          <rect x="26" y="10" width="12" height="4.5" rx="2" fill={bright} />
-          <path d="M32 14.5V19" stroke={bright} strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M44 19L49 14" stroke={mid} strokeWidth="3" strokeLinecap="round" />
-          <circle cx="32" cy="35" r="16.5" fill={shadow} stroke={bright} strokeWidth="2.4" />
-          <circle cx="32" cy="35" r="11.8" fill={wellFill} />
-          <polygon points="34.5,25.5 25.5,35.5 31.5,35.5 29.5,44.5 39,33.5 33,33.5" fill={ember} filter={glow} />
+          {/* Open Sculpted 3D Chrono-Bolt Dial & Top Plunger */}
+          <rect x="26" y="8" width="12" height="5.5" rx="2.5" fill={bright} />
+          <path d="M44 17L50 11.5" stroke={bright} strokeWidth="4" strokeLinecap="round" />
+          <path d="M32 14A20 20 0 1 1 14 42" fill="none" stroke={bright} strokeWidth="6.5" strokeLinecap="round" />
+          <path d="M14 42A20 20 0 0 1 32 14" fill="none" stroke={mid} strokeWidth="6.5" strokeLinecap="round" />
+          <path d="M32 14A20 20 0 0 1 51 30" fill="none" stroke={ember} strokeWidth="6.5" strokeLinecap="round" filter={glow} />
+          <polygon points="35,21 24,35 32,35 29,48 41,32 33,32" fill={ember} filter={glow} />
         </>
       );
     case 'session_history':
       return (
         <>
-          {/* Chronological Session Dial & Film Markers */}
-          <circle cx="32" cy="32" r="19" fill={shadow} stroke={bright} strokeWidth="2.3" />
-          <circle cx="32" cy="32" r="13.5" fill={wellFill} stroke={mid} strokeWidth="1.2" />
-          <path d="M16 17L21 21M48 17L43 21M32 13V18" stroke={bright} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M32 22V32L40 36.5" stroke={ember} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
-          <circle cx="32" cy="32" r="2.6" fill={bright} />
-          <path d="M18 46L14 52M46 46L50 52" stroke={mid} strokeWidth="2.6" strokeLinecap="round" />
+          {/* Floating Isometric 3D Stacked Time Discs + Glowing Hands */}
+          <ellipse cx="32" cy="40" rx="20" ry="11" fill={shadow} />
+          <ellipse cx="32" cy="34" rx="20" ry="11" fill={mid} />
+          <ellipse cx="32" cy="28" rx="20" ry="11" fill={bright} />
+          <ellipse cx="32" cy="28" rx="14" ry="7.4" fill={wellFill} fillOpacity="0.8" />
+          <path d="M32 22.5V28.5L40 31.5" stroke={ember} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <circle cx="32" cy="28" r="2.6" fill={bright} />
+          <path d="M16 44L12 51M48 44L52 51" stroke={ember} strokeWidth="2.8" strokeLinecap="round" filter={glow} />
         </>
       );
     case 'work_focus':
       return (
         <>
-          {/* Sculpted Studio Focus Display & Aperture */}
-          <rect x="10" y="13" width="44" height="30" rx="4.5" fill={shadow} stroke={bright} strokeWidth="2.3" />
-          <rect x="15" y="18" width="34" height="20" rx="2.5" fill={wellFill} />
-          <polygon points="32,20 39,28 32,36 25,28" fill="none" stroke={ember} strokeWidth="2.2" filter={glow} />
-          <circle cx="32" cy="28" r="3" fill={ember} filter={glow} />
-          <path d="M26 43L24 51H40L38 43" fill={mid} stroke={bright} strokeWidth="1.8" strokeLinejoin="round" />
+          {/* Glossy Isometric 3D Studio Monitor & Glowing Diamond Core */}
+          <polygon points="10,16 50,11 54,15 14,20" fill={bright} />
+          <polygon points="10,16 14,20 14,42 10,38" fill={mid} />
+          <polygon points="14,20 54,15 54,37 14,42" fill={shadow} />
+          <polygon points="18,23 50,19 50,34 18,38" fill={wellFill} fillOpacity="0.84" />
+          <polygon points="34,21.5 41.5,28 34,34.5 26.5,28" fill={ember} filter={glow} />
+          <circle cx="34" cy="28" r="2.8" fill={bright} />
+          <polygon points="29,40 39,38.5 41,47 26,49" fill={mid} />
+          <rect x="20" y="48" width="26" height="4.5" rx="2.2" fill={bright} />
         </>
       );
     case 'rig_benchmark':
       return (
         <>
-          {/* Machined Rising Benchmark Columns */}
-          <rect x="10" y="48" width="44" height="4.5" rx="2" fill={bright} />
-          <rect x="14" y="34" width="9" height="14" rx="2" fill={mid} stroke={bright} strokeWidth="1.6" />
-          <rect x="27.5" y="25" width="9" height="23" rx="2" fill={shadow} stroke={bright} strokeWidth="1.8" />
-          <rect x="41" y="14" width="9" height="34" rx="2" fill={ember} stroke={bright} strokeWidth="1.4" filter={glow} />
-          <path d="M14 27L28 19L41 11" stroke={ember} strokeWidth="2.2" strokeLinecap="round" strokeDasharray="3 2" filter={glow} />
+          {/* Floating Isometric 3D Rising Benchmark Pillars */}
+          <polygon points="10,50 48,44 54,49 16,55" fill={shadow} />
+          {/* Bar 1 */}
+          <polygon points="12,35 20,33.5 24,36.5 16,38" fill={bright} />
+          <polygon points="12,35 16,38 16,49 12,46" fill={mid} />
+          <polygon points="16,38 24,36.5 24,47.5 16,49" fill={shadow} />
+          {/* Bar 2 */}
+          <polygon points="26,25 34,23.5 38,26.5 30,28" fill={bright} />
+          <polygon points="26,25 30,28 30,47 26,44" fill={mid} />
+          <polygon points="30,28 38,26.5 38,45.5 30,47" fill={shadow} />
+          {/* Bar 3 glowing leader */}
+          <polygon points="40,12 48,10.5 52,13.5 44,15" fill={ember} filter={glow} />
+          <polygon points="40,12 44,15 44,45 40,42" fill={ember} filter={glow} />
+          <polygon points="44,15 52,13.5 52,43.5 44,45" fill={mid} />
+          <path d="M16 28L31 19L45 8" stroke={ember} strokeWidth="2.8" strokeLinecap="round" filter={glow} />
         </>
       );
     case 'action_ledger':
       return (
         <>
-          {/* Sculpted Audit Checklist Sheet */}
-          <rect x="14" y="10" width="36" height="44" rx="5" fill={shadow} stroke={bright} strokeWidth="2.3" />
-          <rect x="19" y="16" width="26" height="32" rx="2.5" fill={wellFill} />
-          <path d="M22.5 23L25 25.5L29 21" stroke={ember} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
-          <path d="M32 23.5H41" stroke={bright} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M22.5 32L25 34.5L29 30" stroke={ember} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
-          <path d="M32 32.5H41" stroke={bright} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M22.5 41H41" stroke={mid} strokeWidth="2.2" strokeLinecap="round" />
+          {/* Floating Isometric 3D Checklist Slab */}
+          <polygon points="16,10 46,7 50,11 20,14" fill={bright} />
+          <polygon points="16,10 20,14 20,54 16,50" fill={mid} />
+          <polygon points="20,14 50,11 50,51 20,54" fill={shadow} />
+          <path d="M25 23L28 26L33.5 20" stroke={ember} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <path d="M36 22.5L45 21.5" stroke={bright} strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M25 33L28 36L33.5 30" stroke={ember} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <path d="M36 32.5L45 31.5" stroke={bright} strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M25 43L45 41" stroke={mid} strokeWidth="2.6" strokeLinecap="round" />
         </>
       );
     case 'lan_scanner':
       return (
         <>
-          {/* Multi-Node ARP Radar Mesh */}
-          <circle cx="32" cy="32" r="19" fill={shadow} stroke={bright} strokeWidth="2.2" />
-          <circle cx="32" cy="32" r="12" fill={wellFill} stroke={mid} strokeWidth="1.4" />
-          <path d="M32 32L45.5 18.5" stroke={ember} strokeWidth="2.6" strokeLinecap="round" filter={glow} />
-          <circle cx="32" cy="32" r="3.4" fill={ember} filter={glow} />
-          <circle cx="22" cy="24" r="2.6" fill={bright} />
-          <circle cx="43" cy="38" r="2.6" fill={bright} />
-          <circle cx="25" cy="42" r="2.2" fill={ember} filter={glow} />
+          {/* Open Isometric 3D Radar Dish + Glowing Signal Nodes */}
+          <ellipse cx="32" cy="36" rx="22" ry="12" fill={shadow} />
+          <ellipse cx="32" cy="33" rx="22" ry="12" fill={mid} />
+          <ellipse cx="32" cy="33" rx="14" ry="7.4" fill={wellFill} fillOpacity="0.82" />
+          <path d="M32 33L46 16" stroke={ember} strokeWidth="3.2" strokeLinecap="round" filter={glow} />
+          <circle cx="32" cy="33" r="4" fill={ember} filter={glow} />
+          <circle cx="20" cy="25" r="3.4" fill={bright} />
+          <circle cx="47" cy="28" r="3.2" fill={ember} filter={glow} />
+          <circle cx="24" cy="40" r="2.8" fill={bright} />
         </>
       );
     case 'game_captures':
       return (
         <>
-          {/* Sculpted Cinema Clip Frame & Rec Core */}
-          <rect x="10" y="16" width="44" height="33" rx="5" fill={shadow} stroke={bright} strokeWidth="2.3" />
-          <path d="M10 25H54" stroke={bright} strokeWidth="2.2" />
-          <path d="M18 16L22 25M30 16L34 25M42 16L46 25" stroke={mid} strokeWidth="2.2" />
-          <rect x="16" y="29" width="32" height="15" rx="2.5" fill={wellFill} />
-          <polygon points="28,32.5 38,36.5 28,40.5" fill={ember} filter={glow} />
+          {/* Floating Isometric 3D Clapperboard + Glowing Play Prism */}
+          <polygon points="10,20 48,13 54,18 16,25" fill={bright} />
+          <polygon points="10,20 16,25 16,49 10,44" fill={mid} />
+          <polygon points="16,25 54,18 54,42 16,49" fill={shadow} />
+          <polygon points="28,28 42,32.5 28,39.5" fill={ember} filter={glow} />
+          <polygon points="18,16 25,14.5 29,21 22,22.5" fill={ember} filter={glow} />
+          <polygon points="33,13 40,11.5 44,18 37,19.5" fill={mid} />
         </>
       );
     case 'launchpad':
       return (
         <>
-          {/* Sculpted Hex Ignition Collar & Launch Chevron */}
-          <polygon points="32,8 52,19 52,45 32,56 12,45 12,19" fill={shadow} stroke={bright} strokeWidth="2.2" />
-          <polygon points="32,14 46,22 46,42 32,50 18,42 18,22" fill={wellFill} stroke={mid} strokeWidth="1.2" />
-          <polygon points="32,16 42,36 32,31 22,36" fill={bright} />
-          <polygon points="32,20 37.5,31.5 32,28.5 26.5,31.5" fill={ember} filter={glow} />
-          <polygon points="27,38 32,48 37,38 32,41" fill={ember} filter={glow} />
+          {/* Open Floating Isometric 3D Rocket Shuttle & Luminous Booster Plume */}
+          <polygon points="32,7 44,24 38,40 32,35" fill={shadow} />
+          <polygon points="32,7 20,24 26,40 32,35" fill={bright} />
+          <polygon points="20,24 11,38 22,40 26,31" fill={mid} />
+          <polygon points="44,24 53,38 42,40 38,31" fill={shadow} />
+          <circle cx="32" cy="23" r="4.6" fill={ember} filter={glow} />
+          <polygon points="26,39 32,57 38,39 32,43" fill={ember} filter={glow} />
+          <polygon points="32,7 20,24 32,20" fill={`url(#${p}Gloss)`} />
+        </>
+      );
+    case 'automation_rules':
+      return (
+        <>
+          {/* Floating Isometric 3D Twin Linked Logic Cubes + Glowing Conduit */}
+          <path d="M22 33L42 29" stroke={ember} strokeWidth="4.2" strokeLinecap="round" filter={glow} />
+          {/* Left Cube */}
+          <polygon points="17,18 28,23 17,28 6,23" fill={bright} />
+          <polygon points="6,23 17,28 17,45 6,40" fill={mid} />
+          <polygon points="17,28 28,23 28,40 17,45" fill={shadow} />
+          <circle cx="17" cy="34" r="3.4" fill={ember} filter={glow} />
+          {/* Right Cube */}
+          <polygon points="47,16 58,21 47,26 36,21" fill={bright} />
+          <polygon points="36,21 47,26 47,43 36,38" fill={mid} />
+          <polygon points="47,26 58,21 58,38 47,43" fill={shadow} />
+          <polygon points="43,28 51,32 43,36" fill={ember} filter={glow} />
+          <circle cx="32" cy="31" r="3.6" fill={bright} filter={glow} />
+        </>
+      );
+    case 'appstore':
+      return (
+        <>
+          {/* Floating Isometric 3D Modular App Stack Tote */}
+          <path d="M23 18C23 8 41 8 41 18" fill="none" stroke={bright} strokeWidth="4" strokeLinecap="round" />
+          <polygon points="11,22 49,17 55,22 17,27" fill={bright} />
+          <polygon points="11,22 17,27 17,51 11,46" fill={mid} />
+          <polygon points="17,27 55,22 55,46 17,51" fill={shadow} />
+          <polygon points="22,30 33,28.5 33,37 22,38.5" fill={bright} />
+          <polygon points="37,28 49,26.5 49,35 37,36.5" fill={ember} filter={glow} />
+          <polygon points="22,41 33,39.5 33,46.5 22,48" fill={mid} />
+          <polygon points="37,39 49,37.5 49,44.5 37,46" fill={bright} />
+        </>
+      );
+    case 'store_browse':
+      return (
+        <>
+          {/* Open Isometric 3D Package Crate with Glowing Plus Gem */}
+          <polygon points="32,8 53,19 32,30 11,19" fill={bright} />
+          <polygon points="11,19 32,30 32,54 11,43" fill={mid} />
+          <polygon points="32,30 53,19 53,43 32,54" fill={shadow} />
+          <path d="M21.5 13.5L42.5 24.5" stroke={shadow} strokeOpacity="0.45" strokeWidth="2.2" />
+          <polygon points="40,31 47,27 47,36 40,40" fill={ember} filter={glow} />
+          <path d="M32 23V35M26 29H38" stroke={ember} strokeWidth="3.2" strokeLinecap="round" filter={glow} />
+          <polygon points="32,8 53,19 32,30" fill={`url(#${p}Gloss)`} />
+        </>
+      );
+    case 'rig_studio_3d':
+      return (
+        <>
+          {/* Open Floating Isometric 3D Cube Hologram */}
+          <polygon points="32,8 52,19 32,30 12,19" fill={bright} fillOpacity="0.88" />
+          <polygon points="12,19 32,30 32,54 12,43" fill={mid} fillOpacity="0.82" />
+          <polygon points="32,30 52,19 52,43 32,54" fill={shadow} fillOpacity="0.85" />
+          <polygon points="32,20 42,26 42,38 32,44 22,38 22,26" fill={ember} filter={glow} />
+          <circle cx="32" cy="32" r="3.6" fill={bright} />
+        </>
+      );
+    case 'space_sunburst':
+      return (
+        <>
+          {/* Open Isometric 3D Layered Storage Donut Wedges */}
+          <ellipse cx="32" cy="38" rx="22" ry="12" fill={shadow} />
+          <path d="M32 16A22 12 0 0 1 54 28L41 28A9 5 0 0 0 32 23Z" fill={ember} filter={glow} />
+          <path d="M54 28A22 12 0 0 1 20 39L27 33A9 5 0 0 0 41 28Z" fill={bright} />
+          <path d="M20 39A22 12 0 0 1 11 26L23 28A9 5 0 0 0 27 33Z" fill={mid} />
+          <ellipse cx="32" cy="28" rx="8" ry="4.4" fill={wellFill} fillOpacity="0.85" />
+          <circle cx="32" cy="28" r="3" fill={ember} filter={glow} />
+        </>
+      );
+    case 'route_mtr':
+      return (
+        <>
+          {/* Floating Isometric 3D Telemetry Hop Nodes + Glowing Arc Path */}
+          <path d="M12 46C18 32 22 22 27 21C32 20 34 38 40 37C45 36 48 25 52 15" fill="none" stroke={ember} strokeWidth="3.6" strokeLinecap="round" filter={glow} />
+          <ellipse cx="12" cy="48" rx="6" ry="3.4" fill={shadow} />
+          <circle cx="12" cy="44" r="5.2" fill={bright} />
+          <circle cx="27" cy="21" r="5.4" fill={mid} />
+          <circle cx="40" cy="37" r="5.2" fill={bright} />
+          <circle cx="52" cy="15" r="6" fill={ember} filter={glow} />
+          <circle cx="50.5" cy="13.5" r="1.8" fill={bright} />
+        </>
+      );
+    case 'ultra_bolt':
+      return (
+        <>
+          {/* Open Floating Isometric 3D Extruded Lightning Bolt (no dark hex coin) */}
+          <polygon points="38,6 15,34 30,34 26,58 50,27 34,27" fill={shadow} />
+          <polygon points="36,6 13,34 28,34 24,58 48,27 32,27" fill={ember} filter={glow} />
+          <polygon points="36,6 13,34 28,34 32,27" fill={bright} fillOpacity="0.65" />
+          <polygon points="34,14 21,31 30,31 28,44 41,28 32,28" fill={`url(#${p}Gloss)`} />
+        </>
+      );
+    case 'cockpit_gauge':
+      return (
+        <>
+          {/* Open Floating 3D Tachometer Arc & Glowing Needle */}
+          <path d="M12 45A22 22 0 1 1 52 45" fill="none" stroke={shadow} strokeWidth="8.5" strokeLinecap="round" />
+          <path d="M12 44A22 22 0 0 1 39 14" fill="none" stroke={bright} strokeWidth="6" strokeLinecap="round" />
+          <path d="M36 14A22 22 0 0 1 52 44" fill="none" stroke={ember} strokeWidth="6.2" strokeLinecap="round" filter={glow} />
+          <path d="M32 42L44 21" stroke={ember} strokeWidth="3.8" strokeLinecap="round" filter={glow} />
+          <circle cx="32" cy="42" r="5.6" fill={bright} />
+          <circle cx="32" cy="42" r="2.2" fill={ember} />
         </>
       );
     default:
@@ -619,14 +804,16 @@ function renderSculptedGlyph(rawName, p, wellFill) {
  */
 export default function ForgedIcon({ name, size = 24, active = false, className = '', paletteOverride = null }) {
   const uid = useId().replace(/:/g, '');
-  const { theme } = useTheme();
+  const { theme, themeId } = useTheme();
   const activePalette = paletteOverride || theme?.iconPalette;
   const isLight = Boolean(theme?.isLight && !paletteOverride);
-  const prefix = paletteOverride ? `ov${uid}` : 'fi';
+  const useDynamic3D = !paletteOverride;
+  const prefix = paletteOverride ? `ov${uid}` : `d3${uid}`;
   const wellFill = activePalette?.wellFill || '#090c12';
-  const halo = activePalette?.activeHalo || '#ff5500';
+  const dyn = useDynamic3D ? computeDynamicThemeIconColors(getTheme3DProfile(themeId), name) : null;
+  const halo = dyn?.emissive || activePalette?.activeHalo || '#ff5500';
 
-  const remSize = ((Number(size) || 24) * 1.24) / 16;
+  const remSize = ((Number(size) || 24) * 1.32) / 16;
   const dim = `${remSize.toFixed(3)}rem`;
 
   return (
@@ -636,9 +823,9 @@ export default function ForgedIcon({ name, size = 24, active = false, className 
       className={`shrink-0 ${className}`}
       aria-hidden="true"
     >
-      {paletteOverride && buildDefs(prefix, paletteOverride, isLight)}
-      {active && <circle cx="32" cy="32" r="26" fill={halo} fillOpacity={isLight ? '0.14' : '0.20'} />}
-      <g transform="translate(32,32) scale(1.06) translate(-32,-32)" filter={`url(#${prefix}MetalDrop)`}>
+      {useDynamic3D ? buildDynamic3DDefs(prefix, dyn, isLight) : buildDefs(prefix, paletteOverride, isLight)}
+      {active && <circle cx="32" cy="32" r="24" fill={halo} fillOpacity={isLight ? '0.14' : '0.18'} />}
+      <g transform="translate(32,32) scale(1.08) translate(-32,-32)" filter={`url(#${prefix}MetalDrop)`}>
         {renderSculptedGlyph(name, prefix, wellFill)}
       </g>
     </svg>

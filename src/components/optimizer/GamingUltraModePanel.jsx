@@ -192,7 +192,7 @@ export default function GamingUltraModePanel({ onLog, isAdmin }) {
         data-search-target="gaming-ultra-panel"
         className={`chrono-plate rounded-2xl p-6 shadow-2xl border transition-all relative overflow-hidden ${
           gamingMode.active
-            ? 'border-[#ff5500] shadow-[0_0_30px_rgba(255,85,0,0.22)]'
+            ? 'border-[var(--th-accent)] shadow-[0_0_30px_rgba(var(--th-accent-rgb),0.22)]'
             : 'border-white/[0.08]'
         }`}
       >
@@ -201,7 +201,7 @@ export default function GamingUltraModePanel({ onLog, isAdmin }) {
             <div
               className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition-all ${
                 gamingMode.active
-                  ? 'bg-[#ff5500]/18 border border-[#ff5500] shadow-[0_0_20px_rgba(255,85,0,0.32)]'
+                  ? 'bg-[rgba(var(--th-accent-rgb),0.18)] border border-[var(--th-accent)] shadow-[0_0_20px_rgba(var(--th-accent-rgb),0.32)]'
                   : 'chrono-well border border-white/[0.1]'
               }`}
             >
@@ -265,7 +265,7 @@ export default function GamingUltraModePanel({ onLog, isAdmin }) {
               disabled={isRefreshing}
               className="px-3 py-2.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#ff5500]' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
               <span>VERIFY OS</span>
             </button>
 

@@ -192,7 +192,7 @@ export default function NetworkTroubleshootTab({ onLog, isAdmin, onRestartAdmin,
                 <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
                   Network, DNS &amp; Socket Defense
                 </h2>
-                <span className="chrono-badge bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/40">
+                <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                   NET &amp; DOH SHIELD
                 </span>
               </div>
@@ -218,7 +218,7 @@ export default function NetworkTroubleshootTab({ onLog, isAdmin, onRestartAdmin,
             disabled={net.isLoadingAdapters}
             className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${net.isLoadingAdapters ? 'animate-spin text-[#ff5500]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${net.isLoadingAdapters ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
             <span>REFRESH ADAPTER</span>
           </button>
 
@@ -239,7 +239,7 @@ export default function NetworkTroubleshootTab({ onLog, isAdmin, onRestartAdmin,
           { id: 'dns', label: 'DNS & DoH', icon: 'dns', badge: 'DOH' },
           { id: 'lan', label: 'LAN Scanner', icon: 'lan_scanner', badge: 'ARP' },
           { id: 'repair', label: 'IP Repairs', icon: 'repair', badge: '5' },
-          { id: 'route', label: 'Route Loss', icon: 'network', badge: 'MTR' },
+          { id: 'route', label: 'Route Loss', icon: 'route_mtr', badge: 'MTR' },
           { id: 'wifi', label: 'Wi-Fi Keys', icon: 'wifi' }
         ]}
         activeId={net.subTab}

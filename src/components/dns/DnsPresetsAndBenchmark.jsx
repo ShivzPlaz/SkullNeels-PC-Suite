@@ -53,14 +53,14 @@ export default function DnsPresetsAndBenchmark({
               <div
                 key={preset.id}
                 className={`chrono-plate rounded-xl p-3.5 flex flex-col justify-between space-y-3 transition ${
-                  isPresetActive ? 'border-t-[#ff5500] shadow-[0_0_15px_rgba(255,85,0,0.2)]' : ''
+                  isPresetActive ? 'border-t-[var(--th-accent)] shadow-[0_0_15px_rgba(var(--th-accent-rgb),0.2)]' : ''
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="font-bold text-white text-xs truncate">{preset.name}</span>
                     {isPresetActive && (
-                      <span className="text-[9px] bg-[#ff5500]/15 text-[#ff7029] border border-[#ff5500]/45 px-1.5 py-0.5 rounded font-mono font-bold shrink-0">
+                      <span className="text-[9px] bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.45)] px-1.5 py-0.5 rounded font-mono font-bold shrink-0">
                         {badgeText}
                       </span>
                     )}
@@ -139,7 +139,7 @@ export default function DnsPresetsAndBenchmark({
                   isFastest
                     ? 'chrono-plate border-emerald-500/60 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
                     : isServerActive
-                    ? 'chrono-plate border-[#ff5500]/60 shadow-[0_0_12px_rgba(255,85,0,0.16)]'
+                    ? 'chrono-plate border-[rgba(var(--th-accent-rgb),0.6)] shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.16)]'
                     : 'chrono-well border-white/[0.08]'
                 }`}
               >
@@ -156,7 +156,7 @@ export default function DnsPresetsAndBenchmark({
                       </span>
                     )}
                     {isServerActive && (
-                      <span className="text-[9px] bg-[#ff5500]/20 text-[#ff7029] font-bold px-1.5 py-0.5 rounded font-mono border border-[#ff5500]/40">
+                      <span className="text-[9px] bg-[rgba(var(--th-accent-rgb),0.2)] text-[var(--accent-text)] font-bold px-1.5 py-0.5 rounded font-mono border border-[rgba(var(--th-accent-rgb),0.4)]">
                         {isPartialIpv4 ? 'ACTIVE v4' : 'ACTIVE'}
                       </span>
                     )}
@@ -168,7 +168,7 @@ export default function DnsPresetsAndBenchmark({
                     {result ? (
                       result.status === 'testing' ? (
                         <div className="flex items-center space-x-1 text-slate-400 text-xs">
-                          <Loader2 className="w-3 h-3 animate-spin text-[#ff5500]" />
+                          <Loader2 className="w-3 h-3 animate-spin text-[var(--accent-text)]" />
                           <span>Pinging...</span>
                         </div>
                       ) : result.status === 'success' ? (
@@ -194,7 +194,7 @@ export default function DnsPresetsAndBenchmark({
                       className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer"
                       title="Test latency now"
                     >
-                      <RefreshCw className={`w-3 h-3 ${result?.status === 'testing' ? 'animate-spin text-[#ff5500]' : ''}`} />
+                      <RefreshCw className={`w-3 h-3 ${result?.status === 'testing' ? 'animate-spin text-[var(--accent-text)]' : ''}`} />
                     </button>
 
                     <button

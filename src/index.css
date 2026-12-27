@@ -2741,7 +2741,7 @@ button:hover > span > .icon3d-stage .icon3d-sheen {
   }
 }
 
-:root[data-visual-mode="reduced_motion"] :is(.sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen::before, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep) {
+:root[data-visual-mode="reduced_motion"] :is(.sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen::before, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep, .auto-conduit-flow, .auto-card-sheen::after, .sn-cinematic-aurora, .sn-node-pulse) {
   animation: none !important;
 }
 
@@ -2760,6 +2760,43 @@ button:hover > span > .icon3d-stage .icon3d-sheen {
   0% { transform: translateX(-100%); opacity: 0.35; }
   50% { opacity: 1; }
   100% { transform: translateX(100%); opacity: 0.35; }
+}
+
+@keyframes autoConduitFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes autoCardSheen {
+  0% { transform: translateX(-130%) skewX(-18deg); opacity: 0; }
+  35% { opacity: 0.22; }
+  100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes snCinematicAurora {
+  0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1); opacity: 0.2; }
+  50% { transform: translate3d(5%, 3%, 0) scale(1.12); opacity: 0.34; }
+}
+
+@keyframes snNodePulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
+
+.auto-card-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.auto-card-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2784,11 +2821,24 @@ button:hover > span > .icon3d-stage .icon3d-sheen {
   :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .lp-step-sweep {
     animation: lpStepSweep 1.15s ease-in-out infinite;
   }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .auto-conduit-flow {
+    background-size: 200% 100%;
+    animation: autoConduitFlow 2.6s linear infinite;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .auto-card-sheen:hover::after {
+    animation: autoCardSheen 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .sn-cinematic-aurora {
+    animation: snCinematicAurora 9.5s ease-in-out infinite;
+  }
+  :root:not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .sn-node-pulse {
+    animation: snNodePulse 2.4s ease-in-out infinite;
+  }
 }
 
 :root[data-visual-mode="lite"] .sn-optical-caustics-ring,
 :root[data-visual-mode="reduced_motion"] .sn-optical-caustics-ring,
-:root[data-visual-sleep="true"] :is(.animate-spin, .animate-pulse, .animate-bounce, .stage-lite-active, .stage-lite-settle, .stage-lite-ring-cw, .stage-lite-ring-ccw, .stage-lite-float, .stage-lite-lock-burst, .icon3d-active-halo, .sn-tab-enter, .sn-optical-caustics-ring, .theme-spin-slow, .theme-spin-reverse, .theme-arc-pulse, .theme-ruby-shimmer, .theme-matrix-fall, .theme-float-ambient, .theme-symbiote-pulse, .theme-glitch-shift, .theme-switch-wave, .a1-spin-fast, .a1-spin-med, .a1-spin-ccw-fast, .a1-spin-ccw-med, .a1-breathe-strong, .a1-ripple-ring, .a1-sweep-x, .a1-scan-y, .a1-float-y, .a1-rise-embers, .a1-rise-embers-slow, .a1-matrix-drop, .a1-traffic-lr, .a1-traffic-rl, .a1-glitch-step, .a1-spider-tingle, .a1-tendril-sway, .s1-emblem-breathe, .s1-emblem-halo, .a1-emit-base, .a1-emit-halo, .theme-emit-surge, .sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep) {
+:root[data-visual-sleep="true"] :is(.animate-spin, .animate-pulse, .animate-bounce, .stage-lite-active, .stage-lite-settle, .stage-lite-ring-cw, .stage-lite-ring-ccw, .stage-lite-float, .stage-lite-lock-burst, .icon3d-active-halo, .sn-tab-enter, .sn-optical-caustics-ring, .theme-spin-slow, .theme-spin-reverse, .theme-arc-pulse, .theme-ruby-shimmer, .theme-matrix-fall, .theme-float-ambient, .theme-symbiote-pulse, .theme-glitch-shift, .theme-switch-wave, .a1-spin-fast, .a1-spin-med, .a1-spin-ccw-fast, .a1-spin-ccw-med, .a1-breathe-strong, .a1-ripple-ring, .a1-sweep-x, .a1-scan-y, .a1-float-y, .a1-rise-embers, .a1-rise-embers-slow, .a1-matrix-drop, .a1-traffic-lr, .a1-traffic-rl, .a1-glitch-step, .a1-spider-tingle, .a1-tendril-sway, .s1-emblem-breathe, .s1-emblem-halo, .a1-emit-base, .a1-emit-halo, .theme-emit-surge, .sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep, .auto-conduit-flow, .auto-card-sheen, .sn-cinematic-aurora, .sn-node-pulse) {
   animation-play-state: paused !important;
 }
 

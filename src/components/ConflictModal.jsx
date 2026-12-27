@@ -71,13 +71,13 @@ export default function ConflictModal({ isOpen, conflictingApps = [], onProceed,
       ref={dialogRef}
       closedby="any"
       aria-label="Conflicting Applications Detected"
-      className="sn-modal-dialog chrono-popover rounded-2xl max-w-lg w-[min(32rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 overflow-hidden font-sans border-t-2 border-t-[#ff5500]/70 shadow-[0_24px_70px_rgba(0,0,0,0.92)] m-auto"
+      className="sn-modal-dialog chrono-popover rounded-2xl max-w-lg w-[min(32rem,calc(100vw-2rem))] max-h-[88vh] p-0 text-slate-100 overflow-hidden font-sans border-t-2 border-t-[rgba(var(--th-accent-rgb),0.7)] shadow-[0_24px_70px_rgba(0,0,0,0.92)] m-auto"
     >
       <div className="flex flex-col max-h-[88vh]">
         {/* Header (Pinned) */}
         <div className="px-5 py-4 flex items-start justify-between border-b border-white/[0.08] shrink-0">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#ff5500]/15 border border-[#ff5500]/40 flex items-center justify-center text-[#ff5500] shadow-[0_0_12px_rgba(255,85,0,0.25)] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[rgba(var(--th-accent-rgb),0.15)] border border-[rgba(var(--th-accent-rgb),0.4)] flex items-center justify-center text-[var(--accent-text)] shadow-[0_0_12px_rgba(var(--th-accent-rgb),0.25)] shrink-0">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -102,7 +102,7 @@ export default function ConflictModal({ isOpen, conflictingApps = [], onProceed,
         {/* Scrollable Middle Area */}
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5">
           <div className="chrono-well p-3 rounded-xl text-xs text-slate-300 leading-relaxed font-sans">
-            The software processes below currently hold exclusive file locks in <code className="text-[#ff5500] bg-black/60 px-1 py-0.5 rounded font-mono font-bold">%TEMP%</code>, web caches, or system logs. To achieve a <strong>100% deep clean</strong>, set them to <strong>Close</strong>, or choose <strong>Ignore</strong> to leave that specific application running safely.
+            The software processes below currently hold exclusive file locks in <code className="text-[var(--accent-text)] bg-black/60 px-1 py-0.5 rounded font-mono font-bold">%TEMP%</code>, web caches, or system logs. To achieve a <strong>100% deep clean</strong>, set them to <strong>Close</strong>, or choose <strong>Ignore</strong> to leave that specific application running safely.
           </div>
 
           <div className="flex items-center justify-between text-xs px-1">
@@ -113,7 +113,7 @@ export default function ConflictModal({ isOpen, conflictingApps = [], onProceed,
               <button
                 type="button"
                 onClick={() => handleSetAll('close')}
-                className="px-2 py-0.5 rounded-lg chrono-btn-subtle text-[#ff5500] hover:text-white font-bold cursor-pointer"
+                className="px-2 py-0.5 rounded-lg chrono-btn-subtle text-[var(--accent-text)] hover:text-white font-bold cursor-pointer"
               >
                 Close All
               </button>
@@ -143,7 +143,7 @@ export default function ConflictModal({ isOpen, conflictingApps = [], onProceed,
                 >
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center space-x-2">
-                      <span className={`w-2 h-2 rounded-full shrink-0 ${isClose ? 'bg-[#ff5500] shadow-[0_0_6px_#ff5500]' : 'bg-slate-500'}`}></span>
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${isClose ? 'bg-[var(--th-accent)] shadow-[0_0_6px_rgba(var(--th-accent-rgb),0.85)]' : 'bg-slate-500'}`}></span>
                       <span className="font-bold text-xs text-white truncate">{app.name}</span>
                       <span className="text-[10px] font-mono text-slate-400 bg-black/60 px-1.5 py-0.5 rounded border border-white/5 shrink-0">
                         {app.processName}
@@ -191,7 +191,7 @@ export default function ConflictModal({ isOpen, conflictingApps = [], onProceed,
         <div className="px-5 py-4 border-t border-white/[0.08] bg-black/30 space-y-2.5 shrink-0">
           <div className="flex items-center justify-between text-xs font-mono text-slate-400 px-1">
             <span>
-              CLOSING: <strong className="text-[#ff5500] font-bold">{closeAppsList.length}</strong>
+              CLOSING: <strong className="text-[var(--accent-text)] font-bold">{closeAppsList.length}</strong>
             </span>
             <span className="text-slate-600">•</span>
             <span>

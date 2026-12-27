@@ -353,7 +353,7 @@ export default function HudStyleGallery({
               <label htmlFor="hud-opacity-slider" className="text-slate-300 font-bold uppercase tracking-wider">
                 Glass Opacity
               </label>
-              <span className="text-[#ff7029] font-bold">{Math.round(activeOpacity * 100)}%</span>
+              <span className="text-[var(--accent-text)] font-bold">{Math.round(activeOpacity * 100)}%</span>
             </div>
             <input
               id="hud-opacity-slider"
@@ -363,7 +363,7 @@ export default function HudStyleGallery({
               step="0.05"
               value={activeOpacity}
               onChange={(e) => applySettingPatch({ hudOpacity: Number(e.target.value) })}
-              className="w-full accent-[#ff5500] cursor-pointer"
+              className="w-full accent-[var(--th-accent)] cursor-pointer"
             />
           </div>
 
@@ -398,12 +398,12 @@ export default function HudStyleGallery({
                 value={activeHotkey || 'Disabled'}
                 onKeyDown={handleHotkeyKeyDown}
                 title="Focus and press any modifier + key combination (e.g. Ctrl+Shift+H), or Backspace to disable"
-                className="flex-1 min-w-0 bg-[#07090e] border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-300 focus:outline-none focus-visible:outline-2 focus-visible:outline-[#ff5500] cursor-pointer"
+                className="flex-1 min-w-0 bg-[#07090e] border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-300 focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--th-accent)] cursor-pointer"
               />
               <button
                 type="button"
                 onClick={handleCycleMode}
-                className="px-2.5 py-1.5 rounded-lg text-[10px] font-mono font-bold bg-[#ff5500] hover:bg-[#ff6a1f] text-white cursor-pointer whitespace-nowrap"
+                className="chrono-btn px-2.5 py-1.5 rounded-lg text-[10px] font-mono font-bold cursor-pointer whitespace-nowrap"
               >
                 → {nextLabel}
               </button>
@@ -460,7 +460,7 @@ export default function HudStyleGallery({
                       title={`Anchor Stats HUD: ${opt.label}`}
                       onClick={() => applySettingPatch({ statsHudCorner: cellId })}
                       className={`py-1 rounded text-[9.5px] font-mono font-bold cursor-pointer transition ${
-                        active ? 'bg-[#ff5500] text-white' : 'text-slate-400 hover:text-white hover:bg-white/5'
+                        active ? 'chrono-btn' : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
                       {opt.short}
@@ -471,7 +471,7 @@ export default function HudStyleGallery({
               <div className="col-span-6 space-y-1.5 font-mono text-[10px]">
                 <div className="flex items-center justify-between text-slate-400">
                   <span>Nudge X</span>
-                  <span className="text-[#ff7029] font-bold">{activeStatsOffsetX}px</span>
+                  <span className="text-[var(--accent-text)] font-bold">{activeStatsOffsetX}px</span>
                 </div>
                 <input
                   type="range"
@@ -481,11 +481,11 @@ export default function HudStyleGallery({
                   aria-label="Stats HUD horizontal edge offset"
                   value={activeStatsOffsetX}
                   onChange={(e) => applySettingPatch({ statsHudOffsetX: Number(e.target.value) })}
-                  className="w-full accent-[#ff5500] cursor-pointer h-1.5"
+                  className="w-full accent-[var(--th-accent)] cursor-pointer h-1.5"
                 />
                 <div className="flex items-center justify-between text-slate-400">
                   <span>Nudge Y</span>
-                  <span className="text-[#ff7029] font-bold">{activeStatsOffsetY}px</span>
+                  <span className="text-[var(--accent-text)] font-bold">{activeStatsOffsetY}px</span>
                 </div>
                 <input
                   type="range"
@@ -495,7 +495,7 @@ export default function HudStyleGallery({
                   aria-label="Stats HUD vertical edge offset"
                   value={activeStatsOffsetY}
                   onChange={(e) => applySettingPatch({ statsHudOffsetY: Number(e.target.value) })}
-                  className="w-full accent-[#ff5500] cursor-pointer h-1.5"
+                  className="w-full accent-[var(--th-accent)] cursor-pointer h-1.5"
                 />
               </div>
             </div>
@@ -517,7 +517,7 @@ export default function HudStyleGallery({
                   className="flex-1 flex items-center justify-between hover:bg-white/[0.04] p-1.5 rounded-lg transition cursor-pointer"
                 >
                   <span className="flex items-center space-x-2 text-slate-100 text-xs font-bold">
-                    <Gauge className="w-4 h-4 text-[#ff7029]" />
+                    <Gauge className="w-4 h-4 text-[var(--accent-text)]" />
                     <span>Live Net Traffic HUD</span>
                   </span>
                   <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded border ${

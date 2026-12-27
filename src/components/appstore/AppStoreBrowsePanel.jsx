@@ -268,11 +268,11 @@ export default React.memo(function AppStoreBrowsePanel({
 
       {/* 1-Click Mandatory Runtimes Pack Section */}
       {showRuntimeSection && (
-        <section className="chrono-plate rounded-2xl p-4 shadow-2xl space-y-3 border-t border-t-[#ff5500]/40">
+        <section className="chrono-plate rounded-2xl p-4 shadow-2xl space-y-3 border-t border-t-[rgba(var(--th-accent-rgb),0.4)]">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#ff7029]" aria-hidden="true" />
+                <Sparkles className="w-4 h-4 text-[var(--accent-text)]" aria-hidden="true" />
                 <h3 className="text-xs font-extrabold text-white uppercase tracking-wider font-sans">
                   1-Click Essential Gaming &amp; System Runtimes
                 </h3>
@@ -301,17 +301,17 @@ export default React.memo(function AppStoreBrowsePanel({
           </div>
 
           {activeProgress && (
-            <div className="chrono-well p-3 rounded-xl border border-[#ff5500]/45 space-y-2 font-mono text-xs">
+            <div className="chrono-well p-3 rounded-xl border border-[rgba(var(--th-accent-rgb),0.45)] space-y-2 font-mono text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff661a] shrink-0" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)] shrink-0" />
                   <span className="text-white font-bold truncate">
                     {activeProgress.line || activeProgress.name || 'Installing package...'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {typeof activeProgress.percent === 'number' && (
-                    <span className="text-[#ff7029] font-bold tabular-nums">{activeProgress.percent}%</span>
+                    <span className="text-[var(--accent-text)] font-bold tabular-nums">{activeProgress.percent}%</span>
                   )}
                   <button
                     type="button"
@@ -325,7 +325,7 @@ export default React.memo(function AppStoreBrowsePanel({
               </div>
               <div className="h-1.5 w-full rounded-full bg-black/70 overflow-hidden border border-white/10">
                 <div
-                  className="h-full bg-gradient-to-r from-[#ff5500] to-amber-400 transition-[width] duration-200"
+                  className="h-full bg-gradient-to-r from-[var(--th-accent)] to-amber-400 transition-[width] duration-200"
                   style={{ width: `${Math.max(4, Math.min(100, Number(activeProgress.percent || 12)))}%` }}
                 />
               </div>
@@ -394,7 +394,7 @@ export default React.memo(function AppStoreBrowsePanel({
                 onChange={(e) => setLocalSearchQuery(e.target.value)}
                 aria-label="Search AppStore catalog"
                 placeholder="Search apps, roles, drivers..."
-                className="w-full sm:w-64 bg-[#07090e] border border-[#1b2230] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#ff5500] font-mono"
+                className="w-full sm:w-64 bg-[#07090e] border border-[#1b2230] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-[var(--th-accent)] font-mono"
               />
             </div>
           )}
@@ -481,7 +481,7 @@ export default React.memo(function AppStoreBrowsePanel({
                     onClick={() => setSelectedPricingTier(tf.id)}
                     className={`px-3 py-1 rounded-xl text-[10.5px] font-mono font-bold transition cursor-pointer border inline-flex items-center gap-1.5 ${
                       active
-                        ? 'bg-[#ff5500]/20 border-[#ff5500]/65 text-[#ff884d]'
+                        ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.65)] text-[var(--accent-text)]'
                         : 'chrono-btn-subtle text-slate-300 hover:text-white'
                     }`}
                   >
@@ -666,7 +666,7 @@ export default React.memo(function AppStoreBrowsePanel({
                     setPathMode('default');
                     setModalError('');
                   }}
-                  className="mt-0.5 accent-[#ff5500]"
+                  className="mt-0.5 accent-[var(--th-accent)]"
                 />
                 <div className="space-y-0.5">
                   <div className="text-xs font-bold text-white flex items-center gap-1.5">
@@ -691,7 +691,7 @@ export default React.memo(function AppStoreBrowsePanel({
                         setPathMode('custom');
                         setModalError('');
                       }}
-                      className="mt-0.5 accent-[#ff5500]"
+                      className="mt-0.5 accent-[var(--th-accent)]"
                     />
                     <div className="space-y-0.5">
                       <div className="text-xs font-bold text-white flex items-center gap-1.5">
@@ -715,7 +715,7 @@ export default React.memo(function AppStoreBrowsePanel({
                         }}
                         aria-label="Custom installation folder path"
                         placeholder="D:\Apps\ProgramName"
-                        className="flex-1 bg-[#07090e] border border-[#1b2230] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#ff5500] font-mono"
+                        className="flex-1 bg-[#07090e] border border-[#1b2230] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[var(--th-accent)] font-mono"
                       />
                       <button
                         type="button"
@@ -740,7 +740,7 @@ export default React.memo(function AppStoreBrowsePanel({
                   type="checkbox"
                   checked={interactiveMode}
                   onChange={(e) => setInteractiveMode(e.target.checked)}
-                  className="accent-[#ff5500]"
+                  className="accent-[var(--th-accent)]"
                 />
                 <span>Show vendor installer wizard window (Interactive mode)</span>
               </label>
