@@ -88,9 +88,12 @@ function createOverlayController(deps = {}) {
     if (!stats || typeof stats !== 'object') return;
     const now = Date.now();
     const fps = Number(stats.fps);
-    const ms = Number.isFinite(Number(stats.avgFrameTimeMs)) && Number(stats.avgFrameTimeMs) > 0
-      ? Number(stats.avgFrameTimeMs)
-      : (Number.isFinite(fps) && fps > 0 ? 1000 / fps : 0);
+    const hasLiveFps = Number.isFinite(fps) && fps > 0;
+    const ms = hasLiveFps
+      ? ((Number.isFinite(Number(stats.avgFrameTimeMs)) && Number(stats.avgFrameTimeMs) > 0)
+        ? Number(stats.avgFrameTimeMs)
+        : (1000 / fps))
+      : 0;
     if (ms > 0) {
       ftHistory.push({ ts: now, ms });
       const cutoff = now - 60000;
@@ -100,6 +103,8 @@ function createOverlayController(deps = {}) {
       if (ftHistory.length > 180) {
         ftHistory.splice(0, ftHistory.length - 180);
       }
+    } else if (ftHistory.length > 0) {
+      ftHistory.length = 0;
     }
   };
 
@@ -118,6 +123,7 @@ function createOverlayController(deps = {}) {
     const activeGameName = preResolvedName !== undefined ? preResolvedName : resolveActiveGameName(s);
     const gamePingMs = preResolvedPing !== undefined ? preResolvedPing : resolveGamePingForHud(s, activeGameName);
     const frameGen = getCachedFrameGen(s);
+    const hasLiveFps = Number.isFinite(Number(s.fps)) && Number(s.fps) > 0;
     return {
       mode: activeMode,
       scale: normalizeHudScale(activeScale, DEFAULT_HUD_SCALE),
@@ -130,7 +136,8 @@ function createOverlayController(deps = {}) {
       activeGameName,
       gamePingMs,
       frameGen,
-      longestFrameMs: activeMode === 'detailed' ? computeRollingLongestFrameMs(ftHistory, 60000) : null,
+      clearHistory: !hasLiveFps,
+      longestFrameMs: (activeMode === 'detailed' && hasLiveFps) ? computeRollingLongestFrameMs(ftHistory, 60000) : null,
       bottleneck: analyzeHudBottleneck(s),
       stats: s
     };

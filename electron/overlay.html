@@ -37,7 +37,7 @@
     display: none;
   }
 
-  /* Real app logo mark + subtle glass watermark */
+  /* Real app logo mark */
   .app-logo-mark {
     width: 21px;
     height: 21px;
@@ -46,17 +46,6 @@
     flex-shrink: 0;
     opacity: 0.96;
     filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.72));
-  }
-  .card-watermark {
-    position: absolute;
-    right: -10px;
-    bottom: -12px;
-    width: 112px;
-    height: 112px;
-    object-fit: contain;
-    opacity: 0.11;
-    pointer-events: none;
-    z-index: 0;
   }
   .card-inner {
     position: relative;
@@ -520,7 +509,6 @@
 
     <!-- 2) IMPORTANT: LMB Tactical Carbon × Vodka Clean Glass -->
     <div class="imp-card" id="importantView">
-      <img class="card-watermark" id="iThemeWatermark" src="" alt="" />
       <div class="card-inner" style="gap:0;">
         <div class="imp-head">
           <img class="app-logo-mark" src="../public/logo.png" alt="" />
@@ -561,7 +549,6 @@
 
     <!-- 3) DETAILED: Vodka 0.9.2 × LMB Stat Chips × Enigma Restraint -->
     <div class="det-card" id="detailedView">
-      <img class="card-watermark" id="dThemeWatermark" src="" alt="" />
       <div class="card-inner">
         <div class="det-head">
           <img class="app-logo-mark" src="../public/logo.png" alt="" />

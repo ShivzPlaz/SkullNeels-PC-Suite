@@ -30,40 +30,6 @@
   var _graphVer = 0;
   var _lastImpStroke = '';
   var _lastDetStroke = '';
-  var _lastThemeId = '';
-
-  var THEME_WATERMARK_BODIES = {
-    'white-ruby': '<polygon points="16,2 27,9 27,23 16,30 5,23 5,9" fill="none" stroke="#94a3b8" stroke-width="1.35"/><polygon points="16,3.5 25.5,9.8 25.5,22.2 16,28.5 6.5,22.2 6.5,9.8" fill="#e11d48" stroke="#fda4af" stroke-width="0.7"/><polygon points="16,8.5 21.5,12.2 21.5,19.8 16,23.5 10.5,19.8 10.5,12.2" fill="#ffe4e6" fill-opacity="0.45" stroke="#fff" stroke-width="0.6"/>',
-    'spiderman-symbiote': '<circle cx="16" cy="16" r="14" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="1.2"/><path d="M16 7.5 L18 11.2 L17.3 14.5 L19.2 19.5 L16 25 L12.8 19.5 L14.7 14.5 L14 11.2 Z" fill="#fff"/><path d="M14.2 12 L9.5 6.8 L6.2 9.8 M13.8 14 L7.4 11.4 L5.2 15.6 M14 16.2 L7.6 17.8 L6.4 22.6 M14.6 18.2 L9.8 22.4 L10.2 26.2 M17.8 12 L22.5 6.8 L25.8 9.8 M18.2 14 L24.6 11.4 L26.8 15.6 M18 16.2 L24.4 17.8 L25.6 22.6 M17.4 18.2 L22.2 22.4 L21.8 26.2" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
-    'spiderman-classic': '<circle cx="16" cy="16" r="14" fill="#b91c1c" fill-opacity="0.75" stroke="#fff" stroke-width="1.2"/><path d="M16 2 V30 M2 16 H30 M6.2 6.2 L25.8 25.8 M25.8 6.2 L6.2 25.8" stroke="#fff" stroke-opacity="0.45" stroke-width="0.8"/><path d="M16 9 L17.6 12.2 L17 15 L18.5 19.2 L16 23.2 L13.5 19.2 L15 15 L14.4 12.2 Z" fill="#070d1f" stroke="#fff" stroke-width="0.7"/><path d="M14.4 12.6 L10.2 8.5 L8.2 11.4 M14.2 14.5 L8.8 13.4 L7.5 16.8 M14.4 16.4 L9.2 18.2 L8.8 21.8 M15 18.2 L11.4 21.8 L11.8 24.8 M17.6 12.6 L21.8 8.5 L23.8 11.4 M17.8 14.5 L23.2 13.4 L24.5 16.8 M17.6 16.4 L22.8 18.2 L23.2 21.8 M17 18.2 L20.6 21.8 L20.2 24.8" fill="none" stroke="#fff" stroke-width="1.25" stroke-linecap="round"/>',
-    'spiderman-spiderverse': '<circle cx="16" cy="16" r="14" fill="none" stroke="#00e5ff" stroke-width="1.2"/><path d="M17.2 8.3 L19.2 12.3 L17.2 22.1 L15.2 12.3 Z" fill="#00e5ff" opacity="0.85"/><path d="M15.3 9.5 L17.5 13.7 L15.3 23.7 L13.1 13.7 Z" fill="#ff1744"/><path d="M13.3 13.5 L7.8 9.5 M13.3 16 L6.8 16.5 M13.8 18.5 L8.8 23 M17.3 13.5 L22.8 9.5 M17.3 16 L23.8 16.5 M16.8 18.5 L21.8 23" stroke="#ff1744" stroke-width="1.5" stroke-linecap="round"/>',
-    'ironman-mark85': '<polygon points="16,1.8 28.5,8.8 28.5,23.2 16,30.2 3.5,23.2 3.5,8.8" fill="none" stroke="#e5be48" stroke-width="1.5"/><circle cx="16" cy="16" r="10.2" fill="none" stroke="#7df9ff" stroke-width="1.2" stroke-dasharray="3.5 2.2"/><polygon points="7.8,10.8 24.2,10.8 16,25.2" fill="#7df9ff" fill-opacity="0.7" stroke="#e0faff" stroke-width="1.1"/><polygon points="11.5,12.8 20.5,12.8 16,20.8" fill="#fff"/>',
-    'ironman-jarvis': '<circle cx="16" cy="16" r="13.5" fill="none" stroke="#00e5ff" stroke-opacity="0.65" stroke-width="1.1"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="#00e5ff" stroke-width="1.4" stroke-dasharray="10 4 4 4"/><circle cx="16" cy="16" r="6.8" fill="none" stroke="#ffb703" stroke-width="1.3" stroke-dasharray="7 3"/><circle cx="16" cy="16" r="2.6" fill="#00e5ff"/><path d="M16 3 V6.5 M16 25.5 V29 M3 16 H6.5 M25.5 16 H29" stroke="#ffb703" stroke-width="1.2" stroke-linecap="round"/>',
-    'ironman-stark': '<circle cx="16" cy="16" r="13.5" fill="none" stroke="#e5be65" stroke-width="1.3"/><circle cx="16" cy="16" r="9.2" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="3 2"/><path d="M16 4.5 V27.5 M4.5 16 H27.5" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="0.9"/><polygon points="16,9.5 21.6,12.8 21.6,19.2 16,22.5 10.4,19.2 10.4,12.8" fill="#dc2626" fill-opacity="0.8" stroke="#fde68a" stroke-width="1"/><circle cx="16" cy="16" r="2.8" fill="#e0f2fe"/>',
-    'doomsday-latveria': '<polygon points="16,2.2 27.5,8.2 25.5,23.5 16,29.8 6.5,23.5 4.5,8.2" fill="none" stroke="#cbd5e1" stroke-width="1.5"/><circle cx="9.2" cy="9.8" r="1.1" fill="#e2e8f0"/><circle cx="22.8" cy="9.8" r="1.1" fill="#e2e8f0"/><circle cx="9.6" cy="22.2" r="1.1" fill="#e2e8f0"/><circle cx="22.4" cy="22.2" r="1.1" fill="#e2e8f0"/><path d="M9.8 14.2 L14.5 15.2 L10.6 16.4 Z M22.2 14.2 L17.5 15.2 L21.4 16.4 Z" fill="#34d399"/><path d="M12.5 20.5 H19.5 M14 23 H18" stroke="#10b981" stroke-width="1.3" stroke-linecap="round"/>',
-    'doomsday-volcanic': '<polygon points="16,2 28,10 24.5,26 16,30 7.5,26 4,10" fill="none" stroke="#d6d3d1" stroke-width="1.35"/><path d="M16 3.5 L14.5 11.5 L20.5 15 L15.2 21.5 L17.2 28.2 M8 12.5 L14.5 11.5 M24.2 11.8 L20.5 15 M9.5 23.5 L15.2 21.5" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="15.2" r="3.1" fill="#fb923c"/><circle cx="16" cy="15.2" r="1.5" fill="#fef08a"/>',
-    'doomsday-bunker': '<polygon points="16,2.5 28,9.2 28,22.8 16,29.5 4,22.8 4,9.2" fill="none" stroke="#94a3b8" stroke-width="1.4"/><path d="M8.5 12 L16 7.8 L23.5 12 M8.5 20 L16 24.2 L23.5 20" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"/><polygon points="16,11.2 20.8,16 16,20.8 11.2,16" fill="#a855f7" stroke="#f5d0fe" stroke-width="0.9"/>',
-    'matrix': '<rect x="3" y="3" width="26" height="26" rx="4" fill="none" stroke="#22ff66" stroke-width="1.4"/><path d="M9 7 V25 M16 5 V27 M23 7 V25" stroke="#22ff66" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2"/><rect x="10.5" y="10.5" width="11" height="11" fill="none" stroke="#22ff66" stroke-width="1.4"/><rect x="14" y="14" width="4" height="4" fill="#86efac"/>',
-    'cyberpunk': '<polygon points="8,3 24,3 29,8 29,24 24,29 8,29 3,24 3,8" fill="none" stroke="#00f0ff" stroke-width="1.35"/><path d="M8 10 H24 L19 16 H25 L11 24 L14 17 H8 Z" fill="#ff2a85" stroke="#ffd1e8" stroke-width="0.7" stroke-linejoin="round"/><circle cx="8.5" cy="23.5" r="1.4" fill="#00f0ff"/><circle cx="23.5" cy="8.5" r="1.4" fill="#00f0ff"/>',
-    'gold-bronze': '<circle cx="16" cy="16" r="13.2" fill="none" stroke="#d99352" stroke-width="1.4"/><circle cx="16" cy="16" r="9.2" fill="none" stroke="#fae0c3" stroke-width="1.5" stroke-dasharray="2.5 2.3"/><path d="M16 6.8 V25.2 M6.8 16 H25.2 M9.5 9.5 L22.5 22.5 M22.5 9.5 L9.5 22.5" stroke="#d99352" stroke-width="1.1"/><circle cx="16" cy="16" r="3.4" fill="#fae0c3"/>',
-    'gold-sovereign': '<rect x="3" y="3" width="26" height="26" rx="6" fill="none" stroke="#e5be48" stroke-width="1.4"/><rect x="5.8" y="5.8" width="20.4" height="20.4" rx="4" fill="none" stroke="#fff4cc" stroke-opacity="0.55" stroke-width="0.8"/><path d="M16 7 L18.4 13.6 L25 16 L18.4 18.4 L16 25 L13.6 18.4 L7 16 L13.6 13.6 Z" fill="#f5d469" stroke="#fff4cc" stroke-width="0.7"/>',
-    'glass-clear-milk': '<polygon points="16,2.5 27.5,9.2 27.5,22.8 16,29.5 4.5,22.8 4.5,9.2" fill="none" stroke="#38bdf8" stroke-width="1.4"/><path d="M16 3.5 V28.5 M5.2 9.8 L26.8 22.2 M26.8 9.8 L5.2 22.2" stroke="#38bdf8" stroke-width="1.15"/><polygon points="16,9.5 21.5,12.8 21.5,19.2 16,22.5 10.5,19.2 10.5,12.8" fill="#e0f2fe" fill-opacity="0.65" stroke="#fff" stroke-width="1"/>',
-    'glass-smoked-satin': '<polygon points="16,2.5 27,16 16,29.5 5,16" fill="none" stroke="#bae6fd" stroke-width="1.4"/><polygon points="16,6.8 22.8,16 16,25.2 9.2,16" fill="#7dd3fc" fill-opacity="0.35" stroke="#fff" stroke-width="0.9"/><path d="M16 2.5 V29.5 M5 16 H27" stroke="#e2e8f0" stroke-opacity="0.55" stroke-width="0.85"/>',
-    'glass-mica-milk': '<polygon points="14,3 25,8.5 25,20.5 14,26 3,20.5 3,8.5" fill="none" stroke="#60a5fa" stroke-width="1.3"/><polygon points="18,6 29,11.5 29,23.5 18,29 7,23.5 7,11.5" fill="#dbeafe" fill-opacity="0.45" stroke="#93c5fd" stroke-width="1.25"/><circle cx="18" cy="17.5" r="3" fill="#60a5fa"/>',
-    'forged-carbon': '<polygon points="16,2.4 27.6,9.2 27.6,22.8 16,29.6 4.4,22.8 4.4,9.2" fill="none" stroke="#cbd5e1" stroke-width="1.4"/><circle cx="16" cy="16" r="7.4" fill="none" stroke="#ff661a" stroke-width="1.45" stroke-dasharray="5 2.5"/><circle cx="16" cy="16" r="3.2" fill="#ff661a"/><circle cx="16" cy="16" r="1.3" fill="#fff3e0"/>'
-  };
-
-  function applyThemeWatermark(themeId) {
-    var safeId = (typeof themeId === 'string' && THEME_WATERMARK_BODIES[themeId]) ? themeId : 'forged-carbon';
-    if (safeId === _lastThemeId) return;
-    _lastThemeId = safeId;
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' + THEME_WATERMARK_BODIES[safeId] + '</svg>';
-    var uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    var impWm = $('iThemeWatermark');
-    var detWm = $('dThemeWatermark');
-    if (impWm && impWm.getAttribute('src') !== uri) impWm.setAttribute('src', uri);
-    if (detWm && detWm.getAttribute('src') !== uri) detWm.setAttribute('src', uri);
-  }
 
   function $(id) {
     var el = _elCache[id];
@@ -383,9 +349,6 @@
         document.body.dataset.corner = payload.corner;
       }
     }
-    if (typeof payload.themeId === 'string' && payload.themeId) {
-      applyThemeWatermark(payload.themeId);
-    }
     var root = $('deckRoot');
     if (root) {
       var visualModeAttr = (typeof payload.visualMode === 'string' && payload.visualMode) ? payload.visualMode : 'full_3d';
@@ -563,7 +526,9 @@
     var low01Raw = Number(stats.fps01Low);
     var low01 = (hasFps && low01Raw > 0 && Number.isFinite(low01Raw)) ? Math.round(low01Raw) : null;
     var longestRaw = Number(payload.longestFrameMs);
-    var longest = (longestRaw > 0 && Number.isFinite(longestRaw)) ? longestRaw : (ftVal !== null ? ftVal : null);
+    var longest = hasFps
+      ? ((longestRaw > 0 && Number.isFinite(longestRaw)) ? longestRaw : (ftVal !== null ? ftVal : null))
+      : null;
     var wholePc = (cpu !== null && gpu !== null) ? Math.round((cpu + gpu) / 2) : (cpu !== null ? cpu : gpu);
     var busRaw = Number(stats.busiestThreadPct);
     var busiest = (stats.busiestThreadPct !== null && stats.busiestThreadPct !== undefined && Number.isFinite(busRaw)) ? Math.round(busRaw) : null;
@@ -736,7 +701,6 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    applyThemeWatermark('forged-carbon');
     installResizeWatchers();
     scheduleMeasure(true);
   });

@@ -295,32 +295,21 @@ test('Optical Pipeline: static wiring across WebGPU 3D stage, environment, kinet
   assert.match(textures, /anisotropy\s*=\s*8/, 'Procedural 3D textures must enable anisotropic filtering');
 });
 
-test('HUD Overlay: designated theme SVG watermark covers all 18 themes while preserving top app logo', async () => {
-  const { THEME_3D_PROFILES } = await loadProfiles();
-  const expectedIds = Object.keys(THEME_3D_PROFILES).sort();
-  assert.equal(expectedIds.length, 18);
-
+test('HUD Overlay: theme SVG watermark removed while preserving top app logo and strict CSP', async () => {
   const html = readText('electron/overlay.html');
   assert.equal(
     (html.match(/<img class="app-logo-mark" src="\.\.\/public\/logo\.png" alt="" \/>/g) || []).length,
     3,
     'overlay.html must preserve top ../public/logo.png mark on compact, important, and detailed views'
   );
-  assert.match(html, /<img class="card-watermark" id="iThemeWatermark" src="" alt="" \/>/);
-  assert.match(html, /<img class="card-watermark" id="dThemeWatermark" src="" alt="" \/>/);
-  assert.match(html, /img-src 'self' data: file:;/, 'CSP must allow SVG data URI watermarks');
+  assert.doesNotMatch(html, /card-watermark|iThemeWatermark|dThemeWatermark/, 'overlay.html must not contain HUD theme watermark');
+  assert.match(html, /img-src 'self' data: file:;/, 'CSP must remain strict');
 
   const renderer = readText('electron/overlay-renderer.js');
   assert.doesNotMatch(renderer, /\.innerHTML\s*=/, 'overlay-renderer.js must not assign innerHTML');
-  assert.match(renderer, /data:image\/svg\+xml;charset=utf-8,/);
-  assert.match(renderer, /if\s*\(\s*typeof payload\.themeId === 'string' && payload\.themeId\s*\)\s*\{\s*applyThemeWatermark\(payload\.themeId\);/);
-
-  const bodyBlock = renderer.match(/var THEME_WATERMARK_BODIES = \{([\s\S]*?)\n  \};/);
-  assert.ok(bodyBlock, 'THEME_WATERMARK_BODIES map must exist');
-  const presentIds = [...bodyBlock[1].matchAll(/'([a-z0-9-]+)':/g)].map((m) => m[1]).sort();
-  assert.deepEqual(presentIds, expectedIds, 'THEME_WATERMARK_BODIES must cover all 18 themes');
+  assert.doesNotMatch(renderer, /THEME_WATERMARK_BODIES|applyThemeWatermark|iThemeWatermark|dThemeWatermark/, 'overlay-renderer.js must not render theme watermarks');
 
   const gallery = readText('src/components/gaming/HudStyleGallery.jsx');
-  assert.match(gallery, /with top app logo and designated theme watermark/i);
+  assert.doesNotMatch(gallery, /theme watermark/i, 'HudStyleGallery must not advertise removed theme watermark');
 });
 

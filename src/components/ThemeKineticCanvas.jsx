@@ -89,7 +89,7 @@ function renderAtmosphericOptics(ctx, themeId, _t, vw, vh) {
   const grainOpacity = grade.isLight
     ? grade.filmGrainOpacity * 0.36
     : grade.filmGrainOpacity * 0.62;
-  if (grainOpacity > 0.004) {
+  if (grainOpacity > 0.004 && vw > 0 && vh > 0) {
     const pat = getProceduralGrainPattern(ctx);
     if (pat) {
       ctx.save();
@@ -374,9 +374,11 @@ function createParticleState(themeId) {
   return { preset, particles };
 }
 
-function renderFrame(ctx, themeId, state, t, dt, vw, vh) {
+function renderFrame(ctx, themeId, state, t, dt, vw, vh, includeGrain = false) {
   ctx.clearRect(0, 0, vw, vh);
-  renderAtmosphericOptics(ctx, themeId, t, vw, vh);
+  if (includeGrain) {
+    renderAtmosphericOptics(ctx, themeId, t, vw, vh);
+  }
 
   const { preset } = state;
   const effT = preset.steppedFps ? Math.floor(t * preset.steppedFps) / preset.steppedFps : t;
@@ -492,7 +494,7 @@ export default React.memo(function ThemeKineticCanvas({ themeId = 'forged-carbon
       const parent = canvas.parentElement;
       vw = Math.max(320, parent?.clientWidth || window.innerWidth || 1440);
       vh = Math.max(200, parent?.clientHeight || window.innerHeight || 900);
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const dpr = Math.min(1, window.devicePixelRatio || 1);
       canvas.width = Math.round(vw * dpr);
       canvas.height = Math.round(vh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -504,7 +506,10 @@ export default React.memo(function ThemeKineticCanvas({ themeId = 'forged-carbon
     let rafId = 0;
     let lastTs = performance.now();
     let elapsed = 0;
-    const minFrameMs = state.preset.steppedFps ? Math.round(1000 / state.preset.steppedFps) : 33;
+    const isRainMode = state.preset.mode === 'rain' || state.preset.mode === 'edge-rain';
+    const minFrameMs = state.preset.steppedFps
+      ? Math.max(66, Math.round(1000 / state.preset.steppedFps))
+      : (isRainMode ? 50 : 66);
 
     const shouldPause = () => {
       if (document.hidden) return true;
@@ -547,8 +552,8 @@ export default React.memo(function ThemeKineticCanvas({ themeId = 'forged-carbon
       }
     };
 
-    // Draw first frame immediately so initial paint is populated cleanly
-    renderFrame(ctx, themeId, state, 0.4, 0.033, vw, vh);
+    // Draw first frame immediately with anti-banding grain, then animate sprites cleanly
+    renderFrame(ctx, themeId, state, 0.4, 0.066, vw, vh, true);
     startLoop();
 
     let resizeObserver = null;
