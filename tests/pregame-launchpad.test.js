@@ -167,3 +167,116 @@ test('Pre-Game Launchpad: UI, ForgedIcon, AppGuideModal, and browser shim are wi
   assert.match(shim, /revertLaunchpadStep:/);
   assert.match(shim, /revertLaunchpadAll:/);
 });
+
+test('Pre-Game Launchpad: live progress stream is monotonic and transitions cleanly to ready then restored', async () => {
+  const dir = makeTempDir();
+  const events = [];
+  try {
+    const lp = createPreGameLaunchpad({
+      userDataPath: dir,
+      isGameActive: async () => ({ active: false, gameName: '' }),
+      trimSystemRam: async () => ({ ok: true, beforeMb: 12288, afterMb: 11264, freedMb: 1024 }),
+      trimBrowserRam: async () => ({ ok: true, totalBeforeMb: 2048, totalAfterMb: 1536, totalFreedMb: 512, trimmedProcessCount: 8 }),
+      getGamingUltraStatus: async () => ({ active: false, powerScheme: 'Balanced' }),
+      setGamingUltraMode: async (en) => ({ success: true, powerScheme: en ? 'Gaming Ultra' : 'Balanced' }),
+      probeDnsLatency: async () => ({ ok: true, beforeMs: 26, afterMs: 18, presetName: 'Cloudflare', dohActive: true }),
+      setFocusShield: async (en) => ({ success: true, active: Boolean(en) }),
+      onProgress: (ev) => events.push(ev)
+    });
+
+    const runRes = await lp.runLaunchpad({ triggerSource: 'manual' });
+    assert.equal(runRes.success, true);
+
+    // Every progress emission during run must have monotonic readiness 0..100
+    let prevPct = 0;
+    for (const ev of events) {
+      assert.ok(ev.readinessPercent >= prevPct, `readinessPercent dropped from ${prevPct} to ${ev.readinessPercent}`);
+      assert.ok(ev.readinessPercent <= 100);
+      prevPct = ev.readinessPercent;
+    }
+
+    // Confirm step order & terminal ready event
+    const runningIds = events.filter((e) => e.phase === 'running' && e.activeStepId && e.activeSession.steps.find((s) => s.id === e.activeStepId)?.status === 'running').map((e) => e.activeStepId);
+    assert.deepEqual(runningIds, STEP_DEFINITIONS.map((s) => s.id));
+    const readyEvent = events[events.length - 1];
+    assert.equal(readyEvent.phase, 'ready');
+    assert.equal(readyEvent.readinessPercent, 100);
+    assert.equal(readyEvent.activeSession.totalReclaimedMb, 1536);
+    assert.equal(readyEvent.activeSession.activeReversibleCount, 2);
+    assert.equal(readyEvent.activeSession.revertedCount, 0);
+
+    // Revert all emits final restored event with zero active rollbacks
+    const revRes = await lp.revertAll('manual-restore');
+    assert.equal(revRes.revertedCount, 2);
+    const restoredEvent = events[events.length - 1];
+    assert.equal(restoredEvent.phase, 'restored');
+    assert.equal(restoredEvent.readinessPercent, 0);
+    assert.equal(restoredEvent.activeSession.activeReversibleCount, 0);
+    assert.equal(restoredEvent.activeSession.revertedCount, 2);
+    assert.equal(restoredEvent.activeSession.totalReclaimedMb, 1536);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Pre-Game Launchpad: auto-restore respects autoRestoreOnExit=false and handles revert edge cases safely', async () => {
+  const dir = makeTempDir();
+  let ultraActive = false;
+  let resolveSlowStep;
+  const slowGate = new Promise((resolve) => { resolveSlowStep = resolve; });
+
+  try {
+    const lp = createPreGameLaunchpad({
+      userDataPath: dir,
+      isGameActive: async () => {
+        await slowGate;
+        return { active: false, gameName: '' };
+      },
+      getGamingUltraStatus: async () => ({ active: ultraActive, powerScheme: 'Balanced' }),
+      setGamingUltraMode: async (en) => { ultraActive = Boolean(en); return { success: true, powerScheme: ultraActive ? 'Gaming Ultra' : 'Balanced' }; },
+      setFocusShield: async () => ({ success: true })
+    });
+
+    // Empty session revertAll is idempotent
+    const emptyRev = await lp.revertAll();
+    assert.equal(emptyRev.success, true);
+    assert.equal(emptyRev.revertedCount, 0);
+
+    // Concurrent run guard
+    const firstRunPromise = lp.runLaunchpad({ triggerSource: 'manual' });
+    const concurrentRes = await lp.runLaunchpad({ triggerSource: 'manual' });
+    assert.equal(concurrentRes.success, false);
+    assert.match(concurrentRes.error, /already running/i);
+    resolveSlowStep();
+    const firstRun = await firstRunPromise;
+    assert.equal(firstRun.success, true);
+    assert.equal(ultraActive, true);
+
+    // Non-reversible step revert rejected cleanly
+    const nonRev = await lp.revertStep('ram_headroom');
+    assert.equal(nonRev.success, false);
+
+    // Double-revert of reversible step rejected cleanly
+    assert.equal((await lp.revertStep('gaming_ultra')).success, true);
+    assert.equal(ultraActive, false);
+    assert.equal((await lp.revertStep('gaming_ultra')).success, false);
+
+    // Disable autoRestoreOnExit: game-exited must leave focus_shield active
+    lp.configure({ autoRestoreOnExit: false });
+    const exitSkipped = await lp.handleAutoGameEvent('game-exited', { gameName: 'TestGame' });
+    assert.equal(exitSkipped.handled, false);
+    assert.equal(lp.getState().activeSession.status, 'ready');
+    assert.equal(lp.getState().activeSession.activeReversibleCount, 1);
+
+    // Re-enable autoRestoreOnExit: game-exited restores remaining step and updates history
+    lp.configure({ autoRestoreOnExit: true });
+    const exitRestored = await lp.handleAutoGameEvent('game-exited', { gameName: 'TestGame' });
+    assert.equal(exitRestored.success, true);
+    assert.equal(exitRestored.revertedCount, 1);
+    assert.equal(exitRestored.state.activeSession.status, 'restored');
+    assert.equal(exitRestored.state.history[0].status, 'restored');
+    assert.equal(exitRestored.state.history[0].stepsReverted, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
