@@ -257,7 +257,7 @@ export default function HudStyleGallery({
               </h3>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              One translucent glass HUD with real app logo watermark, accurate active game title (blank when idle), online-only game ping, dynamic color coding, and customizable single-hotkey cycling.
+              One translucent glass HUD with top app logo and designated theme watermark, accurate active game title (blank when idle), online-only game ping, dynamic color coding, and customizable single-hotkey cycling.
             </p>
           </div>
           <label className="inline-flex items-center gap-2 text-[11px] font-mono text-slate-200 px-3 py-1.5 rounded-lg chrono-well border border-white/10 hover:border-cyan-400/40 transition cursor-pointer select-none shrink-0">

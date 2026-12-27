@@ -489,6 +489,110 @@ function renderSculptedGlyph(rawName, p, wellFill) {
           <polygon points="31,31 37,36.5 31,42 25,36.5" fill={ember} filter={glow} />
         </>
       );
+    case 'frame_pacing':
+      return (
+        <>
+          {/* Dual Frame-Time Oscilloscope Bezel */}
+          <rect x="10" y="16" width="44" height="32" rx="5" fill={shadow} stroke={bright} strokeWidth="2.3" />
+          <rect x="15" y="21" width="34" height="22" rx="2.5" fill={wellFill} stroke={mid} strokeWidth="1.2" />
+          <path d="M18 36H23L26 26L30 39L34 24L38 35H46" stroke={ember} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <rect x="19" y="50" width="26" height="3.2" rx="1.6" fill={bright} />
+        </>
+      );
+    case 'game_profiles':
+      return (
+        <>
+          {/* Executable Target Reticle Crest */}
+          <polygon points="32,10 50,18 50,36 32,54 14,36 14,18" fill={shadow} stroke={bright} strokeWidth="2.3" strokeLinejoin="round" />
+          <polygon points="32,16 44,21.5 44,34 32,47 20,34 20,21.5" fill={wellFill} />
+          <circle cx="32" cy="30" r="7.5" fill="none" stroke={ember} strokeWidth="2.2" filter={glow} />
+          <path d="M32 19V25M32 35V41M21 30H27M37 30H43" stroke={ember} strokeWidth="2.2" strokeLinecap="round" filter={glow} />
+          <circle cx="32" cy="30" r="2.2" fill={bright} />
+        </>
+      );
+    case 'latency_gauge':
+      return (
+        <>
+          {/* Precision Low-Latency Stopwatch */}
+          <rect x="26" y="10" width="12" height="4.5" rx="2" fill={bright} />
+          <path d="M32 14.5V19" stroke={bright} strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M44 19L49 14" stroke={mid} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="32" cy="35" r="16.5" fill={shadow} stroke={bright} strokeWidth="2.4" />
+          <circle cx="32" cy="35" r="11.8" fill={wellFill} />
+          <polygon points="34.5,25.5 25.5,35.5 31.5,35.5 29.5,44.5 39,33.5 33,33.5" fill={ember} filter={glow} />
+        </>
+      );
+    case 'session_history':
+      return (
+        <>
+          {/* Chronological Session Dial & Film Markers */}
+          <circle cx="32" cy="32" r="19" fill={shadow} stroke={bright} strokeWidth="2.3" />
+          <circle cx="32" cy="32" r="13.5" fill={wellFill} stroke={mid} strokeWidth="1.2" />
+          <path d="M16 17L21 21M48 17L43 21M32 13V18" stroke={bright} strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M32 22V32L40 36.5" stroke={ember} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <circle cx="32" cy="32" r="2.6" fill={bright} />
+          <path d="M18 46L14 52M46 46L50 52" stroke={mid} strokeWidth="2.6" strokeLinecap="round" />
+        </>
+      );
+    case 'work_focus':
+      return (
+        <>
+          {/* Sculpted Studio Focus Display & Aperture */}
+          <rect x="10" y="13" width="44" height="30" rx="4.5" fill={shadow} stroke={bright} strokeWidth="2.3" />
+          <rect x="15" y="18" width="34" height="20" rx="2.5" fill={wellFill} />
+          <polygon points="32,20 39,28 32,36 25,28" fill="none" stroke={ember} strokeWidth="2.2" filter={glow} />
+          <circle cx="32" cy="28" r="3" fill={ember} filter={glow} />
+          <path d="M26 43L24 51H40L38 43" fill={mid} stroke={bright} strokeWidth="1.8" strokeLinejoin="round" />
+        </>
+      );
+    case 'rig_benchmark':
+      return (
+        <>
+          {/* Machined Rising Benchmark Columns */}
+          <rect x="10" y="48" width="44" height="4.5" rx="2" fill={bright} />
+          <rect x="14" y="34" width="9" height="14" rx="2" fill={mid} stroke={bright} strokeWidth="1.6" />
+          <rect x="27.5" y="25" width="9" height="23" rx="2" fill={shadow} stroke={bright} strokeWidth="1.8" />
+          <rect x="41" y="14" width="9" height="34" rx="2" fill={ember} stroke={bright} strokeWidth="1.4" filter={glow} />
+          <path d="M14 27L28 19L41 11" stroke={ember} strokeWidth="2.2" strokeLinecap="round" strokeDasharray="3 2" filter={glow} />
+        </>
+      );
+    case 'action_ledger':
+      return (
+        <>
+          {/* Sculpted Audit Checklist Sheet */}
+          <rect x="14" y="10" width="36" height="44" rx="5" fill={shadow} stroke={bright} strokeWidth="2.3" />
+          <rect x="19" y="16" width="26" height="32" rx="2.5" fill={wellFill} />
+          <path d="M22.5 23L25 25.5L29 21" stroke={ember} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <path d="M32 23.5H41" stroke={bright} strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M22.5 32L25 34.5L29 30" stroke={ember} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={glow} />
+          <path d="M32 32.5H41" stroke={bright} strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M22.5 41H41" stroke={mid} strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      );
+    case 'lan_scanner':
+      return (
+        <>
+          {/* Multi-Node ARP Radar Mesh */}
+          <circle cx="32" cy="32" r="19" fill={shadow} stroke={bright} strokeWidth="2.2" />
+          <circle cx="32" cy="32" r="12" fill={wellFill} stroke={mid} strokeWidth="1.4" />
+          <path d="M32 32L45.5 18.5" stroke={ember} strokeWidth="2.6" strokeLinecap="round" filter={glow} />
+          <circle cx="32" cy="32" r="3.4" fill={ember} filter={glow} />
+          <circle cx="22" cy="24" r="2.6" fill={bright} />
+          <circle cx="43" cy="38" r="2.6" fill={bright} />
+          <circle cx="25" cy="42" r="2.2" fill={ember} filter={glow} />
+        </>
+      );
+    case 'game_captures':
+      return (
+        <>
+          {/* Sculpted Cinema Clip Frame & Rec Core */}
+          <rect x="10" y="16" width="44" height="33" rx="5" fill={shadow} stroke={bright} strokeWidth="2.3" />
+          <path d="M10 25H54" stroke={bright} strokeWidth="2.2" />
+          <path d="M18 16L22 25M30 16L34 25M42 16L46 25" stroke={mid} strokeWidth="2.2" />
+          <rect x="16" y="29" width="32" height="15" rx="2.5" fill={wellFill} />
+          <polygon points="28,32.5 38,36.5 28,40.5" fill={ember} filter={glow} />
+        </>
+      );
     default:
       return (
         <>

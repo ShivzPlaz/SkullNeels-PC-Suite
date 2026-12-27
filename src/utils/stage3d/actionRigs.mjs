@@ -91,9 +91,9 @@ function createPrecisionDdr5Module(mat, idx = 0) {
     g.add(die);
   }
 
-  // Addressable top luminous light-bar diffuser (shifts from primary -> secondary when reclaimed)
-  const lightBar = new Mesh(new RoundedBoxGeometry(1.66, 0.062, 0.078, 2, 0.018), mat.corePrimary);
-  lightBar.position.y = 0.285;
+  // Sleek addressable top luminous light-bar diffuser (shifts from primary -> secondary when reclaimed)
+  const lightBar = new Mesh(new RoundedBoxGeometry(1.64, 0.036, 0.056, 2, 0.014), mat.corePrimary);
+  lightBar.position.y = 0.278;
   g.add(lightBar);
 
   g.userData = { lightBar, channelIdx: idx };
@@ -173,9 +173,9 @@ export function buildActionRig(animId, mat) {
       const gantry = new Group();
       const gantryArch = createConceptPart(new RoundedBoxGeometry(0.085, 0.085, 1.18, 3, 0.02), mat, 'trim');
       gantryArch.position.y = 0.56;
-      const emitterBar = new Mesh(new RoundedBoxGeometry(0.05, 0.05, 1.04, 2, 0.012), mat.corePrimary);
+      const emitterBar = new Mesh(new RoundedBoxGeometry(0.034, 0.034, 1.02, 2, 0.01), mat.corePrimary);
       emitterBar.position.y = 0.50;
-      const laserCurtain = new Mesh(new PlaneGeometry(1.04, 0.92), beamMat);
+      const laserCurtain = new Mesh(new PlaneGeometry(1.00, 0.86), beamMat);
       laserCurtain.rotation.y = Math.PI / 2;
       laserCurtain.position.y = 0.04;
       gantry.add(gantryArch, emitterBar, laserCurtain);
@@ -189,9 +189,9 @@ export function buildActionRig(animId, mat) {
       }
       assembly.add(gantry);
 
-      // 24 Instanced Fragmented Memory Page Blocks floating above DIMMs, reclaimed on sweep
+      // 24 Instanced Beveled Memory Page Slivers floating above DIMMs, reclaimed on sweep
       const pageCount = 24;
-      const pageGeo = new RoundedBoxGeometry(0.12, 0.095, 0.12, 2, 0.015);
+      const pageGeo = new RoundedBoxGeometry(0.078, 0.048, 0.078, 2, 0.012);
       const pagesInst = new InstancedMesh(pageGeo, mat.corePrimary, pageCount);
       pagesInst.frustumCulled = false;
       const pageMeta = [];
@@ -209,7 +209,7 @@ export function buildActionRig(animId, mat) {
 
       // 16 Reclaimed Golden/Cyan Spark Motes rising when laser gate passes
       const sparkCount = 16;
-      const sparkGeo = new OctahedronGeometry(0.045, 0);
+      const sparkGeo = new OctahedronGeometry(0.022, 0);
       const sparksInst = new InstancedMesh(sparkGeo, mat.coreSecondary, sparkCount);
       sparksInst.frustumCulled = false;
       assembly.add(sparksInst);

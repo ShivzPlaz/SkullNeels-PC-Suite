@@ -92,14 +92,14 @@ export function ActionStageOverlayHud({
   const clampedPct = isSettling ? 100 : Math.max(8, Math.min(100, Number(progressPct || 0)));
   const activeTone = isSettling ? 'var(--th-secondary)' : 'var(--th-accent)';
 
-  const surfaceBg = isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(9, 13, 22, 0.82)';
-  const surfaceBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)';
+  const surfaceBg = isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(6, 10, 18, 0.78)';
+  const surfaceBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.11)';
   const primaryText = isLight ? '#0f172a' : '#f8fafc';
   const mutedText = isLight ? '#475569' : '#94a3b8';
 
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 sm:p-3.5 z-10">
-      {/* Top Row: Clean Scene Title + Static Status Indicator (no raw WebGL telemetry pills, no backdrop-filter) */}
+      {/* Top Row: Clean Scene Title + Static Status Indicator */}
       <div className="flex items-center justify-between gap-2">
         <div
           className="flex items-center gap-2 min-w-0 px-2.5 py-1 rounded-lg border"
@@ -110,7 +110,7 @@ export function ActionStageOverlayHud({
             style={{ backgroundColor: activeTone }}
           />
           <span
-            className="text-[10.5px] font-mono font-extrabold tracking-[0.14em] uppercase truncate"
+            className="text-[10px] font-mono font-extrabold tracking-[0.14em] uppercase truncate"
             style={{ color: primaryText }}
           >
             {sceneMeta.name}
@@ -118,7 +118,7 @@ export function ActionStageOverlayHud({
         </div>
 
         <span
-          className="px-2.5 py-1 rounded-lg text-[9.5px] font-mono font-extrabold uppercase tracking-[0.12em] border shrink-0"
+          className="px-2.5 py-0.5 rounded-lg text-[9.5px] font-mono font-extrabold uppercase tracking-[0.12em] border shrink-0"
           style={{
             backgroundColor: surfaceBg,
             borderColor: activeTone,
@@ -130,11 +130,11 @@ export function ActionStageOverlayHud({
       </div>
 
       {/* Bottom Row: Activity Caption + Bold Tabular Metric Readout + Hairline Progress Track */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <div className="flex items-end justify-between gap-3">
           {!compact && (
             <div
-              className="text-[10.5px] font-mono max-w-[60%] truncate px-2.5 py-1 rounded-lg border"
+              className="text-[10px] font-mono max-w-[60%] truncate px-2.5 py-1 rounded-lg border"
               style={{ backgroundColor: surfaceBg, borderColor: surfaceBorder, color: mutedText }}
             >
               {statusLabel || sceneMeta.description}
@@ -142,7 +142,7 @@ export function ActionStageOverlayHud({
           )}
 
           <div
-            className="ml-auto flex items-baseline gap-1.5 px-3 py-1.5 rounded-xl border"
+            className="ml-auto flex items-baseline gap-1.5 px-3 py-1 rounded-xl border"
             style={{ backgroundColor: surfaceBg, borderColor: surfaceBorder }}
           >
             <span
@@ -158,7 +158,7 @@ export function ActionStageOverlayHud({
               {animatedText}
             </span>
             <span
-              className="text-[10.5px] font-mono font-bold"
+              className="text-[10px] font-mono font-bold"
               style={{ color: activeTone }}
             >
               {resolvedUnit}
@@ -168,8 +168,8 @@ export function ActionStageOverlayHud({
 
         {/* Sleek bottom progress hairline */}
         <div
-          className="h-[3px] w-full rounded-full overflow-hidden"
-          style={{ backgroundColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.10)' }}
+          className="h-[2px] w-full rounded-full overflow-hidden"
+          style={{ backgroundColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.09)' }}
         >
           <div
             className="h-full rounded-full transition-all duration-300"

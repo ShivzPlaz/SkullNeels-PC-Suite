@@ -44,7 +44,7 @@ const NAV_SECTIONS = [
     secIcon: 'sec_apps',
     items: [
       { id: 'appstore', icon: 'appstore', label: 'AppStore', desc: 'Browse, Runtimes, Updates & Uninstall' },
-      { id: 'apps', icon: 'apps', label: 'Scheduler', desc: 'Auto-Maintenance Tasks' }
+      { id: 'apps', icon: 'scheduler', label: 'Scheduler', desc: 'Auto-Maintenance Tasks' }
     ]
   },
   {

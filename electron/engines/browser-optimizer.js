@@ -1314,6 +1314,8 @@ async function revertAllBrowserChanges(options = {}) {
 
 module.exports = {
   resolveInstalledBrowsers,
+  queryRunningBrowserProcesses,
+  splitMatchingProcesses,
   scanInstalledBrowsers,
   applyBrowserPreset,
   setBrowserOptimizationToggle,

@@ -328,6 +328,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   relaunchBrowser: (browserId) => ipcRenderer.invoke('browsers:relaunch', browserId),
   revertBrowserChanges: (browserId) => ipcRenderer.invoke('browsers:revertBrowser', browserId),
   revertAllBrowserChanges: () => ipcRenderer.invoke('browsers:revertAll'),
+  freeBrowserMemory: (browserIds, options = {}) => ipcRenderer.invoke('browsers:freeMemory', browserIds, options),
 
   // Phase 8: Gaming Session History, Offline Crash Log, Network Scorecard, Boot Impact, Dry-Run Preview & Unbuffered Disk Bench
   getGamingSessionHistory: (opts) => ipcRenderer.invoke('gaming:getSessionHistory', opts),

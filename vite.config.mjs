@@ -9,13 +9,11 @@ export default defineConfig({
     host: process.env.HOST || '127.0.0.1',
     port: 3000,
     strictPort: false,
-    ...(process.env.VITE_ALLOWED_HOSTS
-      ? {
-          allowedHosts: process.env.VITE_ALLOWED_HOSTS.split(',')
-            .map((h) => h.trim())
-            .filter(Boolean)
-        }
-      : {}),
+    allowedHosts: process.env.VITE_ALLOWED_HOSTS
+      ? process.env.VITE_ALLOWED_HOSTS.split(',')
+          .map((h) => h.trim())
+          .filter(Boolean)
+      : ['localhost', '127.0.0.1', '.run.app'],
     hmr: process.env.DISABLE_HMR === 'true' ? false : undefined
   },
   build: {

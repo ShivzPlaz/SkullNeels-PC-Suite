@@ -16,8 +16,8 @@ import { getTabCache, patchTabCache } from '../utils/tabDataCache';
 
 const UNITS = [
   { id: 'Mbps', label: 'Mbps', factorFromBytes: (b) => (b * 8) / 1e6, decimals: () => 2, ticks: [0, 10, 50, 100, 250, 500, 1000] },
-  { id: 'MBps', label: 'MBps', factorFromBytes: (b) => b / 1e6, decimals: () => 2, ticks: [0, 1.25, 6.25, 12.5, 31.25, 62.5, 125] },
-  { id: 'GBps', label: 'GBps', factorFromBytes: (b) => b / 1e9, decimals: () => 5, ticks: [0, 0.00125, 0.00625, 0.0125, 0.03125, 0.0625, 0.125] }
+  { id: 'MBps', label: 'MB/s', factorFromBytes: (b) => b / 1e6, decimals: () => 2, ticks: [0, 1.25, 6.25, 12.5, 31.25, 62.5, 125] },
+  { id: 'GBps', label: 'GB/s', factorFromBytes: (b) => b / 1e9, decimals: () => 5, ticks: [0, 0.00125, 0.00625, 0.0125, 0.03125, 0.0625, 0.125] }
 ];
 
 const MBPS_NOTCHES = [0, 5, 10, 25, 50, 100, 250, 500, 1000, 2500];

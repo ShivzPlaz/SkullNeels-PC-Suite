@@ -84,7 +84,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const assetsDir = path.join(distDir, 'assets');
-    app.use('/assets', express.static(assetsDir));
+    app.use('/assets', express.static(assetsDir, { maxAge: '1y', immutable: true }));
     app.use(express.static(distDir));
     app.get('/{*splat}', (req, res, next) => {
       const idx = req.path.indexOf('/assets/');

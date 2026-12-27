@@ -80,7 +80,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#fb923c',
     kineticFxType: 'forge-sparks',
     staticGlowLabel: 'Molten Brake-Caliper Vents (Left & Right)',
-    kineticLabel: 'Dual-Vent Forge Sparks & Titanium Specular Sweep',
+    kineticLabel: 'Ambient Forge Embers & Pixel-Exact Vent Glow',
     isLight: false
   },
   'white-ruby': {
@@ -97,7 +97,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#fb7185',
     kineticFxType: 'gem-refraction',
     staticGlowLabel: 'Pigeon-Blood Ruby Faceted Core',
-    kineticLabel: 'Ruby Star-Glints & Diamond Caustic Refraction',
+    kineticLabel: 'Soft Ruby Crystal Glints & Caustic Shimmer',
     isLight: true
   },
   'gold-bronze': {
@@ -114,7 +114,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#fae0c3',
     kineticFxType: 'tourbillon-gears',
     staticGlowLabel: 'Rose-Bronze Guilloché Engravings',
-    kineticLabel: 'Tourbillon Bezel Twinkles & Horology Sheen',
+    kineticLabel: 'Warm Rose-Bronze Bokeh & Guilloché Glow',
     isLight: false
   },
   'gold-sovereign': {
@@ -131,7 +131,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#fef08a',
     kineticFxType: 'deco-rays',
     staticGlowLabel: '24K Art-Deco Corner Sunbursts & Bullion Frame',
-    kineticLabel: 'Corner Sunburst Rays & Tumbling 24K Gold Leaf',
+    kineticLabel: 'Soft 24K Gold Bokeh & Art-Deco Frame Glow',
     isLight: false
   },
   'glass-clear-milk': {
@@ -165,7 +165,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#64748b',
     kineticFxType: 'satin-reed',
     staticGlowLabel: 'Beveled Obsidian Diamond & Fluted Glass Ribs',
-    kineticLabel: 'Gliding Fluted Light Columns & Moonlit Bokeh',
+    kineticLabel: 'Moonlit Satin Bokeh & Fluted Glass Glow',
     isLight: false
   },
   'glass-mica-milk': {
@@ -199,7 +199,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#6ee7b7',
     kineticFxType: 'arcane-mandala',
     staticGlowLabel: 'Carved Latverian Scriptures, Doom Crests & LED Strips',
-    kineticLabel: 'Orbiting Rune Energy Surge & Eldritch Sparks',
+    kineticLabel: 'Drifting Emerald Embers & Arcane Rune Glow',
     isLight: false
   },
   'doomsday-volcanic': {
@@ -233,7 +233,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#a855f7',
     kineticFxType: 'vault-radar',
     staticGlowLabel: 'Vault Gear Plasma Core & Console Status LEDs',
-    kineticLabel: 'Rotating Vault Sonar Sweep & Telemetry Beacons',
+    kineticLabel: 'Atmospheric Vault Dust & Violet Reactor Glow',
     isLight: false
   },
   'matrix': {
@@ -250,7 +250,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#86efac',
     kineticFxType: 'matrix-rain',
     staticGlowLabel: 'All CRT Green Neon Schematics & Side Scripture Columns',
-    kineticLabel: 'Live Animated CRT Radar/Oscilloscope & Falling Movie Rain',
+    kineticLabel: 'Outer-Flank Matrix Rain & Phosphor CRT Glow',
     isLight: false
   },
   'cyberpunk': {
@@ -267,7 +267,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#22d3ee',
     kineticFxType: 'cyber-traffic',
     staticGlowLabel: 'Night-City Neon Signs, Skyline Tubes & Street Reflections',
-    kineticLabel: 'Neon Rain Streaks, Aerial Spinners & Tube Flicker',
+    kineticLabel: 'Subtle Neon Rain & Skyline Tube Glow',
     isLight: false
   },
   'spiderman-classic': {
@@ -284,7 +284,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#3b82f6',
     kineticFxType: 'spider-sense',
     staticGlowLabel: 'Corner Tensile Spider-Webs, Scarlet Seam & NYC Skyline',
-    kineticLabel: 'Crackling Spider-Sense Lightning & Shimmering Webs',
+    kineticLabel: 'Ambient City Bokeh & Tensile Web Glow',
     isLight: false
   },
   'spiderman-symbiote': {
@@ -301,7 +301,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#94a3b8',
     kineticFxType: 'symbiote-tendrils',
     staticGlowLabel: 'Stark-White Jagged Symbiote Tendrils (Left & Right)',
-    kineticLabel: 'Writhing Liquid Obsidian Tendrils & Bio-Silver Spores',
+    kineticLabel: 'Bio-Silver Ambient Spores & Tendril Glow',
     isLight: false
   },
   'spiderman-spiderverse': {
@@ -318,7 +318,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#22d3ee',
     kineticFxType: 'dimensional-collider',
     staticGlowLabel: 'Crimson & Cyan Comic Shards & Halftone Bursts',
-    kineticLabel: '12fps Comic Speed-Lines, RGB Glitch & Collider Sparks',
+    kineticLabel: '12fps Halftone Bokeh & Chromatic Shard Glow',
     isLight: false
   },
   'ironman-mark85': {
@@ -335,7 +335,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#fbbf24',
     kineticFxType: 'arc-nanotech',
     staticGlowLabel: 'Mark 85 Cyan Arc Reactor & Gold Titanium Plate Seams',
-    kineticLabel: 'Arc Reactor Plasma Turbines & Nanotech Hex Assembly',
+    kineticLabel: 'Cyan/Gold Nanotech Bokeh & Arc Reactor Glow',
     isLight: false
   },
   'ironman-jarvis': {
@@ -352,7 +352,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#fbbf24',
     kineticFxType: 'jarvis-hud',
     staticGlowLabel: 'J.A.R.V.I.S. Holographic Orbital Sphere & Visor Rim',
-    kineticLabel: 'Orbital Telemetry Packets, Audio Rings & Visor Scanner',
+    kineticLabel: 'Ambient Holographic Bokeh & Orbital Sphere Glow',
     isLight: false
   },
   'ironman-stark': {
@@ -369,7 +369,7 @@ export const THEME_COLLECTOR_CONFIG = {
     gaugeSecondary: '#93c5fd',
     kineticFxType: 'stark-blueprint',
     staticGlowLabel: 'Stark Electric-Blue CAD Hologram & Blueprint Grid',
-    kineticLabel: 'Dual-Axis CAD Laser Plotter & Holographic Coordinates',
+    kineticLabel: 'Blueprint Ambient Motes & Hologram Glow',
     isLight: false
   }
 };

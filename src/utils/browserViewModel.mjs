@@ -173,3 +173,60 @@ export function computePresetDeltaLocal(browser, targetPreset = 'pro') {
     requiresClosed
   };
 }
+
+export function getDefaultMemoryTargetIds(browsers = []) {
+  return (Array.isArray(browsers) ? browsers : [])
+    .filter((b) => b && b.isRunning && b.id)
+    .map((b) => b.id);
+}
+
+export function computeBrowserSelectionTotals(browsers = [], selectedIds = []) {
+  const sel = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+  let selectedCount = 0;
+  let runningSelectedCount = 0;
+  let selectedRamMb = 0;
+  let selectedProcesses = 0;
+
+  for (const b of Array.isArray(browsers) ? browsers : []) {
+    if (!b || !sel.has(b.id)) continue;
+    selectedCount += 1;
+    if (b.isRunning) {
+      runningSelectedCount += 1;
+      selectedRamMb += Number(b.metrics?.ramMb || 0);
+      selectedProcesses += Number(b.metrics?.processCount || 0);
+    }
+  }
+
+  return {
+    selectedCount,
+    runningSelectedCount,
+    selectedRamMb,
+    selectedProcesses
+  };
+}
+
+export function formatMemoryTrimStatus(status) {
+  switch (status) {
+    case 'trimmed': return 'Trimmed';
+    case 'closed': return 'Closed';
+    case 'active_protected': return 'Active Window Protected';
+    case 'below_threshold': return 'Below Threshold';
+    case 'protected_skipped': return 'Protected';
+    default: return 'Skipped';
+  }
+}
+
+export function formatMemoryTrimSummary(result) {
+  if (!result?.ok) return result?.error || 'Could not trim browser memory.';
+  const freed = formatRamMb(result.totalFreedMb || 0);
+  const pct = Number(result.reclaimPct || 0);
+  const trimmed = Number(result.trimmedProcessCount || 0);
+  const fgNote = result.foregroundSkippedCount > 0
+    ? ` · ${result.foregroundSkippedCount} active window skipped`
+    : '';
+  if (trimmed === 0) {
+    return `No eligible browser processes were trimmed${fgNote}.`;
+  }
+  return `Freed ${freed} (${pct}%) across ${trimmed} browser process${trimmed === 1 ? '' : 'es'}${fgNote}.`;
+}
+

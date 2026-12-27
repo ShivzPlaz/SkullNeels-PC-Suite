@@ -34,18 +34,18 @@ export const ACTION_STAGE_SCENES = {
   },
   cleaner_vortex_hub: {
     id: 'cleaner_vortex_hub',
-    name: 'Dustpan & Whisk Purge',
+    name: 'Cyclonic Purge Core',
     badge: 'CLEANER HUB',
-    description: 'Bristled brush sweeps across beveled aluminum dustpan clearing stale cache dust.',
+    description: 'Precision turbine impeller extracts stale cache fragments cleanly from the storage bay.',
     icon: 'cleaner',
     metricUnit: 'MB',
     metricLabel: 'Storage Reclaimed'
   },
   clean: {
     id: 'clean',
-    name: 'Broom Sweep Purge',
+    name: 'Temp Cache Extractor',
     badge: 'TEMP SWEEP',
-    description: 'Floor sweep broom pushes scattered temp junk into open aluminum wedge dustpan.',
+    description: 'Machined purge vane clears orphaned temporary artifacts across system storage.',
     icon: 'general',
     metricUnit: 'MB',
     metricLabel: 'Storage Reclaimed'
@@ -116,8 +116,8 @@ export const ACTION_STAGE_SCENES = {
   ram_trim: {
     id: 'ram_trim',
     name: 'DDR5 Working Set Trimmer',
-    badge: 'RAM SHEARS',
-    description: 'Precision steel shears snip bloated memory blocks off twin upright DDR5 DIMMs.',
+    badge: 'RAM LASER',
+    description: 'Precision laser gantry sweeps quad-channel DDR5 DIMMs to reclaim stale working-set pages.',
     icon: 'ram',
     metricUnit: 'MB',
     metricLabel: 'Working Set Reclaimed'

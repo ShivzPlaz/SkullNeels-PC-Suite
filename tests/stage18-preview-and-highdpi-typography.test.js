@@ -27,6 +27,12 @@ test('server.ts safely falls back to Vite when dist is missing and guards nested
     /if\s*\(\s*path\.extname\(req\.path\)\s*\)/,
     'server.ts static fallback must not serve index.html for missing JS/CSS/image asset extensions'
   );
+  const viteCfg = readRepoFile('vite.config.mjs');
+  assert.match(
+    viteCfg,
+    /allowedHosts:[\s\S]*?\.run\.app/,
+    'vite.config.mjs must allow .run.app preview hostnames by default so iframe preview is not blocked with 403'
+  );
 });
 
 test('Web preview surface uses opaque dark canvas while scoping frameless transparency strictly to native Electron', () => {

@@ -79,6 +79,33 @@ export default function ActionStageLiteFallback({
         }}
       />
 
+      {/* Volumetric atmospheric light cone (0 MB VRAM CSS optics) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: isSettling
+            ? 'conic-gradient(from 210deg at 50% -18%, transparent 0deg, color-mix(in srgb, var(--th-secondary) 22%, transparent) 24deg, transparent 52deg)'
+            : 'conic-gradient(from 210deg at 50% -18%, transparent 0deg, color-mix(in srgb, var(--th-accent) 22%, transparent) 24deg, transparent 52deg)',
+          opacity: profile.isLight ? 0.55 : 0.85
+        }}
+      />
+
+      {/* Subtle animated optical caustics shimmer halo */}
+      {!reducedMotion && (
+        <div
+          aria-hidden="true"
+          className="sn-optical-caustics-ring absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[260px] h-[260px] rounded-full pointer-events-none"
+          style={{
+            background:
+              'conic-gradient(from 0deg, transparent 0%, color-mix(in srgb, var(--th-accent) 20%, transparent) 18%, transparent 36%, color-mix(in srgb, var(--th-secondary) 18%, transparent) 62%, transparent 82%)',
+            maskImage: 'radial-gradient(circle, transparent 42%, black 58%, transparent 74%)',
+            WebkitMaskImage: 'radial-gradient(circle, transparent 42%, black 58%, transparent 74%)',
+            opacity: profile.isLight ? 0.35 : 0.58
+          }}
+        />
+      )}
+
       {/* Machined Chronometer / Gyroscope 3D Stage */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ perspective: '680px' }}>
         <div

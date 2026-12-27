@@ -844,12 +844,22 @@ export function createWebElectronAPI() {
         if (speedtestAborted) return { success: false, aborted: true };
         await emitStep({ stage: 'upload', progressPct: 72 + i * 6, liveBps: ulSamples[i], uploadBps: ulSamples[i], uploadPingMs: 19.2, message: 'Running multi-stream upload benchmark...' }, 180);
       }
+      const dlBps = 114000000;
+      const ulBps = 49500000;
       const result = {
         success: true,
         id: `st-${Date.now()}`,
         timestamp: new Date().toISOString(),
         provider: 'Cloudflare Edge',
         server: 'San Jose, US',
+        durationSec: 2.1,
+        totalDataMB: 342.4,
+        meta: {
+          provider: 'Cloudflare Edge',
+          serverName: 'San Jose, US (Cloudflare Anycast)',
+          ip: '203.0.113.42',
+          isp: 'FiberNet Global'
+        },
         pingMs: 11.2,
         jitterMs: 1.6,
         minPingMs: 9.8,
@@ -864,8 +874,10 @@ export function createWebElectronAPI() {
           worstDeltaMs: 8.0,
           summary: 'Low latency increase under load — strong real-time responsiveness.'
         },
-        downloadBps: 114000000,
-        uploadBps: 49500000
+        download: { bps: dlBps, mbps: Number(((dlBps * 8) / 1e6).toFixed(2)), MBps: Number((dlBps / 1e6).toFixed(2)) },
+        upload: { bps: ulBps, mbps: Number(((ulBps * 8) / 1e6).toFixed(2)), MBps: Number((ulBps / 1e6).toFixed(2)) },
+        downloadBps: dlBps,
+        uploadBps: ulBps
       };
       speedtestHistory = [result, ...speedtestHistory].slice(0, 20);
       speedtestEmitter.emit({ stage: 'done', progressPct: 100, downloadBps: result.downloadBps, uploadBps: result.uploadBps, message: 'Benchmark complete.' });
@@ -2738,6 +2750,91 @@ export function createWebElectronAPI() {
       ok: true,
       reverted: 0
     }),
+    freeBrowserMemory: async (browserIds = [], options = {}) => {
+      const { buildBrowserPreviewSnapshot } = await import('./browserPreviewData.mjs');
+      const snap = buildBrowserPreviewSnapshot();
+      const protectForeground = options?.protectForeground !== false;
+      const minWorkingSetMb = Math.max(0, Math.min(4096, Number(options?.minWorkingSetMb) || 0));
+      const ids = Array.isArray(browserIds) ? [...new Set(browserIds.map((x) => String(x || '').toLowerCase()))] : [];
+      const startedAt = Date.now();
+      let totalBeforeMb = 0;
+      let totalAfterMb = 0;
+      let trimmedProcessCount = 0;
+      let skippedProcessCount = 0;
+      let foregroundSkippedCount = 0;
+      const perBrowser = ids.map((id) => {
+        const b = snap.browsers.find((x) => x.id === id);
+        if (!b || !b.isRunning) {
+          return {
+            browserId: id,
+            name: b?.name || id,
+            status: 'closed',
+            beforeBytes: 0,
+            afterBytes: 0,
+            freedBytes: 0,
+            beforeMb: 0,
+            afterMb: 0,
+            freedMb: 0,
+            reclaimPct: 0,
+            processCount: 0,
+            trimmedCount: 0,
+            skippedCount: 0,
+            foregroundSkippedCount: 0
+          };
+        }
+        const beforeMb = Number(b.metrics?.ramMb || 0);
+        const procCount = Math.max(1, Number(b.metrics?.processCount || 1));
+        const fgSkip = protectForeground && id === 'chrome' ? 1 : 0;
+        const thresholdFactor = minWorkingSetMb >= 250 ? 0.28 : minWorkingSetMb >= 100 ? 0.42 : minWorkingSetMb >= 50 ? 0.50 : 0.56;
+        const reclaimRatio = Math.max(0.18, thresholdFactor - (fgSkip ? 0.04 : 0));
+        const freedMb = Number((beforeMb * reclaimRatio).toFixed(1));
+        const afterMb = Number(Math.max(0, beforeMb - freedMb).toFixed(1));
+        const trimmedCount = Math.max(0, procCount - fgSkip - (minWorkingSetMb >= 250 ? Math.floor(procCount * 0.65) : minWorkingSetMb >= 100 ? Math.floor(procCount * 0.4) : minWorkingSetMb >= 50 ? Math.floor(procCount * 0.2) : 0));
+        const skippedCount = Math.max(0, procCount - trimmedCount);
+        totalBeforeMb += beforeMb;
+        totalAfterMb += afterMb;
+        trimmedProcessCount += trimmedCount;
+        skippedProcessCount += skippedCount;
+        foregroundSkippedCount += fgSkip;
+        return {
+          browserId: b.id,
+          name: b.name,
+          status: trimmedCount > 0 ? 'trimmed' : (fgSkip ? 'active_protected' : 'below_threshold'),
+          beforeBytes: Math.round(beforeMb * 1024 * 1024),
+          afterBytes: Math.round(afterMb * 1024 * 1024),
+          freedBytes: Math.round(freedMb * 1024 * 1024),
+          beforeMb,
+          afterMb,
+          freedMb,
+          reclaimPct: beforeMb > 0 ? Math.round((freedMb / beforeMb) * 100) : 0,
+          processCount: procCount,
+          trimmedCount,
+          skippedCount,
+          foregroundSkippedCount: fgSkip
+        };
+      });
+      const totalFreedMb = Number(Math.max(0, totalBeforeMb - totalAfterMb).toFixed(1));
+      return {
+        ok: true,
+        isPreview: true,
+        selectedBrowserIds: ids,
+        protectForeground,
+        minWorkingSetMb,
+        totalBeforeBytes: Math.round(totalBeforeMb * 1024 * 1024),
+        totalAfterBytes: Math.round(totalAfterMb * 1024 * 1024),
+        totalFreedBytes: Math.round(totalFreedMb * 1024 * 1024),
+        totalBeforeMb: Number(totalBeforeMb.toFixed(1)),
+        totalAfterMb: Number(totalAfterMb.toFixed(1)),
+        totalFreedMb,
+        reclaimPct: totalBeforeMb > 0 ? Math.round((totalFreedMb / totalBeforeMb) * 100) : 0,
+        trimmedProcessCount,
+        skippedProcessCount,
+        foregroundSkippedCount,
+        durationMs: Math.max(18, Date.now() - startedAt),
+        trimmedAt: new Date().toISOString(),
+        perBrowser
+      };
+    },
 
     // Phase 8: Gaming Session History, Offline Crash Log, Network Scorecard, Boot Impact, Dry-Run Preview & Unbuffered Disk Bench
     getGamingSessionHistory: async () => ({ enabled: false, entries: [], total: 0 }),

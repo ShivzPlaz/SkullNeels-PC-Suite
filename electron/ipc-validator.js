@@ -1851,6 +1851,37 @@ const CHANNEL_VALIDATORS = {
 
   'browsers:revertAll': () => ok([]),
 
+  'browsers:freeMemory': (args) => {
+    const allowedBrowsers = new Set(['chrome', 'edge', 'brave', 'vivaldi', 'opera', 'operagx', 'arc', 'firefox', 'waterfox', 'librewolf', 'zen']);
+    const arrRes = validateArray(
+      args[0],
+      (bid) => {
+        const clean = String(bid || '').trim().toLowerCase();
+        if (!allowedBrowsers.has(clean)) return fail(`Unsupported browserId: ${clean}`);
+        return ok(clean);
+      },
+      { maxLength: 11, label: 'browserIds' }
+    );
+    if (!arrRes.valid) return arrRes;
+    const uniqueIds = [...new Set(arrRes.value)];
+    if (uniqueIds.length === 0) return fail('Select at least one supported browser.');
+    const opts = args[1];
+    const cleanOpts = {};
+    if (opts !== undefined && opts !== null) {
+      if (!isPlainObject(opts)) return fail('options must be a plain object.');
+      if (opts.protectForeground !== undefined) {
+        if (typeof opts.protectForeground !== 'boolean') return fail('protectForeground must be a boolean.');
+        cleanOpts.protectForeground = opts.protectForeground;
+      }
+      if (opts.minWorkingSetMb !== undefined) {
+        const n = Number(opts.minWorkingSetMb);
+        if (!Number.isInteger(n) || n < 0 || n > 4096) return fail('minWorkingSetMb must be an integer 0..4096.');
+        cleanOpts.minWorkingSetMb = n;
+      }
+    }
+    return ok([uniqueIds, cleanOpts]);
+  },
+
   // Phase 8: Gaming Session History, Offline Crash Log, Network Scorecard, Boot Impact, Dry-Run Preview & Unbuffered Disk Bench
   'gaming:getSessionHistory': (args) => {
     const opts = args[0];

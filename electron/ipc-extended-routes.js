@@ -7,6 +7,7 @@ const culpritTriage = require('./engines/culprit-triage');
 const displayLatencyAudit = require('./engines/display-latency-audit');
 const systemHealthChecks = require('./engines/system-health-checks');
 const browserOptimizer = require('./engines/browser-optimizer');
+const browserMemory = require('./engines/browser-memory');
 const browserPolicyMatrix = require('./engines/browser-policy-matrix');
 const sessionHistory = require('./engines/session-history');
 const crashLog = require('./engines/crash-log');
@@ -796,6 +797,9 @@ function registerExtendedIpcRoutes({
   }));
   ipcMain.handle('browsers:revertAll', ipcValidator.guard('browsers:revertAll', async () => {
     return await browserOptimizer.revertAllBrowserChanges({ userDataPath });
+  }));
+  ipcMain.handle('browsers:freeMemory', ipcValidator.guard('browsers:freeMemory', async (_e, browserIds, opts) => {
+    return await browserMemory.freeSelectedBrowserMemory(browserIds, opts || {});
   }));
 
   // Phase 8: Gaming Session History, Offline Crash Log, Network Scorecard, Boot Impact, Dry-Run Preview & Unbuffered Disk Bench

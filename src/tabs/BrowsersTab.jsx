@@ -14,6 +14,7 @@ import {
   Cpu,
   HardDrive,
   Loader2,
+  MemoryStick,
   X
 } from 'lucide-react';
 import AppBrandLogo from '../components/appstore/AppBrandLogo';
@@ -22,6 +23,7 @@ import SafetyTierBadge from '../components/SafetyTierBadge';
 import BrowserInspectorDrawer from '../components/browsers/BrowserInspectorDrawer';
 import BrowserGracefulRestartModal from '../components/browsers/BrowserGracefulRestartModal';
 import BrowserProPreviewModal from '../components/browsers/BrowserProPreviewModal';
+import BrowserMemoryManagerPanel from '../components/browsers/BrowserMemoryManagerPanel';
 import BrowserExtensionsPanel from '../components/tools/BrowserExtensionsPanel';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -32,7 +34,10 @@ import {
   computeFleetTotals,
   filterBrowsers,
   classifyPresetLocal,
-  computePresetDeltaLocal
+  computePresetDeltaLocal,
+  getDefaultMemoryTargetIds,
+  computeBrowserSelectionTotals,
+  formatMemoryTrimSummary
 } from '../utils/browserViewModel.mjs';
 import { buildBrowserPreviewSnapshot } from '../utils/browserPreviewData.mjs';
 
@@ -75,6 +80,11 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
 
   const [proPreview, setProPreview] = useState(null);
   const [restartPrompt, setRestartPrompt] = useState(null);
+  const [memorySelectedIds, setMemorySelectedIds] = useState([]);
+  const [memorySelectionSeeded, setMemorySelectionSeeded] = useState(false);
+  const [protectForeground, setProtectForeground] = useState(true);
+  const [minWorkingSetMb, setMinWorkingSetMb] = useState(0);
+  const [memoryTrimResult, setMemoryTrimResult] = useState(null);
   const gracefulRunIdRef = useRef(0);
 
   const pushLog = useCallback((msg, type = 'info') => {
@@ -118,10 +128,95 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
   );
 
   const totals = useMemo(() => computeFleetTotals(browsers), [browsers]);
+  const memorySelectionTotals = useMemo(
+    () => computeBrowserSelectionTotals(browsers, memorySelectedIds),
+    [browsers, memorySelectedIds]
+  );
   const filteredBrowsers = useMemo(
     () => filterBrowsers(browsers, filter, searchQuery),
     [browsers, filter, searchQuery]
   );
+
+  // Seed default memory-trim selection once with all running browsers when scan completes
+  useEffect(() => {
+    if (loading || memorySelectionSeeded || browsers.length === 0) return;
+    setMemorySelectedIds(getDefaultMemoryTargetIds(browsers));
+    setMemorySelectionSeeded(true);
+  }, [loading, memorySelectionSeeded, browsers]);
+
+  const toggleMemorySelection = useCallback((browserId) => {
+    setMemorySelectedIds((prev) =>
+      prev.includes(browserId) ? prev.filter((id) => id !== browserId) : [...prev, browserId]
+    );
+  }, []);
+
+  const handleSelectRunningForMemory = useCallback(() => {
+    setMemorySelectedIds(getDefaultMemoryTargetIds(browsers));
+  }, [browsers]);
+
+  const handleSelectAllForMemory = useCallback(() => {
+    setMemorySelectedIds(browsers.map((b) => b.id));
+  }, [browsers]);
+
+  const handleClearMemorySelection = useCallback(() => {
+    setMemorySelectedIds([]);
+  }, []);
+
+  const executeFreeMemory = useCallback(async (targetIds, { scopeKey = 'global:memory' } = {}) => {
+    const cleanIds = Array.isArray(targetIds) ? [...new Set(targetIds.filter(Boolean))] : [];
+    if (cleanIds.length === 0) return;
+    setBusyKey(scopeKey);
+    setStatusNotice(null);
+    try {
+      let res = null;
+      if (typeof window !== 'undefined' && typeof window.electronAPI?.freeBrowserMemory === 'function') {
+        res = await window.electronAPI.freeBrowserMemory(cleanIds, {
+          protectForeground,
+          minWorkingSetMb
+        });
+      } else {
+        // Fallback if shim unavailable
+        res = {
+          ok: false,
+          error: 'Live browser working-set trimming requires the Windows desktop app.'
+        };
+      }
+      setMemoryTrimResult(res);
+      if (res?.ok) {
+        const summaryText = formatMemoryTrimSummary(res);
+        setStatusNotice({ type: 'success', text: summaryText });
+        pushLog(`[Browser Memory] ${summaryText}`, 'success');
+        if (Array.isArray(res.perBrowser) && res.perBrowser.length > 0) {
+          const byId = new Map(res.perBrowser.map((entry) => [entry.browserId, entry]));
+          setBrowsers((prev) => prev.map((b) => {
+            const entry = byId.get(b.id);
+            if (!entry || entry.status !== 'trimmed') return b;
+            return {
+              ...b,
+              metrics: {
+                ...(b.metrics || {}),
+                ramMb: entry.afterMb
+              }
+            };
+          }));
+        }
+        if (hasElectronBrowserApi() && !res.isPreview) {
+          await runScan();
+        }
+      } else {
+        const errText = res?.error || 'Could not trim browser memory.';
+        setStatusNotice({ type: 'error', text: errText });
+        pushLog(`[Browser Memory] ${errText}`, 'error');
+      }
+    } catch (err) {
+      const msg = err?.message || 'Unexpected error while freeing browser memory.';
+      setMemoryTrimResult({ ok: false, error: msg });
+      setStatusNotice({ type: 'error', text: msg });
+      pushLog(`[Browser Memory] ${msg}`, 'error');
+    } finally {
+      setBusyKey(null);
+    }
+  }, [protectForeground, minWorkingSetMb, pushLog, runScan]);
 
   // Local state mutation helper for preview mode
   const applyLocalPresetState = useCallback((browserId, preset, includeMaintenance = false) => {
@@ -849,6 +944,25 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
         </div>
       </section>
 
+      {/* Dedicated Browser Memory Management Routine */}
+      <BrowserMemoryManagerPanel
+        browsers={browsers}
+        selectedIds={memorySelectedIds}
+        selectionTotals={memorySelectionTotals}
+        protectForeground={protectForeground}
+        minWorkingSetMb={minWorkingSetMb}
+        trimming={busyKey === 'global:memory' || String(busyKey || '').endsWith(':memory')}
+        disabled={loading || Boolean(busyKey)}
+        lastResult={memoryTrimResult}
+        onSelectRunning={handleSelectRunningForMemory}
+        onSelectAll={handleSelectAllForMemory}
+        onClearSelection={handleClearMemorySelection}
+        onToggleProtectForeground={setProtectForeground}
+        onChangeMinThreshold={setMinWorkingSetMb}
+        onFreeMemory={() => executeFreeMemory(memorySelectedIds, { scopeKey: 'global:memory' })}
+        onDismissResult={() => setMemoryTrimResult(null)}
+      />
+
       {/* Filter & Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
@@ -931,12 +1045,25 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
                 ? 'sn-tone-warn'
                 : 'sn-tone-success';
 
+            const isSelectedForRam = memorySelectedIds.includes(b.id);
             return (
               <div
                 key={b.id}
-                className="chrono-well rounded-xl border border-white/[0.06] p-3.5 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between transition-colors hover:border-white/[0.14]"
+                className={`chrono-well rounded-xl border p-3.5 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between transition-colors ${
+                  isSelectedForRam
+                    ? 'border-[#ff5500]/45 hover:border-[#ff5500]/70'
+                    : 'border-white/[0.06] hover:border-white/[0.14]'
+                }`}
               >
                 <div className="flex items-start gap-3.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={isSelectedForRam}
+                    disabled={Boolean(busyKey)}
+                    onChange={() => toggleMemorySelection(b.id)}
+                    aria-label={`Select ${b.name} for RAM trim`}
+                    className="mt-3.5 h-4 w-4 shrink-0 rounded accent-[#ff5500] cursor-pointer disabled:opacity-45"
+                  />
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl chrono-well border border-white/[0.08]">
                     <AppBrandLogo name={b.name} size={28} />
                   </div>
@@ -1003,6 +1130,19 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
                     >
                       <Wrench className="h-3 w-3" />
                       <span>Fix ({b.health.autoFixableCount})</span>
+                    </button>
+                  )}
+
+                  {b.isRunning && (
+                    <button
+                      type="button"
+                      disabled={Boolean(busyKey)}
+                      onClick={() => executeFreeMemory([b.id], { scopeKey: `${b.id}:memory` })}
+                      aria-label={`Free RAM for ${b.name}`}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider rounded-xl border sn-tone-info hover:brightness-110 transition cursor-pointer whitespace-nowrap disabled:opacity-45"
+                    >
+                      <MemoryStick className="h-3 w-3" />
+                      <span>{busyKey === `${b.id}:memory` ? 'Trimming...' : 'Free RAM'}</span>
                     </button>
                   )}
 

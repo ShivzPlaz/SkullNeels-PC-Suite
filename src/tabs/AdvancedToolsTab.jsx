@@ -202,7 +202,7 @@ export default function AdvancedToolsTab({
   const allUtilityTabs = [
     { id: 'wifi', label: 'Wi-Fi Keys', icon: 'wifi', badge: `${wifiData.savedNetworks.length} SAVED` },
     { id: 'visualizer', label: 'Space Visualizer', icon: 'storage', badge: 'SUNBURST' },
-    { id: 'captures', label: 'Game Captures', icon: 'gaming', badge: 'CLIPS' },
+    { id: 'captures', label: 'Game Captures', icon: 'game_captures', badge: 'CLIPS' },
     { id: 'largefiles', label: 'Large Files', icon: 'largefiles', badge: storage.largeFiles.length > 0 ? `${storage.largeFiles.length}` : '>500MB' },
     { id: 'duplicates', label: 'Duplicate Hunter', icon: 'duplicates', badge: storage.duplicateGroups.length > 0 ? `${storage.duplicateGroups.length} SETS` : 'SHA-256' },
     { id: 'shortcuts', label: 'Orphans & Links', icon: 'shortcuts', badge: (storage.brokenShortcuts.length + storage.emptyDirs.length) > 0 ? `${storage.brokenShortcuts.length + storage.emptyDirs.length}` : 'READY' },
@@ -228,7 +228,7 @@ export default function AdvancedToolsTab({
         }
       : sectionMode === 'apps'
       ? {
-          icon: 'apps',
+          icon: 'scheduler',
           title: 'Apps & Automated Maintenance',
           badge: '2 UTILITIES',
           desc: 'Browser extension permission security audit and Windows Task Scheduler automation.'

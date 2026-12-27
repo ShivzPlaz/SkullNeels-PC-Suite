@@ -223,7 +223,7 @@ export const GUIDE_STEPS = [
   {
     id: 'apps',
     group: 'Apps & Automation',
-    icon: 'apps',
+    icon: 'scheduler',
     selector: '[data-tour="apps"]',
     placement: 'right',
     title: 'Maintenance Scheduler',

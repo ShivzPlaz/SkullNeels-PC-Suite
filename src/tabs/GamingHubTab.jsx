@@ -13,13 +13,13 @@ const WorkProfilesPanel = lazy(() => import('../components/profiles/WorkProfiles
 
 const GAMING_SUBTABS = [
   { id: 'ultra', label: 'Gaming Ultra Mode', icon: 'gaming', badge: 'BOOST' },
-  { id: 'hudstyles', label: 'In-Game HUD & Overlay', icon: 'overview', badge: 'STUDIO' },
-  { id: 'framepacing', label: 'Frame Pacing & Lows', icon: 'speedtest', badge: '1% LOW' },
-  { id: 'profiles', label: 'Game Profiles & Auto-Switch', icon: 'apps', badge: 'EXE' },
-  { id: 'latency', label: 'Latency Checklist', icon: 'overview', badge: 'READ-ONLY' },
-  { id: 'history', label: 'Session History', icon: 'speedtest', badge: 'DIGESTS' },
-  { id: 'workprofiles', label: 'Work Profiles', icon: 'apps', badge: 'FOCUS' },
-  { id: 'benchmark', label: 'Rig Benchmark', icon: 'overview', badge: 'BEFORE/AFTER' }
+  { id: 'hudstyles', label: 'In-Game HUD & Overlay', icon: 'rig_studio_3d', badge: 'STUDIO' },
+  { id: 'framepacing', label: 'Frame Pacing & Lows', icon: 'frame_pacing', badge: '1% LOW' },
+  { id: 'profiles', label: 'Game Profiles & Auto-Switch', icon: 'game_profiles', badge: 'EXE' },
+  { id: 'latency', label: 'Latency Checklist', icon: 'latency_gauge', badge: 'READ-ONLY' },
+  { id: 'history', label: 'Session History', icon: 'session_history', badge: 'DIGESTS' },
+  { id: 'workprofiles', label: 'Work Profiles', icon: 'work_focus', badge: 'FOCUS' },
+  { id: 'benchmark', label: 'Rig Benchmark', icon: 'rig_benchmark', badge: 'BEFORE/AFTER' }
 ];
 
 const VALID_GAMING_SUBTABS = new Set(GAMING_SUBTABS.map((t) => t.id));

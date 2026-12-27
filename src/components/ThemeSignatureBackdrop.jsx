@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { getThemeCollectorConfig } from '../themes/themeCollectorConfig.mjs';
+import { getTheme3DProfile } from '../themes/theme3dProfiles.mjs';
+import { computeThemeColorGrade } from '../utils/stage3d/proceduralNoise.mjs';
 import {
   getThemeCollectorArtUrl,
   getThemeCollectorEmissionUrl,
@@ -128,14 +130,14 @@ export default React.memo(function ThemeSignatureBackdrop() {
     if (!isKineticAnimated) {
       el.style.setProperty('--theme-px', '0');
       el.style.setProperty('--theme-py', '0');
-      el.style.setProperty('--theme-mx', '78%');
-      el.style.setProperty('--theme-my', '26%');
+      el.style.setProperty('--theme-mx', '50%');
+      el.style.setProperty('--theme-my', '50%');
       return undefined;
     }
 
     let rafId = 0;
-    let nextX = 0.78;
-    let nextY = 0.26;
+    let nextX = 0.5;
+    let nextY = 0.5;
     let lastCommittedX = 0.78;
     let lastCommittedY = 0.26;
     let lastCommitTs = 0;
@@ -185,6 +187,7 @@ export default React.memo(function ThemeSignatureBackdrop() {
   }, [isKineticAnimated]);
 
   const collectorCfg = getThemeCollectorConfig(themeId);
+  const opticalGrade = computeThemeColorGrade(getTheme3DProfile(themeId));
   const profile = COLLECTOR_BACKDROP_PROFILES[themeId] || COLLECTOR_BACKDROP_PROFILES['forged-carbon'];
   const [, setArtRev] = useState(0);
   const artUrl = getThemeCollectorArtUrl(themeId);
@@ -204,9 +207,16 @@ export default React.memo(function ThemeSignatureBackdrop() {
       data-theme-motion-active={isKineticAnimated ? 'animated' : 'static'}
       data-theme-pulse={themePulse ? 'true' : 'false'}
       data-pure-collector="true"
+      data-optical-tonemap="aces-filmic"
+      style={{
+        '--sn-grade-contrast': String(opticalGrade.contrast),
+        '--sn-grade-sat': String(opticalGrade.saturation),
+        '--sn-fresnel-hex': opticalGrade.accentHex,
+        '--sn-bloom-hex': opticalGrade.secondaryHex
+      }}
       className="theme-signature-backdrop absolute inset-0 pointer-events-none overflow-hidden z-[1] select-none"
     >
-      {/* Layer 1: Unified Parallax Stage pairing Collector Artwork 1:1 with Pixel-Exact Emission & Kinetic FX */}
+      {/* Layer 1: Unified Parallax Stage — Scrim sits BETWEEN base art & crisp breathing emission so the entire BG glows clearly */}
       <div className={isKineticAnimated ? 'theme-parallax-layer absolute inset-0' : 'absolute inset-0'}>
         {artUrl && (
           <img
@@ -216,12 +226,23 @@ export default React.memo(function ThemeSignatureBackdrop() {
             referrerPolicy="no-referrer"
             className="theme-collector-art-plate absolute inset-0 w-full h-full object-cover"
             style={{
-              opacity: isKineticAnimated ? profile.animatedOpacity : profile.staticOpacity
+              opacity: collectorCfg.isLight
+                ? (isKineticAnimated ? Math.min(0.92, profile.animatedOpacity + 0.08) : Math.min(0.90, profile.staticOpacity + 0.10))
+                : (isKineticAnimated ? Math.max(0.62, profile.animatedOpacity - 0.10) : Math.max(0.60, profile.staticOpacity - 0.08))
             }}
           />
         )}
 
-        {/* Pixel-Exact Emission + Kinetic Canvas live inside the same parallax stage so alignment is 100% locked */}
+        {/* Base-level readability scrim keeps shadows deep & text razor readable while pure HDR emission glows vividly above */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: collectorCfg.scrimGradient,
+            opacity: collectorCfg.isLight ? 0.56 : 0.70
+          }}
+        />
+
+        {/* Pixel-Exact Emission + Kinetic Canvas breathe crisply across the ENTIRE background (top, bottom, left, right, center) */}
         {isKineticAnimated ? (
           <ThemeKineticHeroLayer themeId={themeId} emitUrl={emitUrl} />
         ) : showStaticGlow ? (
@@ -229,13 +250,17 @@ export default React.memo(function ThemeSignatureBackdrop() {
         ) : null}
       </div>
 
-      {/* Layer 2: Edge-Preserving Readability Scrim (keeps perimeter border & emblems bright, center readable) */}
+      {/* Layer 2b: Ultra-subtle edge AO vignette (keeps all 4 corners bright & alive) */}
       <div
-        className="absolute inset-0"
-        style={{ background: collectorCfg.scrimGradient }}
+        className="sn-optical-ao-vignette absolute inset-0"
+        style={{
+          background: collectorCfg.isLight
+            ? 'radial-gradient(ellipse 92% 90% at 50% 50%, transparent 66%, rgba(15, 23, 42, 0.08) 100%)'
+            : 'radial-gradient(ellipse 92% 90% at 50% 50%, transparent 64%, rgba(2, 4, 10, 0.24) 100%)'
+        }}
       />
 
-      {/* Layer 3: Subtle Cursor Luminance Aura (Animated A1 only) */}
+      {/* Layer 3: Subtle Cursor Luminance Aura (Animated A1 only, centered neutrally until pointer moves) */}
       {isKineticAnimated && <div className="theme-interactive-aura" />}
 
       <div className="theme-switch-wave" />

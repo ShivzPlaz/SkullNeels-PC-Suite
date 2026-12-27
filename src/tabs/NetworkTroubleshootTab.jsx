@@ -237,7 +237,7 @@ export default function NetworkTroubleshootTab({ onLog, isAdmin, onRestartAdmin,
         tabs={[
           { id: 'sockets', label: 'Socket Guard', icon: 'sockets', badge: net.filteredConnections.length },
           { id: 'dns', label: 'DNS & DoH', icon: 'dns', badge: 'DOH' },
-          { id: 'lan', label: 'LAN Scanner', icon: 'wifi', badge: 'ARP' },
+          { id: 'lan', label: 'LAN Scanner', icon: 'lan_scanner', badge: 'ARP' },
           { id: 'repair', label: 'IP Repairs', icon: 'repair', badge: '5' },
           { id: 'route', label: 'Route Loss', icon: 'network', badge: 'MTR' },
           { id: 'wifi', label: 'Wi-Fi Keys', icon: 'wifi' }

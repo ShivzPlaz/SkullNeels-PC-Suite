@@ -794,7 +794,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
               : 'chrono-btn-subtle text-slate-400'
           }`}
         >
-          <Icon3D name="overview" size={14} active={activeView === 'actions'} />
+          <Icon3D name="action_ledger" size={14} active={activeView === 'actions'} />
           <span>ACTION TIMELINE ({actionHistory.length})</span>
         </button>
 

@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   WebGPURenderer,
-  AgXToneMapping,
+  ACESFilmicToneMapping,
+  PCFShadowMap,
   PMREMGenerator,
+  RenderPipeline,
   Scene,
   PerspectiveCamera,
   DirectionalLight,
@@ -10,6 +12,23 @@ import {
   PointLight,
   Color
 } from 'three/webgpu';
+import {
+  clamp,
+  dot,
+  float,
+  mix,
+  pass,
+  screenUV,
+  uniform,
+  vec3,
+  vec4
+} from 'three/tsl';
+import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
+import { radialBlur } from 'three/examples/jsm/tsl/display/radialBlur.js';
+import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
+import { sharpen } from 'three/examples/jsm/tsl/display/SharpenNode.js';
+import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
+import { denoise } from 'three/examples/jsm/tsl/display/DenoiseNode.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useTheme } from '../context/ThemeContext';
 import { getTheme3DProfile } from '../themes/theme3dProfiles.mjs';
@@ -17,6 +36,12 @@ import { ACTION_STAGE_SCENES, resolveActionStageType } from '../utils/actionStag
 import { createTextureBank } from '../utils/stage3d/textures.mjs';
 import { createThemeStageMaterials } from '../utils/stage3d/materials.mjs';
 import { buildActionRig } from '../utils/stage3d/actionRigs.mjs';
+import {
+  buildOpticalSkyDome,
+  createProceduralHdriTexture,
+  ensureUv1ForAO
+} from '../utils/stage3d/opticalEffects.mjs';
+import { computeThemeColorGrade } from '../utils/stage3d/proceduralNoise.mjs';
 import {
   buildStudioStageEnvironment,
   computeStageBackdropStyle
@@ -44,6 +69,16 @@ async function disposeThreeResources(ctx) {
     ctx.pendingSync = null;
   }
 
+  if (ctx.renderPipeline) {
+    try { ctx.renderPipeline.dispose?.(); } catch {}
+    ctx.renderPipeline = null;
+  }
+
+  if (ctx.skyDome) {
+    try { ctx.skyDome.dispose?.(); } catch {}
+    ctx.skyDome = null;
+  }
+
   if (ctx.stageEnv) {
     try { ctx.stageEnv.dispose?.(); } catch {}
     ctx.stageEnv = null;
@@ -60,7 +95,7 @@ async function disposeThreeResources(ctx) {
       if (obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
-          for (const key of ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap']) {
+          for (const key of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) {
             if (m[key]) {
               try { m[key].dispose(); } catch {}
             }
@@ -80,6 +115,10 @@ async function disposeThreeResources(ctx) {
   if (ctx.textureBank) {
     try { ctx.textureBank.dispose?.(); } catch {}
     ctx.textureBank = null;
+  }
+  if (ctx.hdriTexture) {
+    try { ctx.hdriTexture.dispose(); } catch {}
+    ctx.hdriTexture = null;
   }
   if (ctx.envTarget) {
     try { ctx.envTarget.dispose(); } catch {}
@@ -126,6 +165,8 @@ function isSoftwareGpuRenderer() {
           const desc = adapter?.info?.description || adapter?.info?.device || '';
           if (desc && SOFTWARE_RENDERER_RE.test(desc)) return true;
           if (adapter) return false;
+          // No WebGPU adapter available — fall back cleanly to WebGL2 path
+          return true;
         }
       } catch {}
 
@@ -220,6 +261,9 @@ export default function ActionStage3D({
       renderer: null,
       scene: null,
       stageEnv: null,
+      skyDome: null,
+      hdriTexture: null,
+      renderPipeline: null,
       envTarget: null,
       pmremGenerator: null,
       textureBank: null,
@@ -265,14 +309,19 @@ export default function ActionStage3D({
         }
 
         const activeProfile = getTheme3DProfile(themeId);
+        const grade = computeThemeColorGrade(activeProfile);
         const width = Math.max(240, host.clientWidth || 560);
         const height = Math.max(120, host.clientHeight || 190);
         const targetDpr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2.0);
 
         renderer.setPixelRatio(targetDpr);
         renderer.setSize(width, height, false);
-        renderer.toneMapping = AgXToneMapping;
-        renderer.toneMappingExposure = (activeProfile.exposure || 1.12) * 1.05;
+        renderer.toneMapping = ACESFilmicToneMapping;
+        renderer.toneMappingExposure = grade.exposure;
+        renderer.shadowMap.enabled = !isSoftwareGl;
+        if (!isSoftwareGl) {
+          renderer.shadowMap.type = PCFShadowMap;
+        }
         renderer.setClearColor(0x000000, 0);
 
         renderer.domElement.style.width = '100%';
@@ -286,68 +335,160 @@ export default function ActionStage3D({
 
         const pmremGenerator = new PMREMGenerator(renderer);
         ctx.pmremGenerator = pmremGenerator;
-        const roomEnv = new RoomEnvironment();
-        const envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+
+        // Procedural Equirectangular HDRI Sky + PMREM Environment (falls back cleanly to RoomEnvironment)
+        let envTarget = null;
+        try {
+          const hdriTex = createProceduralHdriTexture(activeProfile, 256, 128);
+          ctx.hdriTexture = hdriTex;
+          envTarget = pmremGenerator.fromEquirectangular(hdriTex);
+          const skyDome = buildOpticalSkyDome(activeProfile, hdriTex);
+          ctx.skyDome = skyDome;
+          scene.add(skyDome.mesh);
+        } catch {
+          const roomEnv = new RoomEnvironment();
+          envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+          roomEnv.traverse((obj) => {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => m.dispose());
+            }
+          });
+        }
         ctx.envTarget = envTarget;
         scene.environment = envTarget.texture;
-        scene.environmentIntensity = (activeProfile.envIntensity ?? 1.0) * 1.1;
-        roomEnv.traverse((obj) => {
-          if (obj.geometry) obj.geometry.dispose();
-          if (obj.material) {
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => m.dispose());
-          }
-        });
+        scene.environmentIntensity = (activeProfile.envIntensity ?? 1.0) * 0.88;
 
         const camera = new PerspectiveCamera(30, width / height, 0.1, 40);
-        camera.position.set(0, 0.34, 3.55);
-        camera.lookAt(0, 0.02, 0);
+        camera.position.set(0, 0.46, 4.22);
+        camera.lookAt(0, -0.04, 0);
 
         const textureBank = createTextureBank();
         ctx.textureBank = textureBank;
         const materials = createThemeStageMaterials(themeId, textureBank);
         ctx.materials = materials;
 
-        // Balanced Warm Key + Cool Hemisphere Fill + Theme Dual Rim + Dynamic Core Bounce
+        // Balanced 3-Point Product-Photography Studio Lighting (sharp metallic bevels, zero overexposure)
         const keyLight = new DirectionalLight(
-          new Color(activeProfile.keyColor || '#fff2df'),
-          (activeProfile.keyIntensity || 2.3) * 1.1
+          new Color(activeProfile.keyColor || '#fff4e6'),
+          (activeProfile.keyIntensity || 2.2) * 0.92
         );
         keyLight.position.set(3.8, 5.4, 4.4);
+        if (!isSoftwareGl) {
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.set(2048, 2048);
+          keyLight.shadow.camera.near = 1;
+          keyLight.shadow.camera.far = 14;
+          const d = 2.6;
+          keyLight.shadow.camera.left = -d;
+          keyLight.shadow.camera.right = d;
+          keyLight.shadow.camera.top = d;
+          keyLight.shadow.camera.bottom = -d;
+          keyLight.shadow.radius = 2.8;
+          keyLight.shadow.bias = -0.00025;
+          keyLight.shadow.normalBias = 0.018;
+        }
 
+        // Restrained hemisphere fill preserves deep obsidian contact shadows
         const hemiLight = new HemisphereLight(
-          new Color(activeProfile.isLight ? '#eef6ff' : '#a8ccf8'),
-          new Color(activeProfile.isLight ? '#cbd5e1' : '#141a29'),
-          activeProfile.isLight ? 1.15 : 0.92
+          new Color(activeProfile.isLight ? '#eef6ff' : '#9cc2f0'),
+          new Color(activeProfile.isLight ? '#cbd5e1' : '#111722'),
+          activeProfile.isLight ? 0.85 : 0.62
         );
 
         const accentRim = new DirectionalLight(
           new Color(activeProfile.rimAColor || activeProfile.coreColor),
-          (activeProfile.rimAIntensity || 1.65) * 1.08
+          (activeProfile.rimAIntensity || 1.45) * 0.78
         );
         accentRim.position.set(-4.6, 2.2, -3.2);
 
         const secondaryRim = new DirectionalLight(
           new Color(activeProfile.rimBColor || activeProfile.secondaryColor),
-          (activeProfile.rimBIntensity || 1.35) * 1.08
+          (activeProfile.rimBIntensity || 1.25) * 0.72
         );
         secondaryRim.position.set(4.5, -1.2, -3.2);
 
-        const coreGlowLight = new PointLight(new Color(activeProfile.coreColor), 2.1, 7.5, 1.7);
-        coreGlowLight.position.set(0, 0.18, 1.5);
+        const coreGlowLight = new PointLight(new Color(activeProfile.coreColor), 0.85, 6.5, 1.85);
+        coreGlowLight.position.set(0, 0.22, 1.65);
 
-        const floorBounceLight = new PointLight(new Color(activeProfile.secondaryColor), 0.72, 5.5, 2.0);
-        floorBounceLight.position.set(0, -1.15, 0.9);
+        const floorBounceLight = new PointLight(new Color(activeProfile.secondaryColor), 0.38, 5.2, 2.0);
+        floorBounceLight.position.set(0, -1.10, 0.95);
 
         scene.add(keyLight, hemiLight, accentRim, secondaryRim, coreGlowLight, floorBounceLight);
 
-        // Grounded precision studio turntable pedestal, telemetry calipers, instanced motes & shockwave
-        const stageEnv = buildStudioStageEnvironment(materials, { isSoftwareGl });
+        // Grounded precision studio turntable pedestal, planar reflection, caustics, Fresnel rim, volumetrics & instanced motes
+        const stageEnv = buildStudioStageEnvironment(materials, { isSoftwareGl, textureBank });
         ctx.stageEnv = stageEnv;
         scene.add(stageEnv.root);
 
         const rig = buildActionRig(resolvedType, materials);
+        rig.root.traverse((obj) => {
+          if (obj.isMesh && obj.geometry) {
+            ensureUv1ForAO(obj.geometry);
+            if (!isSoftwareGl && !obj.material?.transparent) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+          }
+        });
         scene.add(rig.root);
+
+        // Optional WebGPU TSL RenderPipeline (GPU hardware only):
+        // Emissive Bloom + Velocity Radial Motion Blur + Dynamic Theme Color Grade + Vignette
+        const uMotionBlurMix = uniform(0.0);
+        let renderPipeline = null;
+        if (!isSoftwareGl) {
+          try {
+            renderPipeline = new RenderPipeline(renderer);
+            const scenePass = pass(scene, camera);
+            const sceneColor = scenePass.getTextureNode('output');
+            const sceneDepth = scenePass.getTextureNode('depth');
+
+            // Real-time ray-marched GTAO + depth-guided edge-preserving Denoise reconstruction
+            const gtaoPass = ao(sceneDepth, null, camera);
+            gtaoPass.resolutionScale = 0.5;
+            gtaoPass.radius.value = 0.36;
+            gtaoPass.scale.value = 1.15;
+            const denoisedAo = denoise(gtaoPass.getTextureNode(), sceneDepth, null, camera);
+            denoisedAo.radius.value = 4;
+            const aoFactor = mix(float(1.0), denoisedAo.r, 0.44);
+            const occluded = vec4(sceneColor.rgb.mul(aoFactor), sceneColor.a);
+
+            const bloomPass = bloom(
+              occluded,
+              grade.bloomStrength * 0.68,
+              grade.bloomRadius * 0.85,
+              Math.min(1.12, grade.bloomThreshold * 1.08)
+            );
+            const bloomed = occluded.add(bloomPass);
+
+            const blurred = radialBlur(bloomed, {
+              weight: float(0.84),
+              decay: float(0.92),
+              count: 6
+            });
+            const withMotionBlur = mix(bloomed, blurred, uMotionBlurMix);
+
+            // Dynamic Theme Color Grading (contrast, saturation, lift/gain tint, soft vignette)
+            const luma = dot(withMotionBlur.rgb, vec3(0.2126, 0.7152, 0.0722));
+            const saturated = mix(vec3(luma), withMotionBlur.rgb, float(grade.saturation));
+            const contrasted = saturated.sub(0.5).mul(float(grade.contrast)).add(0.5);
+            const graded = contrasted
+              .mul(vec3(grade.gainRgb[0], grade.gainRgb[1], grade.gainRgb[2]))
+              .add(vec3(grade.liftRgb[0], grade.liftRgb[1], grade.liftRgb[2]));
+
+            const vigDist = screenUV.sub(0.5).length();
+            const vignette = float(1.0).sub(vigDist.mul(float(grade.vignetteStrength * 1.45))).clamp(0.76, 1.0);
+            const preAa = vec4(clamp(graded.mul(vignette), 0.0, 4.0), withMotionBlur.a);
+            const aaPass = fxaa(preAa);
+            renderPipeline.outputNode = sharpen(aaPass, 0.22, 0.14);
+            ctx.renderPipeline = renderPipeline;
+          } catch {
+            renderPipeline = null;
+            ctx.renderPipeline = null;
+          }
+        }
 
         if (typeof ResizeObserver === 'function') {
           ctx.resizeObserver = new ResizeObserver((entries) => {
@@ -365,8 +506,8 @@ export default function ActionStage3D({
         const startTime = performance.now();
         let lastFrameTime = startTime;
         let camX = 0;
-        let camY = 0.34;
-        let camZ = 3.55;
+        let camY = 0.46;
+        let camZ = 4.22;
 
         const scheduleAfterDraw = (cb) => {
           const gl = renderer.backend?.gl;
@@ -420,19 +561,19 @@ export default function ActionStage3D({
             isSettling ? activeProfile.secondaryColor : activeProfile.coreColor
           );
           coreGlowLight.intensity = isSettling
-            ? 2.45 - settle01 * 0.48
-            : 2.05 + Math.sin(elapsedSec * 2.8) * 0.36 * (isReduced ? 0 : 1);
+            ? 0.95 - settle01 * 0.25
+            : 0.78 + Math.sin(elapsedSec * 2.4) * 0.14 * (isReduced ? 0 : 1);
 
           const liveMotionFactor = isReduced ? 0 : (1 - settle01 * 0.85);
-          const targetCamX = Math.sin(elapsedSec * 0.52) * 0.24 * liveMotionFactor;
-          const targetCamY = 0.34 + Math.cos(elapsedSec * 0.42) * 0.06 * liveMotionFactor;
-          const targetCamZ = isSettling ? 3.55 - settle01 * 0.27 : 3.55;
+          const targetCamX = Math.sin(elapsedSec * 0.46) * 0.20 * liveMotionFactor;
+          const targetCamY = 0.46 + Math.cos(elapsedSec * 0.38) * 0.05 * liveMotionFactor;
+          const targetCamZ = isSettling ? 4.22 - settle01 * 0.24 : 4.22;
           const dampAlpha = 1 - Math.exp(-5.0 * dt);
           camX += (targetCamX - camX) * dampAlpha;
           camY += (targetCamY - camY) * dampAlpha;
           camZ += (targetCamZ - camZ) * dampAlpha;
           camera.position.set(camX, camY, camZ);
-          camera.lookAt(0, 0.02, 0);
+          camera.lookAt(0, -0.04, 0);
 
           const rigState = {
             progress01,
@@ -448,7 +589,18 @@ export default function ActionStage3D({
           stageEnv.update(elapsedSec, rigState, dt);
           rig.update(elapsedSec, rigState, dt);
 
-          renderer.render(scene, camera);
+          // Velocity-driven radial motion blur burst (strictly 0 when reduced motion or settling)
+          const speedFactor = Math.min(1, Number(st.speedMbps || 0) / 1000);
+          const targetBlur = isReduced || isSettling
+            ? 0.0
+            : Math.min(grade.motionBlurGain, (progress01 * 0.06 + speedFactor * 0.14) * (0.65 + Math.sin(elapsedSec * 4.0) * 0.35));
+          uMotionBlurMix.value += (targetBlur - uMotionBlurMix.value) * Math.min(1, dt * 6.0);
+
+          if (renderPipeline) {
+            renderPipeline.render();
+          } else {
+            renderer.render(scene, camera);
+          }
 
           if (isSoftwareGl) {
             scheduleAfterDraw(() => animate(performance.now()));
@@ -474,6 +626,28 @@ export default function ActionStage3D({
           }
         };
         document.addEventListener('visibilitychange', onVisibilityChange);
+
+        // Draw one immediate Frame 0 so the 3D hero hardware appears instantly without blank flash
+        try {
+          stageEnv.update(0, {
+            progress01: Math.max(0, Math.min(1, Number(liveStateRef.current.progressPct || 0) / 100)),
+            speedMbps: Number(liveStateRef.current.speedMbps || 0),
+            stage: liveStateRef.current.stage,
+            outcomeCode: liveStateRef.current.outcomeCode,
+            isSettling: liveStateRef.current.phase === 'settling' || liveStateRef.current.phase === 'completed',
+            settle01: 0
+          }, 0.016);
+          rig.update(0, {
+            progress01: Math.max(0, Math.min(1, Number(liveStateRef.current.progressPct || 0) / 100)),
+            speedMbps: Number(liveStateRef.current.speedMbps || 0),
+            stage: liveStateRef.current.stage,
+            outcomeCode: liveStateRef.current.outcomeCode,
+            isSettling: liveStateRef.current.phase === 'settling' || liveStateRef.current.phase === 'completed',
+            settle01: 0
+          }, 0.016);
+          if (renderPipeline) renderPipeline.render();
+          else renderer.render(scene, camera);
+        } catch {}
 
         if (!document.hidden) {
           ctx.rafId = requestAnimationFrame(animate);

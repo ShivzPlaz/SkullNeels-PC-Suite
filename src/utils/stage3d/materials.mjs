@@ -52,6 +52,8 @@ export function createThemeStageMaterials(themeId, textureBank, { chassisNeutral
     normalMap: (chassisNeutralOverride ? brushedPair : texPair).normalMap,
     normalScale: new Vector2(normalScaleVal, normalScaleVal),
     roughnessMap: (chassisNeutralOverride ? brushedPair : texPair).roughnessMap,
+    aoMap: (chassisNeutralOverride ? brushedPair : texPair).aoMap || null,
+    aoMapIntensity: chassisNeutralOverride ? 0.45 : 0.72,
     envMapIntensity: chassisNeutralOverride ? 1.45 : 1.65,
     transparent: chassisTransparent || (!chassisNeutralOverride && isPhosphorWire),
     opacity: !chassisNeutralOverride && isPhosphorWire
@@ -70,6 +72,8 @@ export function createThemeStageMaterials(themeId, textureBank, { chassisNeutral
     normalMap: brushedPair.normalMap,
     normalScale: new Vector2(0.28, 0.28),
     roughnessMap: brushedPair.roughnessMap,
+    aoMap: brushedPair.aoMap || null,
+    aoMapIntensity: 0.55,
     envMapIntensity: 1.85,
     emissive: !chassisNeutralOverride && (isPhosphorWire || isHoloTheme)
       ? new Color(profile.trimColor)
@@ -85,6 +89,9 @@ export function createThemeStageMaterials(themeId, textureBank, { chassisNeutral
     clearcoat: 0.34,
     normalMap: brushedPair.normalMap,
     normalScale: new Vector2(0.26, 0.26),
+    roughnessMap: brushedPair.roughnessMap,
+    aoMap: brushedPair.aoMap || null,
+    aoMapIntensity: 0.65,
     envMapIntensity: 1.50
   });
 
@@ -95,6 +102,8 @@ export function createThemeStageMaterials(themeId, textureBank, { chassisNeutral
     roughness: 0.64,
     normalMap: (bank.carbon || fallbackPair).normalMap,
     normalScale: new Vector2(0.18, 0.18),
+    aoMap: (bank.carbon || fallbackPair).aoMap || null,
+    aoMapIntensity: 0.8,
     envMapIntensity: 0.95
   });
 
@@ -124,82 +133,92 @@ export function createThemeStageMaterials(themeId, textureBank, { chassisNeutral
     reflectivity: 1.0,
     clearcoat: 1.0,
     clearcoatRoughness: 0.03,
+    // Subsurface scattering feel via physical sheen, thickness & attenuation tint
+    sheen: 0.45,
+    sheenRoughness: 0.4,
+    sheenColor: new Color(chassisNeutralOverride ? '#e0f2fe' : profile.coreColor),
+    thickness: 0.65,
+    attenuationColor: new Color(chassisNeutralOverride ? '#bae6fd' : profile.glassColor),
+    attenuationDistance: 1.1,
     iridescence: profile.chassisIridescence ? profile.chassisIridescence * 0.45 : 0.12,
     envMapIntensity: 1.85,
     depthWrite: false,
     side: DoubleSide
   });
 
-  // Vivid emissive primary energy core (laser gates, memory telemetry, plasma thrusters)
+  // Vivid emissive primary energy core (calibrated for ACESFilmic — crisp color, zero whiteout)
   const corePrimary = new MeshStandardMaterial({
     color: new Color(chassisNeutralOverride ? '#ffffff' : profile.coreColor),
     emissive: new Color(chassisNeutralOverride ? '#d8dee9' : profile.coreEmissive),
-    emissiveIntensity: chassisNeutralOverride ? 0.48 : Math.max(2.2, profile.coreIntensity * 1.15),
-    metalness: 0.14,
-    roughness: 0.14
-  });
-
-  // Vivid emissive secondary energy core (lock-on completion, clean verified state, secondary arcs)
-  const coreSecondary = new MeshStandardMaterial({
-    color: new Color(chassisNeutralOverride ? '#e2e8f0' : profile.secondaryColor),
-    emissive: new Color(chassisNeutralOverride ? '#cbd5e1' : profile.secondaryEmissive),
-    emissiveIntensity: chassisNeutralOverride ? 0.36 : Math.max(1.85, profile.secondaryIntensity * 1.15),
+    emissiveIntensity: chassisNeutralOverride ? 0.48 : Math.min(1.45, Math.max(1.12, (profile.coreIntensity || 1.2) * 0.52)),
     metalness: 0.16,
     roughness: 0.18
   });
 
-  // Additive volumetric glow material for laser scanner curtains, vortex funnels & shockwaves
+  // Vivid emissive secondary energy core (lock-on completion, clean verified state, secondary accents)
+  const coreSecondary = new MeshStandardMaterial({
+    color: new Color(chassisNeutralOverride ? '#e2e8f0' : profile.secondaryColor),
+    emissive: new Color(chassisNeutralOverride ? '#cbd5e1' : profile.secondaryEmissive),
+    emissiveIntensity: chassisNeutralOverride ? 0.36 : Math.min(1.35, Math.max(1.02, (profile.secondaryIntensity || 1.1) * 0.52)),
+    metalness: 0.18,
+    roughness: 0.20
+  });
+
+  // Subtle additive optical glow for laser scanner curtains, vortex funnels & shockwaves
   const energyBeam = new MeshStandardMaterial({
-    color: new Color(profile.coreColor),
-    emissive: new Color(profile.coreEmissive),
-    emissiveIntensity: 2.6,
-    transparent: true,
-    opacity: 0.34,
-    roughness: 0.2,
-    metalness: 0.0,
-    blending: AdditiveBlending,
-    depthWrite: false,
-    side: DoubleSide
-  });
-
-  // Secondary additive glow for lock-on pulse rings & orbital sweeps
-  const energySecondaryBeam = new MeshStandardMaterial({
-    color: new Color(profile.secondaryColor),
-    emissive: new Color(profile.secondaryEmissive),
-    emissiveIntensity: 2.3,
-    transparent: true,
-    opacity: 0.28,
-    roughness: 0.2,
-    metalness: 0.0,
-    blending: AdditiveBlending,
-    depthWrite: false,
-    side: DoubleSide
-  });
-
-  // Translucent holographic telemetry ring material for wide-stage studio arcs
-  const holoRing = new MeshStandardMaterial({
     color: new Color(profile.coreColor),
     emissive: new Color(profile.coreEmissive),
     emissiveIntensity: 1.35,
     transparent: true,
-    opacity: 0.42,
-    roughness: 0.25,
-    metalness: 0.35,
+    opacity: 0.16,
+    roughness: 0.2,
+    metalness: 0.0,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide
+  });
+
+  // Secondary subtle additive glow for lock-on pulse rings & orbital sweeps
+  const energySecondaryBeam = new MeshStandardMaterial({
+    color: new Color(profile.secondaryColor),
+    emissive: new Color(profile.secondaryEmissive),
+    emissiveIntensity: 1.2,
+    transparent: true,
+    opacity: 0.14,
+    roughness: 0.2,
+    metalness: 0.0,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide
+  });
+
+  // Restrained translucent holographic telemetry ring material
+  const holoRing = new MeshStandardMaterial({
+    color: new Color(profile.coreColor),
+    emissive: new Color(profile.coreEmissive),
+    emissiveIntensity: 0.82,
+    transparent: true,
+    opacity: 0.24,
+    roughness: 0.28,
+    metalness: 0.42,
     depthWrite: false
   });
 
-  // Grounded satin studio turntable surface
+  // Grounded deep obsidian satin studio turntable surface
   const stageFloor = new MeshPhysicalMaterial({
-    color: new Color(profile.isLight ? '#182032' : '#0b0f18'),
-    metalness: 0.48,
-    roughness: 0.36,
-    clearcoat: 0.42,
-    clearcoatRoughness: 0.22,
+    color: new Color(profile.isLight ? '#141c2c' : '#070a11'),
+    metalness: 0.62,
+    roughness: 0.24,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.14,
     normalMap: brushedPair.normalMap,
-    normalScale: new Vector2(0.14, 0.14),
-    envMapIntensity: 1.25,
+    normalScale: new Vector2(0.12, 0.12),
+    roughnessMap: brushedPair.roughnessMap,
+    aoMap: brushedPair.aoMap || null,
+    aoMapIntensity: 0.72,
+    envMapIntensity: 1.12,
     transparent: true,
-    opacity: 0.88
+    opacity: 0.94
   });
 
   const wireMat = new LineBasicMaterial({

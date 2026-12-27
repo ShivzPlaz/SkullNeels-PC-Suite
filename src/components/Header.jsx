@@ -19,6 +19,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { getThemeSignature } from '../themes/themeSignatures.mjs';
 import Icon3D from './Icon3D';
+import HeaderLogo3D from './HeaderLogo3D';
 import ThemeSignatureEmblem from './ThemeSignatureEmblem';
 
 const VISUAL_MODE_OPTIONS = [
@@ -198,13 +199,7 @@ export default React.memo(function Header({
 
       {/* Brand & Emblem (Always Preserved) */}
       <div className="flex items-center space-x-3" style={{ WebkitAppRegion: 'no-drag' }}>
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden shadow-[0_4px_14px_rgba(0,0,0,0.85),0_0_16px_rgba(255,85,0,0.2)]">
-          <img
-            src="./logo.png"
-            alt="SkullNeel's PC Suite Emblem"
-            className="w-9 h-9 object-contain select-none pointer-events-none"
-          />
-        </div>
+        <HeaderLogo3D size={38} />
         <div className="flex items-center space-x-2.5">
           <span className="font-extrabold text-white text-sm tracking-[0.16em] uppercase font-sans">
             SKULLNEEL'S PC SUITE

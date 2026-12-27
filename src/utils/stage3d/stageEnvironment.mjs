@@ -11,6 +11,7 @@ import {
   BoxGeometry,
   CircleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DataTexture,
   DoubleSide,
@@ -19,11 +20,20 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
-  OctahedronGeometry,
   RGBAFormat,
   RingGeometry,
+  SphereGeometry,
   TorusGeometry
 } from 'three/webgpu';
+import {
+  createCausticsFlowMaterial,
+  createFresnelRimMaterial,
+  createReflectivePedestalMesh,
+  createSubsurfaceCoreMaterial,
+  createVolumetricShaftMaterial,
+  ensureUv1ForAO
+} from './opticalEffects.mjs';
+import { computeThemeColorGrade } from './proceduralNoise.mjs';
 
 const _dummy = new Object3D();
 const _tmpColor = new Color();
@@ -35,14 +45,16 @@ export function computeStageBackdropStyle(profile, isSettling = false) {
   const accent = profile?.coreColor || '#ff5500';
   const secondary = profile?.secondaryColor || '#22f3c4';
   const primaryGlow = isSettling ? secondary : accent;
-  const edgeGlow = isSettling ? accent : secondary;
   const isLight = Boolean(profile?.isLight);
+  const grade = computeThemeColorGrade(profile);
 
   return {
     background: isLight
-      ? `radial-gradient(ellipse 68% 92% at 50% 56%, ${primaryGlow}24 0%, rgba(16, 22, 34, 0.94) 58%, rgba(9, 13, 22, 0.98) 100%), linear-gradient(120deg, ${edgeGlow}14 0%, transparent 40%, ${primaryGlow}14 100%)`
-      : `radial-gradient(ellipse 68% 92% at 50% 56%, ${primaryGlow}2a 0%, rgba(8, 12, 20, 0.94) 56%, rgba(3, 5, 10, 0.98) 100%), linear-gradient(120deg, ${edgeGlow}16 0%, transparent 42%, ${primaryGlow}16 100%)`,
-    borderColor: isSettling ? `${secondary}66` : `${accent}48`
+      ? `radial-gradient(ellipse 68% 82% at 50% 62%, ${primaryGlow}14 0%, rgba(15, 22, 34, 0.94) 52%, rgba(7, 10, 18, 0.99) 100%)`
+      : `radial-gradient(ellipse 68% 82% at 50% 62%, ${primaryGlow}14 0%, rgba(7, 10, 18, 0.95) 54%, rgba(3, 5, 10, 0.99) 100%)`,
+    borderColor: isSettling ? `${secondary}66` : `rgba(255, 255, 255, 0.14)`,
+    boxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.10), inset 0 -16px 32px rgba(2, 4, 10, ${isLight ? 0.24 : 0.68}), 0 18px 44px rgba(2, 4, 10, ${isLight ? 0.18 : 0.50})`,
+    opticalGrade: grade
   };
 }
 
@@ -55,23 +67,23 @@ export function computeParticleOrbitPoint(idx, total, t, progress01, settle01, i
   const speed = isSettling ? 0.22 : (0.55 + progress01 * 0.65);
   const angle = seed * Math.PI * 2 + t * speed * (idx % 2 === 0 ? 1 : -0.82);
 
-  // Wide elliptical sweep so particles fill the full ultrawide banner flanks cleanly
+  // Keep delicate motes strictly along the outer studio perimeter so hero hardware reads crystal clear
   const radiusX = isSettling
-    ? 1.55 + (idx % 3) * 0.42
-    : 1.25 + (idx % 5) * 0.56;
+    ? 1.95 + (idx % 3) * 0.38
+    : 1.78 + (idx % 4) * 0.44;
   const radiusZ = isSettling
-    ? 0.72 + (idx % 3) * 0.22
-    : 0.65 + (idx % 4) * 0.28;
+    ? 0.68 + (idx % 3) * 0.20
+    : 0.62 + (idx % 3) * 0.24;
 
   const x = Math.cos(angle) * radiusX;
-  const z = Math.sin(angle) * radiusZ - 0.18;
-  const bob = Math.sin(t * 2.1 + idx * 1.37) * (isSettling ? 0.08 * (1 - settle01 * 0.6) : 0.22);
-  const y = -0.35 + ((idx % 7) / 6) * 1.05 + bob;
+  const z = -0.32 + Math.sin(angle) * radiusZ;
+  const bob = Math.sin(t * 1.4 + idx * 1.61) * (isSettling ? 0.05 * (1 - settle01 * 0.6) : 0.14);
+  const y = -0.45 + ((idx % 5) / 4) * 0.92 + bob;
   const scale = isSettling
-    ? Math.max(0.25, 0.95 - settle01 * 0.35)
-    : 0.55 + ((idx * 17) % 10) * 0.065;
+    ? Math.max(0.35, 0.85 - settle01 * 0.30)
+    : 0.60 + ((idx * 13) % 8) * 0.055;
 
-  return { x, y, z, scale, spin: angle * 1.4 };
+  return { x, y, z, scale, spin: angle * 0.8 };
 }
 
 /**
@@ -99,32 +111,72 @@ function createContactShadowTexture(size = 64) {
 }
 
 /**
- * Builds the grounded studio pedestal, wide-span holographic telemetry calipers,
- * 48 instanced floating data motes, and completion shockwave ring.
+ * Builds the grounded studio pedestal, planar reflection disc, flow-mapped caustics surface,
+ * Fresnel rim shell, subsurface optic halo, volumetric god-ray light shafts,
+ * wide-span holographic telemetry calipers, instanced micro-fins & volumetric data motes,
+ * and completion shockwave ring.
  */
-export function buildStudioStageEnvironment(mat, { isSoftwareGl = false } = {}) {
+export function buildStudioStageEnvironment(mat, { isSoftwareGl = false, textureBank = null } = {}) {
   const root = new Group();
   const floorY = -0.84;
   const disposableExtras = [];
+  const profile = mat?.profile || {};
+  const grade = computeThemeColorGrade(profile);
 
-  // 1. Machined Obsidian/Titanium Pedestal Disc
-  const deckGeo = new CylinderGeometry(2.15, 2.32, 0.08, 48);
+  // 1. Machined Obsidian/Titanium Pedestal Disc (with UV1 for cavity AO + soft shadow receiver)
+  const deckGeo = ensureUv1ForAO(new CylinderGeometry(2.15, 2.32, 0.08, 48));
   const deck = new Mesh(deckGeo, mat.stageFloor);
   deck.position.y = floorY - 0.04;
+  deck.receiveShadow = !isSoftwareGl;
   root.add(deck);
 
-  // Outer machined bevel bezel ring
-  const outerBezelGeo = new TorusGeometry(2.18, 0.026, 12, 64);
+  // 1b. Planar Reflection Layer flush over turntable deck (live TSL reflector on GPU, Fresnel disc fallback on software GL)
+  const reflectionLayer = createReflectivePedestalMesh(profile, { isSoftwareGl, floorY });
+  disposableExtras.push(reflectionLayer);
+  root.add(reflectionLayer.mesh);
+
+  // 1c. Flow-Mapped Animated Water / Optical Caustics Ring floating softly over deck
+  const causticsGeo = new CircleGeometry(2.06, 48);
+  const causticsMat = createCausticsFlowMaterial(profile, textureBank);
+  disposableExtras.push(causticsGeo, causticsMat);
+  const causticsMesh = new Mesh(causticsGeo, causticsMat);
+  causticsMesh.rotation.x = -Math.PI / 2;
+  causticsMesh.position.y = floorY + 0.014;
+  root.add(causticsMesh);
+
+  // Outer machined bevel bezel ring + Fresnel grazing rim halo
+  const outerBezelGeo = ensureUv1ForAO(new TorusGeometry(2.18, 0.026, 12, 64));
   const outerBezel = new Mesh(outerBezelGeo, mat.trim);
   outerBezel.rotation.x = Math.PI / 2;
   outerBezel.position.y = floorY + 0.005;
   root.add(outerBezel);
 
-  // Luminous inner energy ring embedded in the turntable
-  const energyRingGeo = new TorusGeometry(1.52, 0.016, 10, 64);
+  const fresnelRimMat = createFresnelRimMaterial(profile, {
+    colorHex: grade.accentHex,
+    power: grade.fresnelPower,
+    intensity: grade.fresnelIntensity,
+    opacity: 0.34
+  });
+  disposableExtras.push(fresnelRimMat);
+  const fresnelHalo = new Mesh(new TorusGeometry(2.22, 0.042, 14, 72), fresnelRimMat);
+  fresnelHalo.rotation.x = Math.PI / 2;
+  fresnelHalo.position.y = floorY + 0.008;
+  root.add(fresnelHalo);
+
+  // Subtle backlit subsurface-scattering optic cushion beneath pedestal center
+  const sssMat = createSubsurfaceCoreMaterial(profile, textureBank);
+  const sssGeo = new SphereGeometry(0.92, 24, 16);
+  disposableExtras.push(sssMat, sssGeo);
+  const sssShell = new Mesh(sssGeo, sssMat);
+  sssShell.scale.set(1.25, 0.14, 1.25);
+  sssShell.position.y = floorY + 0.015;
+  root.add(sssShell);
+
+  // Fine recessed energy inlay ring in the machined turntable
+  const energyRingGeo = new TorusGeometry(1.52, 0.010, 10, 72);
   const energyRing = new Mesh(energyRingGeo, mat.corePrimary);
   energyRing.rotation.x = Math.PI / 2;
-  energyRing.position.y = floorY + 0.012;
+  energyRing.position.y = floorY + 0.014;
   root.add(energyRing);
 
   // 2. Soft Radial Contact Shadow Plane (offset >= 0.02 above deck to prevent Z-fighting)
@@ -133,74 +185,121 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false } = {}) 
     map: shadowTex,
     transparent: true,
     depthWrite: false,
-    opacity: 0.72
+    opacity: 0.78
   });
   disposableExtras.push(shadowTex, shadowMat);
-  const shadowPlane = new Mesh(new CircleGeometry(1.48, 40), shadowMat);
+  const shadowPlane = new Mesh(new CircleGeometry(1.52, 40), shadowMat);
   shadowPlane.rotation.x = -Math.PI / 2;
   shadowPlane.position.y = floorY + 0.022;
   root.add(shadowPlane);
 
+  // 2b. Whisper-Subtle Volumetric Studio Fill Shafts (never a muddy fog wall)
+  const shaftKeyMat = createVolumetricShaftMaterial(profile, {
+    colorHex: profile.keyColor || grade.accentHex,
+    opacity: grade.volumetricIntensity * 0.16
+  });
+  const shaftRimMat = createVolumetricShaftMaterial(profile, {
+    colorHex: grade.secondaryHex,
+    opacity: grade.volumetricIntensity * 0.12
+  });
+  const shaftGeo = new ConeGeometry(1.65, 3.6, 20, 1, true);
+  disposableExtras.push(shaftKeyMat, shaftRimMat, shaftGeo);
+
+  const shaftKey = new Mesh(shaftGeo, shaftKeyMat);
+  shaftKey.position.set(-1.55, 1.15, -1.35);
+  shaftKey.rotation.set(0.18, 0.25, -0.44);
+  root.add(shaftKey);
+
+  const shaftRim = new Mesh(shaftGeo, shaftRimMat);
+  shaftRim.scale.set(0.72, 0.88, 0.72);
+  shaftRim.position.set(1.80, 0.95, -1.45);
+  shaftRim.rotation.set(0.22, -0.35, 0.52);
+  root.add(shaftRim);
+
   // 3. 36 Calibrated Horological Compass Ticks around the Pedestal (1 InstancedMesh draw call)
+  const primaryCol = new Color(profile.coreColor || '#ff7024');
+  const secondaryCol = new Color(profile.secondaryColor || '#22f3c4');
+  const trimCol = new Color(profile.trimColor || '#dce4ef');
+
   const tickCount = 36;
-  const tickGeo = new BoxGeometry(0.022, 0.012, 0.14);
+  const tickGeo = ensureUv1ForAO(new BoxGeometry(0.022, 0.012, 0.14));
   const tickInst = new InstancedMesh(tickGeo, mat.trim, tickCount);
   tickInst.frustumCulled = false;
   for (let i = 0; i < tickCount; i++) {
     const a = (i / tickCount) * Math.PI * 2;
     const isMajor = i % 3 === 0;
     const r = 1.88;
-    _dummy.position.set(Math.cos(a) * r, floorY + 0.024, Math.sin(a) * r);
+    _dummy.position.set(Math.cos(a) * r, floorY + 0.026, Math.sin(a) * r);
     _dummy.rotation.set(0, -a + Math.PI / 2, 0);
     _dummy.scale.set(isMajor ? 1.45 : 0.85, 1, isMajor ? 1.5 : 0.85);
     _dummy.updateMatrix();
     tickInst.setMatrixAt(i, _dummy.matrix);
+    _tmpColor.copy(isMajor ? primaryCol : trimCol);
+    tickInst.setColorAt(i, _tmpColor);
   }
   tickInst.instanceMatrix.needsUpdate = true;
+  if (tickInst.instanceColor) tickInst.instanceColor.needsUpdate = true;
+  tickInst.computeBoundingSphere();
   root.add(tickInst);
 
-  // 4. Wide-Span Orbital Telemetry Calipers (fills wide 16:4 stage flanks cleanly!)
-  const orbitGroup = new Group();
-  const wideArcA = new Mesh(new TorusGeometry(2.85, 0.012, 8, 72, Math.PI * 0.52), mat.holoRing);
-  wideArcA.rotation.set(Math.PI * 0.44, 0.12, -Math.PI * 0.26);
-  const wideArcB = new Mesh(new TorusGeometry(2.85, 0.012, 8, 72, Math.PI * 0.52), mat.holoRing);
-  wideArcB.rotation.set(Math.PI * 0.44, 0.12, Math.PI * 0.74);
+  // 3b. 24 Instanced Orbital Micro-Prism Structural Fins (1 draw call)
+  const finCount = isSoftwareGl ? 16 : 24;
+  const finGeo = ensureUv1ForAO(new BoxGeometry(0.028, 0.09, 0.04));
+  const finInst = new InstancedMesh(finGeo, mat.secondaryMetal, finCount);
+  finInst.frustumCulled = false;
+  for (let i = 0; i < finCount; i++) {
+    const a = (i / finCount) * Math.PI * 2;
+    const r = 2.66 + (i % 2) * 0.18;
+    _dummy.position.set(Math.cos(a) * r, -0.58 + (i % 3) * 0.09, Math.sin(a) * r * 0.48 - 0.35);
+    _dummy.rotation.set(0.25, -a + Math.PI / 2, 0.12 * (i % 2 === 0 ? 1 : -1));
+    const hScale = 0.65 + (i % 4) * 0.32;
+    _dummy.scale.set(1, hScale, 1);
+    _dummy.updateMatrix();
+    finInst.setMatrixAt(i, _dummy.matrix);
+    _tmpColor.copy(i % 4 === 0 ? primaryCol : (i % 2 === 0 ? secondaryCol : trimCol));
+    finInst.setColorAt(i, _tmpColor);
+  }
+  finInst.instanceMatrix.needsUpdate = true;
+  if (finInst.instanceColor) finInst.instanceColor.needsUpdate = true;
+  finInst.computeBoundingSphere();
+  root.add(finInst);
 
-  const counterArc = new Mesh(new TorusGeometry(2.38, 0.009, 8, 64, Math.PI * 1.15), mat.energySecondaryBeam);
-  counterArc.rotation.set(Math.PI * 0.52, -0.18, 0.4);
-  orbitGroup.add(wideArcA, wideArcB, counterArc);
-  orbitGroup.position.y = -0.12;
+  // 4. Low-Profile Flush Turntable Halo Ring (replaces distracting mid-air bars & diagonal hoops)
+  const orbitGroup = new Group();
+  const flushArcA = new Mesh(new TorusGeometry(2.04, 0.006, 8, 72, Math.PI * 0.42), mat.holoRing);
+  flushArcA.rotation.x = Math.PI / 2;
+  const flushArcB = new Mesh(new TorusGeometry(2.04, 0.006, 8, 72, Math.PI * 0.42), mat.holoRing);
+  flushArcB.rotation.set(Math.PI / 2, 0, Math.PI);
+  const counterArc = new Mesh(new TorusGeometry(1.70, 0.005, 8, 64, Math.PI * 0.85), mat.energySecondaryBeam);
+  counterArc.rotation.x = Math.PI / 2;
+  orbitGroup.add(flushArcA, flushArcB, counterArc);
+  orbitGroup.position.y = floorY + 0.015;
   root.add(orbitGroup);
 
-  // Flanking precision telemetry wing pylons (anchors left & right wide composition without cluttering center)
-  const wingGeo = new BoxGeometry(0.55, 0.018, 0.04);
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 3; row++) {
-      const bar = new Mesh(wingGeo, row === 1 ? mat.corePrimary : mat.holoRing);
-      bar.position.set(side * (2.25 + row * 0.24), -0.42 + row * 0.26, -0.58 - row * 0.08);
-      bar.scale.x = 1.0 - row * 0.22;
-      root.add(bar);
-    }
-  }
-
-  // 5. Instanced Volumetric Energy-Stream Motes (48 on GPU / 32 on software GL — 1 draw call)
-  const moteCount = isSoftwareGl ? 32 : 48;
-  const moteGeo = new OctahedronGeometry(0.036, 0);
+  // 5. Delicate Outer-Perimeter Micro-Particles (zero foreground clutter, 1 draw call)
+  const moteCount = isSoftwareGl ? 18 : 28;
+  const moteGeo = new SphereGeometry(0.014, 8, 8);
   const moteMat = new MeshBasicMaterial({
-    color: new Color(mat.profile.coreColor),
+    color: new Color('#ffffff'),
     transparent: true,
-    opacity: 0.76,
+    opacity: 0.44,
     blending: AdditiveBlending,
     depthWrite: false
   });
   disposableExtras.push(moteMat);
   const motes = new InstancedMesh(moteGeo, moteMat, moteCount);
   motes.frustumCulled = false;
+  for (let i = 0; i < moteCount; i++) {
+    const mixAmt = (i % 5) / 4;
+    _tmpColor.copy(primaryCol).lerp(secondaryCol, mixAmt * 0.85);
+    motes.setColorAt(i, _tmpColor);
+  }
+  if (motes.instanceColor) motes.instanceColor.needsUpdate = true;
   root.add(motes);
 
   // 6. Lock-On Completion Radial Shockwave Ring
   const shockMat = new MeshBasicMaterial({
-    color: new Color(mat.profile.secondaryColor),
+    color: new Color(profile.secondaryColor || '#22f3c4'),
     transparent: true,
     opacity: 0,
     blending: AdditiveBlending,
@@ -213,20 +312,42 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false } = {}) 
   shockRing.position.y = floorY + 0.035;
   root.add(shockRing);
 
-  const primaryCol = new Color(mat.profile.coreColor);
-  const secondaryCol = new Color(mat.profile.secondaryColor);
-
   const update = (t, { progress01 = 0, settle01 = 0, isSettling = false } = {}, dt = 0.016) => {
     const safeDt = Math.min(0.05, Math.max(0.001, Number(dt) || 0.016));
     const rotRate = isSettling ? 0.14 * (1 - settle01 * 0.6) : (0.35 + progress01 * 0.28);
     orbitGroup.rotation.y += rotRate * safeDt;
     counterArc.rotation.z = -t * (isSettling ? 0.18 : 0.62);
     tickInst.rotation.y = t * (isSettling ? 0.04 : 0.16);
+    finInst.rotation.y = -t * (isSettling ? 0.03 : 0.11);
 
-    // Smoothly tint energy motes from theme primary -> secondary on lock-on
-    _tmpColor.copy(primaryCol).lerp(secondaryCol, isSettling ? settle01 : 0);
-    moteMat.color.copy(_tmpColor);
-    moteMat.opacity = isSettling ? Math.max(0.28, 0.78 - settle01 * 0.42) : 0.78;
+    // Dynamic caustics & Fresnel rim modulation with action progress / completion
+    if (causticsMat.userData?.uIntensity) {
+      const targetC = isSettling
+        ? grade.causticsIntensity * (1.28 - settle01 * 0.45)
+        : grade.causticsIntensity * (0.85 + progress01 * 0.55);
+      causticsMat.userData.uIntensity.value = targetC;
+    }
+    if (causticsMat.userData?.uBlendColor) {
+      _tmpColor.copy(primaryCol).lerp(secondaryCol, isSettling ? settle01 : progress01 * 0.35);
+      causticsMat.userData.uBlendColor.value.copy(_tmpColor);
+    }
+    if (fresnelRimMat.userData?.uIntensity) {
+      fresnelRimMat.userData.uIntensity.value = isSettling
+        ? grade.fresnelIntensity * (1.15 - settle01 * 0.3)
+        : grade.fresnelIntensity * (0.82 + Math.sin(t * 2.4) * 0.18);
+    }
+
+    // Subtle volumetric light breathing (kept whisper-soft)
+    if (shaftKeyMat.userData?.uOpacity) {
+      shaftKeyMat.userData.uOpacity.value =
+        grade.volumetricIntensity * (0.14 + Math.sin(t * 0.85) * 0.03) * (isSettling ? 0.65 : 1.0);
+    }
+    if (shaftRimMat.userData?.uOpacity) {
+      shaftRimMat.userData.uOpacity.value =
+        grade.volumetricIntensity * (0.11 + Math.cos(t * 0.72) * 0.02) * (isSettling ? 1.1 - settle01 * 0.4 : 1.0);
+    }
+
+    moteMat.opacity = isSettling ? Math.max(0.16, 0.44 - settle01 * 0.24) : 0.44;
 
     for (let i = 0; i < moteCount; i++) {
       const pt = computeParticleOrbitPoint(i, moteCount, t, progress01, settle01, isSettling);
@@ -254,8 +375,10 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false } = {}) 
   return {
     root,
     update,
+    hasLiveReflector: reflectionLayer.hasLiveReflector,
     dispose() {
       try { tickInst.dispose(); } catch {}
+      try { finInst.dispose(); } catch {}
       try { motes.dispose(); } catch {}
       for (const item of disposableExtras) {
         try { item.dispose(); } catch {}

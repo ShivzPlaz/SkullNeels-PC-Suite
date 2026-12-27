@@ -249,11 +249,11 @@ test('Stage 8.5 / Phase 2: ActionStage3D registry maps all 30 views 1:1 with zer
   assert.equal(reg.resolveEffectiveVisualMode('full_3d', { prefersReducedMotion: false, visualSleep: true }), 'reduced_motion');
 });
 
-test('Stage 8.5 / Phase 2: ActionStage3D uses WebGPURenderer, AgXToneMapping, THEME_3D_PROFILES, all 30 literal rigs, and explicit VRAM disposal', () => {
+test('Stage 8.5 / Phase 2: ActionStage3D uses WebGPURenderer, ACESFilmicToneMapping, THEME_3D_PROFILES, all 30 literal rigs, and explicit VRAM disposal', () => {
   const stage3d = readText('src/components/ActionStage3D.jsx');
   assert.match(stage3d, /from\s+['"]three\/webgpu['"]/);
   assert.match(stage3d, /\bWebGPURenderer\b/);
-  assert.match(stage3d, /\bAgXToneMapping\b/);
+  assert.match(stage3d, /\bACESFilmicToneMapping\b/);
   assert.match(stage3d, /RoomEnvironment/);
   assert.match(stage3d, /getTheme3DProfile/);
   assert.match(stage3d, /alpha:\s*true/);
