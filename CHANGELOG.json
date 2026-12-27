@@ -2,6 +2,19 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.6.7",
+      "date": "2026-12-27",
+      "title": "SkullNeel's PC Suite v2.6.7 — Pre-Game Launchpad, Browser Memory Reclaim & Smart Automation",
+      "changes": [
+        "Pre-Game Launchpad: Added a dedicated Pre-Game Launchpad module in Gaming Hub with monotonic progress streaming and guarded pre-launch prep actions.",
+        "Browser Memory Reclaim Engine: Added per-browser memory freeing across 11 supported browsers (splitting Opera GX) with least-privilege handle trims and anti-cheat/foreground process guards.",
+        "Smart Automation Rules Engine: Added trigger-based automation rules with starter templates, dry-run previews, OS read-back verification, cooldown guards, and reversible ledger undo."
+      ],
+      "fixes": [
+        "Synchronized sn_telemetry.exe and its SHA-256 stamps with updated native telemetry source, and allowed isolated --smoke-test Electron runs to bypass the single-instance lock when the installed app is running."
+      ]
+    },
+    {
       "version": "2.6.6",
       "date": "2026-12-26",
       "title": "SkullNeel's PC Suite v2.6.6 — Maintenance & Feature Release",
