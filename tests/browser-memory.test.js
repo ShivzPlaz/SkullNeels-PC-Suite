@@ -74,21 +74,26 @@ test('filterEligibleProcesses protects OS, self, anti-cheat, foreground window, 
   assert.equal(unguarded.foregroundSkippedCount, 0);
 });
 
-test('buildBrowserMemoryTrimScript uses least-privilege 2-step handles and anti-cheat guard', () => {
+test('buildBrowserMemoryTrimScript uses least-privilege 2-step handles, anti-cheat guard, and stdin-safe Base64 C# loading', () => {
   const script = browserMemory.buildBrowserMemoryTrimScript([1234, 4, -5, 5678], {
     protectForeground: true,
     selfPid: 42
   });
-  assert.match(script, /PROCESS_SET_QUOTA\s*=\s*0x0100/);
-  assert.match(script, /PROCESS_QUERY_LIMITED_INFORMATION\s*=\s*0x1000/);
-  assert.match(script, /OpenProcess\(PROCESS_QUERY_LIMITED_INFORMATION,/);
-  assert.match(script, /OpenProcess\(PROCESS_SET_QUOTA,/);
-  assert.doesNotMatch(script, /PROCESS_ALL_ACCESS|PROCESS_VM_READ|PROCESS_VM_WRITE|PROCESS_VM_OPERATION/);
-  assert.doesNotMatch(script, /PROCESS_SET_QUOTA\s*\|\s*PROCESS_QUERY_LIMITED_INFORMATION/);
+  assert.doesNotMatch(script, /@'|'@/, 'must not use fragile PowerShell here-strings');
+  const b64Match = script.match(/FromBase64String\('([A-Za-z0-9+/=]+)'\)/);
+  assert.ok(b64Match, 'must embed C# Add-Type source as Base64');
+  const csSource = Buffer.from(b64Match[1], 'base64').toString('utf8');
+  assert.match(csSource, /PROCESS_SET_QUOTA\s*=\s*0x0100/);
+  assert.match(csSource, /PROCESS_QUERY_LIMITED_INFORMATION\s*=\s*0x1000/);
+  assert.match(csSource, /OpenProcess\(PROCESS_QUERY_LIMITED_INFORMATION,/);
+  assert.match(csSource, /OpenProcess\(PROCESS_SET_QUOTA,/);
+  assert.doesNotMatch(csSource, /PROCESS_ALL_ACCESS|PROCESS_VM_READ|PROCESS_VM_WRITE|PROCESS_VM_OPERATION/);
+  assert.doesNotMatch(csSource, /PROCESS_SET_QUOTA\s*\|\s*PROCESS_QUERY_LIMITED_INFORMATION/);
   assert.match(script, /\$targetPids = @\(1234,5678\)/);
   assert.match(script, /allowedExePat/);
   assert.match(script, /\$acProcPat/);
   assert.match(script, /\$acPathPat/);
+  assert.match(script, /\r\n/, 'must use CRLF line endings for Windows PowerShell stdin');
 });
 
 test('freeSelectedBrowserMemory computes exact per-browser reclaim telemetry, splits Opera GX, and handles closed/unsupported safely', async () => {

@@ -4,6 +4,7 @@ import {
   ShieldCheck,
   Loader2,
   CheckCircle2,
+  AlertCircle,
   ArrowRight,
   X
 } from 'lucide-react';
@@ -163,9 +164,13 @@ export default function BrowserMemoryManagerPanel({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2 min-w-0">
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <p className="text-xs font-bold">
+              {lastResult.ok ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              )}
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <p className="text-xs font-bold break-words">
                   {formatMemoryTrimSummary(lastResult)}
                 </p>
                 {lastResult.ok && lastResult.totalBeforeMb > 0 && (

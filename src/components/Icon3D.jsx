@@ -170,7 +170,23 @@ export const ICON_3D_ALIASES = {
   search: 'semantic_match',
   crash: 'crash_doctor',
   backup: 'checkpoints',
-  telemetry: 'overview'
+  telemetry: 'overview',
+  action_ledger: 'ledger_rollback',
+  automation_rules: 'scheduler',
+  bandwidth: 'speedtest',
+  cockpit_gauge: 'overview',
+  game_captures: 'gpu_card',
+  game_profiles: 'gaming',
+  lan_scanner: 'network',
+  latency_gauge: 'triage_scorer',
+  launchpad: 'chassis_power',
+  rig_benchmark: 'health_score',
+  route_mtr: 'semantic_match',
+  session_history: 'checkpoints',
+  space_sunburst: 'storage',
+  store_browse: 'apps',
+  ultra_bolt: 'optimizer',
+  work_focus: 'services'
 };
 
 export function resolveIcon3DKey(name) {
