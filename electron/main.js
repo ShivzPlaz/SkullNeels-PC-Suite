@@ -16,7 +16,7 @@ let smokeController = null;
 app.setName("SkullNeel's PC Suite");
 app.setAppUserModelId(app.isPackaged ? 'com.skullneel.pcsuite' : 'com.skullneel.pcsuite.dev');
 
-const gotInstanceLock = app.requestSingleInstanceLock();
+const gotInstanceLock = isSmokeTest ? true : app.requestSingleInstanceLock();
 if (!gotInstanceLock) {
   app.quit();
   return;

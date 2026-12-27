@@ -32,6 +32,11 @@ test('Phase 2 Main: requestSingleInstanceLock precedes migrateLegacyUserData & e
   const migrateIdx = mainSrc.indexOf('migrateLegacyUserData(');
   const netEngineIdx = mainSrc.indexOf("require('./engines/network')");
   assert.ok(lockIdx > 0, 'main.js must call requestSingleInstanceLock()');
+  assert.match(
+    mainSrc,
+    /const gotInstanceLock\s*=\s*isSmokeTest\s*\?\s*true\s*:\s*app\.requestSingleInstanceLock\(\)/,
+    'isolated --smoke-test mode must bypass single-instance lock so it does not collide with running installed app'
+  );
   assert.ok(migrateIdx > lockIdx, 'requestSingleInstanceLock() must run before migrateLegacyUserData()');
   assert.ok(netEngineIdx > lockIdx, 'requestSingleInstanceLock() must run before engine requires');
   assert.match(mainSrc, /!app\.isPackaged\s*&&\s*!isSmokeTest/);
