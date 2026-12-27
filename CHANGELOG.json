@@ -2,6 +2,17 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.6.8",
+      "date": "2026-12-27",
+      "title": "SkullNeel's PC Suite v2.6.8 — HUD Watermark Cleanup & Browser Memory Trim Hardening",
+      "changes": [
+        "HUD Overlay Cleanup: Optimized HUD overlay rendering and removed redundant theme SVG watermarks while preserving the top app logo and strict CSP."
+      ],
+      "fixes": [
+        "Hardened browser memory trimming with stdin-safe Base64 C# loading, safer spawn invocation, and clearer error handling."
+      ]
+    },
+    {
       "version": "2.6.7",
       "date": "2026-12-27",
       "title": "SkullNeel's PC Suite v2.6.7 — Pre-Game Launchpad, Browser Memory Reclaim & Smart Automation",
