@@ -961,7 +961,9 @@ app.whenReady().then(() => {
       lastHudGameActive = null;
     }
     if (overlay.isOverlayVisible?.()) {
-      overlay.updateOverlayStats(enrichStatsForOverlay(hw));
+      try {
+        overlay.updateOverlayStats(enrichStatsForOverlay(hw));
+      } catch {}
     }
     updateNotifier?.handleHardwareTelemetry?.(hw);
     maintenanceRunNotifier?.handleHardwareTelemetry?.(hw);
@@ -999,9 +1001,10 @@ app.whenReady().then(() => {
       hwOut?.pingMs, hwOut?.gamePingMs, hwOut?.d3dFullscreen ? 1 : 0
     ].join('|');
     if (hwSig === lastSentHwSig) return;
-    lastSentHwSig = hwSig;
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents?.isDestroyed?.()) return;
     try {
       mainWindow.webContents.send('system:hardwareStats', hwOut);
+      lastSentHwSig = hwSig;
     } catch {}
   });
 
@@ -1160,6 +1163,26 @@ app.whenReady().then(() => {
 
   app.on('activate', () => {
     showMainWindow();
+  });
+
+  app.on('child-process-gone', (_event, details) => {
+    const procType = details?.type || 'unknown';
+    const reason = details?.reason || 'unknown';
+    if (procType === 'GPU') {
+      try {
+        crashLog.recordCrashEvent({
+          source: 'gpu_process_gone',
+          reason,
+          exitCode: typeof details?.exitCode === 'number' ? details.exitCode : null,
+          message: `GPU process exited (${reason})`
+        }, { userDataPath: app.getPath('userData') });
+      } catch {}
+      try { lastSentHwSig = ''; } catch {}
+      try { overlay.refreshAfterGpuTransition?.(); } catch {}
+      try { trayManager?.reanchorHud?.(); } catch {}
+      try { trayManager?.bumpHudTopmost?.(); } catch {}
+      try { vramSampler.refreshAsync(true); } catch {}
+    }
   });
 });
 
@@ -1352,13 +1375,17 @@ function setupIpc() {
   ipcMain.handle('system:checkIsAdmin', async () => await systemInfo.checkIsAdmin());
   ipcMain.handle('system:restartAsAdmin', () => systemInfo.restartAsAdmin());
   ipcMain.handle('system:enableStandaloneTelemetry', async () => {
-    const admin = await systemInfo.checkIsAdmin();
-    if (!admin) {
-      systemInfo.restartAsAdmin();
-      return { elevating: true };
+    try {
+      const admin = await systemInfo.checkIsAdmin();
+      if (!admin) {
+        systemInfo.restartAsAdmin();
+        return { elevating: true };
+      }
+      const res = await hardware.ensureStandalonePrerequisites();
+      return { elevating: false, ...(res && typeof res === 'object' ? res : {}) };
+    } catch (err) {
+      return { elevating: false, ok: false, error: err?.message || 'Failed to enable standalone telemetry' };
     }
-    const res = await hardware.ensureStandalonePrerequisites();
-    return { elevating: false, ...res };
   });
   ipcMain.handle('system:getSystemStats', async () => await systemInfo.getSystemStats());
   ipcMain.handle('system:getRigProfile', ipcValidator.guard('system:getRigProfile', async (_e, options) => {
@@ -1369,7 +1396,27 @@ function setupIpc() {
     const profile = await rigProfile.getRigProfile().catch(() => null);
     return safetyMetadata.getAllSafetyMetadata(profile);
   });
-  ipcMain.handle('system:getHardwareStats', () => hardware.getLatest());
+  ipcMain.handle('system:getHardwareStats', () => {
+    try {
+      return hardware.getLatest();
+    } catch {
+      return {
+        cpuUsage: 0,
+        cpuTemp: null,
+        gpuUsage: 0,
+        gpuTemp: null,
+        gpuName: '',
+        fps: null,
+        renderedFps: null,
+        frameGenActive: false,
+        fgUnavailable: true,
+        telemetryBinaryValid: false,
+        telemetryBinaryStale: false,
+        telemetryBinaryReason: 'telemetry_read_error',
+        updatedAt: Date.now()
+      };
+    }
+  });
   ipcMain.handle('overlay:toggle', ipcValidator.guard('overlay:toggle', (_e, enabled) => {
     const next = typeof enabled === 'boolean' ? enabled : !overlay.isOverlayVisible();
     return setStatsOverlayEnabled(next);

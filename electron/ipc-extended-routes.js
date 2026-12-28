@@ -733,14 +733,50 @@ function registerExtendedIpcRoutes({
   ipcMain.handle('gaming:clearGameSessionDigests', () => gameProfileWatcher.clearSessionDigests());
 
   // Frame-time & thermal analytics
-  ipcMain.handle('hardware:getFrameTimeSession', () => hardware.getFrameTimeSessionSummary());
-  ipcMain.handle('hardware:resetFrameTimeSession', () => hardware.resetFrameTimeSession());
-  ipcMain.handle('hardware:exportFrameTimeCsv', () => {
-    const csv = hardware.exportFrameTimeCsv();
-    if (csv) {
-      try { clipboard.writeText(csv); } catch {}
+  ipcMain.handle('hardware:getFrameTimeSession', () => {
+    try {
+      return hardware.getFrameTimeSessionSummary();
+    } catch (err) {
+      return {
+        sampleCount: 0,
+        appName: '',
+        avgFps: 0,
+        fps1Low: 0,
+        fps01Low: 0,
+        avgFrameTimeMs: 0,
+        p99FrameTimeMs: 0,
+        maxFrameTimeMs: 0,
+        stutterCount: 0,
+        stutterRatePct: 0,
+        peakCpuTemp: null,
+        peakGpuTemp: null,
+        avgCpuTemp: null,
+        avgGpuTemp: null,
+        throttleCount: 0,
+        hasThermalData: false,
+        smoothnessGrade: 'No Session Data',
+        samples: [],
+        error: err?.message || 'Frame-time session unavailable'
+      };
     }
-    return { success: true, csv };
+  });
+  ipcMain.handle('hardware:resetFrameTimeSession', () => {
+    try {
+      return hardware.resetFrameTimeSession();
+    } catch (err) {
+      return { reset: false, error: err?.message || 'Failed to reset frame-time session' };
+    }
+  });
+  ipcMain.handle('hardware:exportFrameTimeCsv', () => {
+    try {
+      const csv = hardware.exportFrameTimeCsv();
+      if (csv) {
+        try { clipboard.writeText(csv); } catch {}
+      }
+      return { success: true, csv: typeof csv === 'string' ? csv : '' };
+    } catch (err) {
+      return { success: false, csv: '', error: err?.message || 'Failed to export frame-time CSV' };
+    }
   });
 
   // Network route diagnostics, Health Wizard, Profile Backup, Extensions, NextDNS Auto-Refresh

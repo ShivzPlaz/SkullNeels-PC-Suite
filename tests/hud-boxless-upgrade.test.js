@@ -813,3 +813,163 @@ test('HUD Stale Helper Notice & Live Trend Charts: fgUnavailable, missing stamp,
   assert.match(routesSrc, /missing_source_stamp/);
 });
 
+test('HUD Hardening: error boundaries, rAF coalescing, stale-sig prevention, GPU transition recovery, and IPC fallbacks', () => {
+  // 1. overlay-renderer.js: rAF coalescing preserves clearHistory, error boundary recovers, and game switch resets sparkline
+  const ids = [
+    'deckRoot', 'cGameName', 'cGameSep', 'cFps', 'cFgBadge', 'cCpu', 'cCpuTemp', 'cGpu', 'cGpuTemp', 'cPingWrap', 'cPing',
+    'dGameName', 'dFps', 'dFgBadge', 'dSrc', 'dRealSub', 'dFgStatus', 'dFt', 'dYMax', 'dYMid', 'detSparkArea', 'detSparkLine',
+    'd1Low', 'd01Low', 'dLongest', 'dAdvWrap', 'dAdvTitle', 'dAdvHint', 'dGpuBar', 'dGpuVal', 'dCpuBar', 'dCpuVal',
+    'dWholeBar', 'dWholeVal', 'dBusiestRow', 'dBusiestBar', 'dBusiestVal', 'dRamBar', 'dRamVal',
+    'dVramText', 'dVramSeg', 'dVramUsed', 'dVramOther', 'dCpuTemp', 'dGpuTemp', 'dRamPool',
+    'dPingRow', 'dPing', 'dPowerPlan', 'dPriority', 'dUltraStatus', 'dPipe', 'dHotkeyHint'
+  ];
+  const pendingRafs = [];
+  const sb = createHudSandbox(ids);
+  sb.ctx.requestAnimationFrame = (cb) => {
+    pendingRafs.push(cb);
+    return pendingRafs.length;
+  };
+  sb.ctx.cancelAnimationFrame = () => {};
+  const flushRaf = () => {
+    while (pendingRafs.length > 0) {
+      const fn = pendingRafs.shift();
+      fn();
+    }
+  };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'overlay-renderer.js'), 'utf8'), sb.ctx);
+  sb.emitDomReady();
+  flushRaf();
+  const onPayload = sb.getOverlayCb();
+
+  // Seed Game A with 3 samples
+  for (let i = 0; i < 3; i++) {
+    onPayload({ mode: 'detailed', activeGameName: 'Game A', stats: { fps: 120, avgFrameTimeMs: 8.3 + i * 0.2, cpuUsage: 40, gpuUsage: 80 } });
+    flushRaf();
+  }
+  assert.equal((sb.map.get('detSparkLine').getAttribute('points') || '').split(' ').length, 3);
+
+  // Coalesced burst: intermediate clearHistory must survive even if final payload omits clearHistory
+  onPayload({ mode: 'detailed', activeGameName: 'Game A', clearHistory: true, stats: { fps: 90, avgFrameTimeMs: 11.1, cpuUsage: 50, gpuUsage: 90 } });
+  onPayload({ mode: 'detailed', activeGameName: 'Game A', stats: { fps: 144, avgFrameTimeMs: 6.9, cpuUsage: 45, gpuUsage: 85 } });
+  flushRaf();
+  assert.equal(sb.map.get('dFps').textContent, '144');
+  // After clearHistory + 1 sample, sparkline renders flat 2-point baseline
+  assert.equal((sb.map.get('detSparkLine').getAttribute('points') || '').split(' ').length, 2);
+
+  // Game A -> Game B resets prior samples
+  onPayload({ mode: 'detailed', activeGameName: 'Game A', stats: { fps: 100, avgFrameTimeMs: 10, cpuUsage: 50, gpuUsage: 80 } });
+  flushRaf();
+  onPayload({ mode: 'detailed', activeGameName: 'Game A', stats: { fps: 105, avgFrameTimeMs: 9.5, cpuUsage: 50, gpuUsage: 80 } });
+  flushRaf();
+  onPayload({ mode: 'detailed', activeGameName: 'Game A', stats: { fps: 110, avgFrameTimeMs: 9.1, cpuUsage: 50, gpuUsage: 80 } });
+  flushRaf();
+  assert.equal((sb.map.get('detSparkLine').getAttribute('points') || '').split(' ').length, 4);
+  onPayload({ mode: 'detailed', activeGameName: 'Game B', stats: { fps: 60, avgFrameTimeMs: 16.6, cpuUsage: 30, gpuUsage: 60 } });
+  flushRaf();
+  assert.equal(sb.map.get('dGameName').textContent, 'Game B');
+  assert.equal((sb.map.get('detSparkLine').getAttribute('points') || '').split(' ').length, 2);
+
+  // Error boundary: malformed payload with throwing getter must NOT break next valid tick
+  const badPayload = { mode: 'detailed', activeGameName: 'Game B' };
+  Object.defineProperty(badPayload, 'stats', {
+    get() { throw new Error('Simulated GPU transition DOM failure'); }
+  });
+  assert.doesNotThrow(() => {
+    onPayload(badPayload);
+    flushRaf();
+  });
+  onPayload({ mode: 'detailed', activeGameName: 'Game B', stats: { fps: 75, avgFrameTimeMs: 13.3, cpuUsage: 35, gpuUsage: 65 } });
+  flushRaf();
+  assert.equal(sb.map.get('dFps').textContent, '75');
+
+  // 2. overlay.js: failed sendPayload must NOT poison lastPushedSig; refreshAfterGpuTransition forces clean repaint
+  const ovEnv = createMockElectronEnv();
+  const ov = overlayMod.createOverlayController({ ...ovEnv, telemetryService: { setHudHwnd() {} } });
+  const ovWin = ov.createOrShowOverlay({ mode: 'detailed', scale: 1.0 });
+  ovWin.webContents.emit('did-finish-load');
+  ovWin.sentMessages.length = 0;
+
+  let shouldFailSend = true;
+  const origSend = ovWin.webContents.send;
+  ovWin.webContents.send = (ch, pl) => {
+    if (shouldFailSend) throw new Error('IPC channel busy');
+    return origSend(ch, pl);
+  };
+  const sigBeforeFail = ov.getState().lastPushedSig;
+  const tick = { fps: 120, renderedFps: 60, frameGenActive: true, cpuUsage: 42, gpuUsage: 94, fpsApp: 'Cyberpunk2077.exe' };
+  assert.doesNotThrow(() => ov.updateOverlayStats(tick));
+  const sigAfterFail = ov.getState().lastPushedSig;
+  assert.equal(sigAfterFail, sigBeforeFail, 'Failed sendPayload must not commit lastPushedSig');
+
+  shouldFailSend = false;
+  ov.updateOverlayStats(tick);
+  assert.ok(ovWin.sentMessages.length >= 1, 'Next identical tick must retry after failed send');
+  assert.notEqual(ov.getState().lastPushedSig, sigBeforeFail, 'Successful sendPayload must commit new lastPushedSig');
+
+  // Malformed stats input must not throw
+  assert.doesNotThrow(() => ov.updateOverlayStats(null));
+  assert.doesNotThrow(() => ov.updateOverlayStats('invalid'));
+
+  // refreshAfterGpuTransition clears occlusion/cache and force-pushes
+  ov.updateOverlayOcclusion(true);
+  ovWin.sentMessages.length = 0;
+  ov.updateOverlayStats({ ...tick, fps: 144 });
+  assert.equal(ovWin.sentMessages.length, 0);
+  ov.refreshAfterGpuTransition();
+  assert.equal(ov.getState().isOccluded, false);
+  assert.ok(ovWin.sentMessages.some((m) => m.payload?.stats?.fps === 144), 'refreshAfterGpuTransition must repaint fresh state');
+  ov.destroyOverlay();
+
+  // 3. hud-layout.js: hud:resize ignores null/malformed events & sendPayload respects webContents.isDestroyed()
+  const hudEnv = createMockElectronEnv();
+  const ctrl = hudLayout.createHudWindowController({
+    hudKey: 'stats',
+    channel: 'hud:payload',
+    htmlPath: '',
+    shouldBeVisible: () => true,
+    deps: hudEnv
+  });
+  const hw = ctrl.createOrShow();
+  hw.webContents.emit('did-finish-load');
+  assert.doesNotThrow(() => hudEnv.ipcMain.emit('hud:resize', null, null));
+  assert.doesNotThrow(() => hudEnv.ipcMain.emit('hud:resize', { sender: hw.webContents }, 'bad'));
+  hw.webContents.isDestroyed = () => true;
+  assert.equal(ctrl.sendPayload({ mode: 'compact' }), false);
+  ctrl.destroy();
+
+  // 4. hardware.js: non-string guard, percentage clamping, GPU adapter switch resets stale gpuTemp
+  const { LiveHardwareMonitor } = require('../electron/engines/hardware');
+  const mon = new LiveHardwareMonitor();
+  try {
+    mon.setDemand(true);
+    assert.doesNotThrow(() => mon.handleHwLine(null));
+    assert.doesNotThrow(() => mon.handleHwLine(12345));
+    mon.handleHwLine('HW|0|150|0|200|74|120|DXGI|Game.exe|AMD Radeon RX 7800 XT|0|0|0|8.33|90|75|60|1');
+    assert.equal(mon.getLatest().cpuUsage, 100);
+    assert.equal(mon.getLatest().gpuUsage, 100);
+    assert.equal(mon.getLatest().gpuTemp, 74);
+    // Switch GPU adapter without temp reading -> stale AMD temp must not leak onto NVIDIA reading
+    mon.handleHwLine('HW|0|40|0|85|0|120|DXGI|Game.exe|NVIDIA GeForce RTX 4080|0|0|0|8.33|90|75|60|1');
+    assert.equal(mon.getLatest().gpuName, 'NVIDIA GeForce RTX 4080');
+    assert.equal(mon.getLatest().gpuTemp, null);
+  } finally {
+    mon.stop();
+  }
+
+  // 5. Structural assertions: telemetry-service per-line try/catch, main.js GPU child-process-gone recovery & IPC fallbacks
+  const telSrc = fs.readFileSync(path.join(ROOT, 'electron', 'engines', 'telemetry-service.js'), 'utf8');
+  assert.match(telSrc, /Telemetry line listener error:/);
+  assert.match(telSrc, /this\.procStartedAt = 0;\s*\n\s*this\.lastOutputAt = 0;/);
+
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8');
+  assert.match(mainSrc, /app\.on\('child-process-gone'/);
+  assert.match(mainSrc, /overlay\.refreshAfterGpuTransition\?\.\(\)/);
+  assert.match(mainSrc, /mainWindow\.webContents\.send\('system:hardwareStats',\s*hwOut\);\s*\n\s*lastSentHwSig = hwSig;/);
+  assert.match(mainSrc, /telemetry_read_error/);
+
+  const extSrc = fs.readFileSync(path.join(ROOT, 'electron', 'ipc-extended-routes.js'), 'utf8');
+  assert.match(extSrc, /Frame-time session unavailable/);
+  assert.match(extSrc, /Failed to export frame-time CSV/);
+});
+
+

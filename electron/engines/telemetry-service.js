@@ -748,12 +748,16 @@ class NativeTelemetryService extends EventEmitter {
         for (const raw of lines) {
           const line = raw.trim();
           if (!line) continue;
-          if (line.startsWith('HW|') && this.wantHw) {
-            this.emit('hw', line);
-          } else if (line.startsWith('BW|') && this.wantBw) {
-            this.emit('bw', line);
-          } else if (line.startsWith('APPBW|') && this.wantAppBw) {
-            this.emit('appbw', line);
+          try {
+            if (line.startsWith('HW|') && this.wantHw) {
+              this.emit('hw', line);
+            } else if (line.startsWith('BW|') && this.wantBw) {
+              this.emit('bw', line);
+            } else if (line.startsWith('APPBW|') && this.wantAppBw) {
+              this.emit('appbw', line);
+            }
+          } catch (err) {
+            suiteLogger.warn('telemetry-service', `Telemetry line listener error: ${err?.message || err}`);
           }
         }
       });
@@ -787,8 +791,11 @@ class NativeTelemetryService extends EventEmitter {
           if (typeof this.restartTimer.unref === 'function') this.restartTimer.unref();
         }
       });
-    } catch {
+    } catch (err) {
       this.proc = null;
+      this.procStartedAt = 0;
+      this.lastOutputAt = 0;
+      suiteLogger.warn('telemetry-service', `Telemetry helper spawn failed: ${err?.message || err}`);
     }
   }
 
@@ -859,6 +866,8 @@ class NativeTelemetryService extends EventEmitter {
     }
     const p = this.proc;
     this.proc = null;
+    this.procStartedAt = 0;
+    this.lastOutputAt = 0;
     this.buffer = '';
     this.stdoutDecoder = new StringDecoder('utf8');
     if (p) {

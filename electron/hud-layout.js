@@ -965,6 +965,9 @@ function createHudWindowController({
         const w = Number(size?.width);
         const h = Number(size?.height);
         if (
+          event &&
+          size &&
+          typeof size === 'object' &&
           win &&
           !win.isDestroyed() &&
           event.sender === win.webContents &&
@@ -1048,6 +1051,7 @@ function createHudWindowController({
       resizeThrottleTimer = null;
     }
     pendingResizeSize = null;
+    lastResizeAt = 0;
     if (scr) {
       if (displayMetricsListener) {
         scr.removeListener('display-metrics-changed', displayMetricsListener);
@@ -1112,7 +1116,7 @@ function createHudWindowController({
         applyTopmostOverlayFlags(win);
         onHudHwndChange(hudKey, getNativeHwndString(win));
       }
-      if (domReady) {
+      if (domReady && win.webContents && (typeof win.webContents.isDestroyed !== 'function' || !win.webContents.isDestroyed())) {
         const payload = getDisplayPayload({ corner, remeasure, display });
         if (payload && typeof payload === 'object') {
           win.webContents.send(channel, payload);
@@ -1366,7 +1370,16 @@ function createHudWindowController({
   };
 
   const sendPayload = (payload) => {
-    if (!win || win.isDestroyed() || !domReady || !payload) return false;
+    if (
+      !win ||
+      win.isDestroyed() ||
+      !domReady ||
+      !payload ||
+      !win.webContents ||
+      (typeof win.webContents.isDestroyed === 'function' && win.webContents.isDestroyed())
+    ) {
+      return false;
+    }
     try {
       win.webContents.send(channel, payload);
       return true;

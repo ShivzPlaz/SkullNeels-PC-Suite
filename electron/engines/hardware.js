@@ -168,6 +168,11 @@ class LiveHardwareMonitor extends EventEmitter {
     return binaryStatus;
   }
 
+  invalidateBinaryStatusCache() {
+    this._binaryStatusCache = null;
+    this._binaryStatusCheckedAt = 0;
+  }
+
   sampleNodeCpuUsage() {
     const now = getNodeCpuTimes();
     const dIdle = now.idle - this.lastNodeCpu.idle;
@@ -179,7 +184,7 @@ class LiveHardwareMonitor extends EventEmitter {
 
   handleHwLine(line) {
     if (!this.demandActive || this.isStopping) return;
-    if (!line || !line.startsWith('HW|')) return;
+    if (typeof line !== 'string' || !line.startsWith('HW|')) return;
 
     const parts = line.split('|');
     // Format: HW|hasMahm|cpuUsage|cpuTemp|gpuUsage|gpuTemp|fps|fpsSrc|fpsApp|gpuName|etwStatus|driverFlag|d3dFs|avgFrameTimeMs|fps1Low|fps01Low[|renderedFps|frameGenActive]
@@ -203,12 +208,20 @@ class LiveHardwareMonitor extends EventEmitter {
     const rawFgFlag = parts.length >= 18 ? parts[17] === '1' : false;
 
     const cpuUsage = (Number.isFinite(rawCpuUsage) && rawCpuUsage >= 0)
-      ? Math.round(rawCpuUsage)
+      ? Math.min(100, Math.max(0, Math.round(rawCpuUsage)))
       : this.sampleNodeCpuUsage();
     const cpuTemp = (Number.isFinite(rawCpuTemp) && rawCpuTemp > 0.5) ? Math.round(rawCpuTemp) : null;
-    const validGpuUsage = (Number.isFinite(rawGpuUsage) && rawGpuUsage >= 0) ? Math.round(rawGpuUsage) : null;
+    const validGpuUsage = (Number.isFinite(rawGpuUsage) && rawGpuUsage >= 0)
+      ? Math.min(100, Math.max(0, Math.round(rawGpuUsage)))
+      : null;
     const validGpuTemp = (Number.isFinite(rawGpuTemp) && rawGpuTemp > 0.5) ? Math.round(rawGpuTemp) : null;
     const now = Date.now();
+    const gpuAdapterChanged = Boolean(
+      parsedGpuName &&
+      this.current.gpuName &&
+      this.current.gpuName !== 'System GPU' &&
+      parsedGpuName.toLowerCase() !== this.current.gpuName.toLowerCase()
+    );
 
     if (fps > 0) {
       fps = Math.round(fps);
@@ -274,8 +287,8 @@ class LiveHardwareMonitor extends EventEmitter {
     this.current = {
       cpuUsage,
       cpuTemp,
-      gpuUsage: validGpuUsage !== null ? validGpuUsage : (this.current.gpuUsage || 0),
-      gpuTemp: validGpuTemp !== null ? validGpuTemp : this.current.gpuTemp,
+      gpuUsage: validGpuUsage !== null ? validGpuUsage : (gpuAdapterChanged ? 0 : (this.current.gpuUsage || 0)),
+      gpuTemp: validGpuTemp !== null ? validGpuTemp : (gpuAdapterChanged ? null : this.current.gpuTemp),
       gpuName: parsedGpuName || this.current.gpuName || 'System GPU',
       fps,
       renderedFps,
@@ -384,6 +397,7 @@ class LiveHardwareMonitor extends EventEmitter {
   }
 
   async ensureStandalonePrerequisites() {
+    this.invalidateBinaryStatusCache();
     return await telemetryService.ensureStandalonePrerequisites();
   }
 

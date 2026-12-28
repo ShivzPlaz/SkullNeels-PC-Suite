@@ -326,11 +326,12 @@
       };
     }
 
+    var statsObj = (stats && typeof stats === 'object') ? stats : {};
     // Fallback path when payload.frameGen is absent
-    var rawR = Number(stats.renderedFps);
+    var rawR = Number(statsObj.renderedFps);
     var fbRend = (rawR > 0 && Number.isFinite(rawR)) ? Math.round(rawR) : fpsVal;
     var rawRatio = fbRend > 0 ? fpsVal / fbRend : 1;
-    var active = Boolean(stats.frameGenActive === true || (fbRend > 0 && rawRatio >= 1.30 && (fpsVal - fbRend) >= 8));
+    var active = Boolean(statsObj.frameGenActive === true || (fbRend > 0 && rawRatio >= 1.30 && (fpsVal - fbRend) >= 8));
     if (!active) return { active: false, rendered: fbRend, badge: '', tooltip: '' };
     var mult = null;
     if (fbRend > 0 && rawRatio >= 1.30) {
@@ -351,6 +352,13 @@
       badge: badge,
       tooltip: 'Displayed ' + fpsVal + ' / Rendered ' + fbRend + ' FPS (~' + rawRatio.toFixed(2) + 'x)'
     };
+  }
+
+  function resetGraphSamples() {
+    if (_ftSamples.length > 0) {
+      _ftSamples.length = 0;
+      _graphVer++;
+    }
   }
 
   function updatePayload(payload) {
@@ -405,11 +413,15 @@
       setText('dHotkeyHint', payload.hotkey ? ('Cycle: ' + payload.hotkey) : 'Hotkey disabled');
     }
 
-    var stats = payload.stats || {};
+    var stats = (payload.stats && typeof payload.stats === 'object') ? payload.stats : {};
     var activeGame = typeof payload.activeGameName === 'string' ? payload.activeGameName.trim() : '';
     var hasGame = activeGame.length > 0;
     if (activeGame !== _lastGameName) {
+      var prevGame = _lastGameName;
       _lastGameName = activeGame;
+      if (prevGame && activeGame && prevGame !== activeGame) {
+        resetGraphSamples();
+      }
       setText('cGameName', activeGame);
       setHidden('cGameSep', !hasGame);
       setText('iGameName', activeGame);
@@ -430,12 +442,12 @@
       ? Math.max(baseFt || 0, 1000 / fg.rendered)
       : baseFt;
 
+    if (payload.clearHistory) {
+      resetGraphSamples();
+    }
     if (ftVal !== null) {
       _ftSamples.push(ftVal < 1 ? 1 : (ftVal > 200 ? 200 : ftVal));
       if (_ftSamples.length > MAX_SAMPLES) _ftSamples.shift();
-      _graphVer++;
-    } else if (_ftSamples.length > 0 && payload.clearHistory) {
-      _ftSamples.length = 0;
       _graphVer++;
     }
 
@@ -752,24 +764,26 @@
       _raf = 0;
       var useForce = _pendingForce;
       _pendingForce = false;
-      var root = $('deckRoot');
-      if (!root || _mode === 'off') return;
-      var rect = root.getBoundingClientRect();
-      // NOTE: root.style.zoom already scales getBoundingClientRect() in Chromium.
-      // Do NOT multiply rect.width/height by _scale again (that double-scales).
-      // Use max with scrollWidth/scrollHeight * _scale to prevent right-edge crop when constrained.
-      var measuredW = Math.max(rect.width || 0, (root.scrollWidth || 0) * _scale);
-      var measuredH = Math.max(rect.height || 0, (root.scrollHeight || 0) * _scale);
-      if (measuredW > 0 && measuredH > 0) {
-        var nextW = Math.ceil(measuredW) + 8;
-        var nextH = Math.ceil(measuredH) + 6;
-        if (!useForce && nextW === _lastSentW && nextH === _lastSentH) return;
-        _lastSentW = nextW;
-        _lastSentH = nextH;
-        var sizePayload = { width: nextW, height: nextH };
-        if (useForce) sizePayload.force = true;
-        window.hudBridge.notifySize(sizePayload);
-      }
+      try {
+        var root = $('deckRoot');
+        if (!root || _mode === 'off') return;
+        var rect = root.getBoundingClientRect();
+        // NOTE: root.style.zoom already scales getBoundingClientRect() in Chromium.
+        // Do NOT multiply rect.width/height by _scale again (that double-scales).
+        // Use max with scrollWidth/scrollHeight * _scale to prevent right-edge crop when constrained.
+        var measuredW = Math.max(rect.width || 0, (root.scrollWidth || 0) * _scale);
+        var measuredH = Math.max(rect.height || 0, (root.scrollHeight || 0) * _scale);
+        if (measuredW > 0 && measuredH > 0) {
+          var nextW = Math.ceil(measuredW) + 8;
+          var nextH = Math.ceil(measuredH) + 6;
+          if (!useForce && nextW === _lastSentW && nextH === _lastSentH) return;
+          _lastSentW = nextW;
+          _lastSentH = nextH;
+          var sizePayload = { width: nextW, height: nextH };
+          if (useForce) sizePayload.force = true;
+          window.hudBridge.notifySize(sizePayload);
+        }
+      } catch (_e) {}
     });
   }
 
@@ -781,7 +795,7 @@
           scheduleMeasure(false);
         });
         ro.observe(root);
-      } catch (e) {}
+      } catch (_e) {}
     }
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
       document.fonts.ready.then(function () {
@@ -790,12 +804,70 @@
     }
   }
 
+  var _payloadRaf = 0;
+  var _queuedPayload = null;
+  var _queuedClearHistory = false;
+  var _renderErrorCount = 0;
+
+  function safeUpdatePayload(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    try {
+      updatePayload(payload);
+      _renderErrorCount = 0;
+    } catch (err) {
+      _renderErrorCount++;
+      // Reset volatile layout/DOM caches after a rendering error so the next tick repaints cleanly
+      _lastLayoutKey = '';
+      _lastFgKey = '';
+      _impGraphVer = -1;
+      _detGraphVer = -1;
+      if (_renderErrorCount <= 3 && typeof console !== 'undefined' && console.warn) {
+        try { console.warn('[HUD] Payload render error recovered:', err && err.message ? err.message : err); } catch (_e) {}
+      }
+    }
+  }
+
+  function flushQueuedPayload() {
+    _payloadRaf = 0;
+    var next = _queuedPayload;
+    var shouldClear = _queuedClearHistory;
+    _queuedPayload = null;
+    _queuedClearHistory = false;
+    if (!next) return;
+    if (shouldClear && !next.clearHistory) {
+      resetGraphSamples();
+    }
+    safeUpdatePayload(next);
+  }
+
+  function queuePayload(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.clearHistory) _queuedClearHistory = true;
+    _queuedPayload = payload;
+    if (_payloadRaf) return;
+    if (typeof requestAnimationFrame === 'function') {
+      _payloadRaf = -1;
+      var rafId = requestAnimationFrame(flushQueuedPayload);
+      if (_payloadRaf === -1) _payloadRaf = rafId;
+    } else {
+      flushQueuedPayload();
+    }
+  }
+
   if (window.hudBridge && window.hudBridge.onOverlayPayload) {
-    window.hudBridge.onOverlayPayload(updatePayload);
+    window.hudBridge.onOverlayPayload(queuePayload);
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     installResizeWatchers();
     scheduleMeasure(true);
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+          _lastLayoutKey = '';
+          scheduleMeasure(true);
+        }
+      });
+    }
   });
 })();

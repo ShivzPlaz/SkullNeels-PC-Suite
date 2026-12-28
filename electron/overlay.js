@@ -77,6 +77,7 @@ function createOverlayController(deps = {}) {
   let appVersion = '';
   let latestStats = null;
   let ftHistory = [];
+  let lastFtGameApp = '';
   let lastPushedSig = '';
   let wasD3dFullscreen = false;
 
@@ -90,6 +91,11 @@ function createOverlayController(deps = {}) {
 
   const recordSample = (stats) => {
     if (!stats || typeof stats !== 'object') return;
+    const appKey = typeof stats.fpsApp === 'string' ? stats.fpsApp.trim().toLowerCase() : '';
+    if (appKey && lastFtGameApp && appKey !== lastFtGameApp) {
+      ftHistory.length = 0;
+    }
+    if (appKey) lastFtGameApp = appKey;
     const now = Date.now();
     const fps = Number(stats.fps);
     const hasLiveFps = Number.isFinite(fps) && fps > 0;
@@ -152,17 +158,24 @@ function createOverlayController(deps = {}) {
 
   let hudWinCtrl = null;
 
+  const resetRenderCaches = () => {
+    lastPushedSig = '';
+    lastFgStatsRef = null;
+    lastFgResult = null;
+    wasD3dFullscreen = false;
+  };
+
   const pushOverlayData = (force = false) => {
     if (activeMode === 'off') {
       hudWinCtrl.hide();
-      return;
+      return false;
     }
     if (isOccluded && !force) {
       pendingOcclusionSync = true;
-      return;
+      return false;
     }
-    if (!hudWinCtrl.isDomReady()) return;
-    const s = latestStats || {};
+    if (!hudWinCtrl.isDomReady()) return false;
+    const s = (latestStats && typeof latestStats === 'object') ? latestStats : {};
     const scale = normalizeHudScale(activeScale, DEFAULT_HUD_SCALE);
     const opacity = normalizeHudOpacity(activeOpacity, DEFAULT_HUD_OPACITY);
     const activeGameName = resolveActiveGameName(s);
@@ -179,10 +192,20 @@ function createOverlayController(deps = {}) {
       latestStats,
       disableBlur
     );
-    if (!force && nextSig === lastPushedSig) return;
-    pendingOcclusionSync = false;
-    lastPushedSig = nextSig;
-    hudWinCtrl.sendPayload(buildFullPayload(activeGameName, gamePingMs));
+    if (!force && nextSig === lastPushedSig) return true;
+    let sent = false;
+    try {
+      sent = Boolean(hudWinCtrl.sendPayload(buildFullPayload(activeGameName, gamePingMs)));
+    } catch {
+      sent = false;
+    }
+    if (sent) {
+      pendingOcclusionSync = false;
+      lastPushedSig = nextSig;
+    } else {
+      pendingOcclusionSync = true;
+    }
+    return sent;
   };
 
   hudWinCtrl = createHudWindowController({
@@ -197,11 +220,11 @@ function createOverlayController(deps = {}) {
     shouldBeVisible: () => activeMode !== 'off',
     onDomReady: () => pushOverlayData(true),
     onVisible: () => pushOverlayData(true),
-    onResetState: () => { lastPushedSig = ''; },
+    onResetState: () => resetRenderCaches(),
     onHudHwndChange: (key, hwnd) => telSvc.setHudHwnd(key, hwnd),
     onCrashLoopExhausted: ({ reason, exitCode }) => {
       activeMode = 'off';
-      lastPushedSig = '';
+      resetRenderCaches();
       const title = 'Performance HUD Disabled';
       const body = `Telemetry HUD stopped after repeated renderer crashes (${reason}, exit code ${exitCode}). Re-enable it from Settings or Tray when ready.`;
       if (typeof deps.notifyUser === 'function') {
@@ -246,7 +269,7 @@ function createOverlayController(deps = {}) {
       if (hv.valid) activeHotkey = hv.hotkey;
     }
     if (version !== undefined) appVersion = String(version || '');
-    if (stats) {
+    if (stats && typeof stats === 'object') {
       latestStats = stats;
       recordSample(stats);
     }
@@ -261,7 +284,9 @@ function createOverlayController(deps = {}) {
 
   const destroyOverlay = () => {
     activeMode = 'off';
-    lastPushedSig = '';
+    resetRenderCaches();
+    lastFtGameApp = '';
+    ftHistory.length = 0;
     hudWinCtrl.destroy();
   };
 
@@ -288,10 +313,11 @@ function createOverlayController(deps = {}) {
   };
 
   const updateOverlayStats = (stats) => {
-    latestStats = stats;
+    const safeStats = (stats && typeof stats === 'object') ? stats : null;
+    latestStats = safeStats;
     // Sync native occlusion signal when telemetry provides it
-    if (stats && (typeof stats.isOccluded === 'boolean' || typeof stats.occluded === 'boolean')) {
-      const nextOcc = stats.isOccluded === true || stats.occluded === true;
+    if (safeStats && (typeof safeStats.isOccluded === 'boolean' || typeof safeStats.occluded === 'boolean')) {
+      const nextOcc = safeStats.isOccluded === true || safeStats.occluded === true;
       if (nextOcc !== isOccluded) {
         isOccluded = nextOcc;
         if (!isOccluded && pendingOcclusionSync && activeMode !== 'off') {
@@ -301,8 +327,8 @@ function createOverlayController(deps = {}) {
       }
     }
     // Track frame-time history only when Detailed mode could consume MAX 60S or active HUD needs it
-    if (activeMode === 'detailed') {
-      recordSample(stats);
+    if (activeMode === 'detailed' && safeStats) {
+      recordSample(safeStats);
     }
     if (activeMode === 'off') return;
     const win = hudWinCtrl.getWindow();
@@ -313,12 +339,13 @@ function createOverlayController(deps = {}) {
     }
 
     const becameVisible = hudWinCtrl.showInactiveAndTrack();
-    pushOverlayData(becameVisible);
-    const isFs = Boolean(stats && stats.d3dFullscreen);
-    if (becameVisible || isFs !== wasD3dFullscreen) {
+    const isFs = Boolean(safeStats && safeStats.d3dFullscreen);
+    const fsTransition = isFs !== wasD3dFullscreen;
+    wasD3dFullscreen = isFs;
+    pushOverlayData(becameVisible || fsTransition);
+    if (becameVisible || fsTransition) {
       hudWinCtrl.bumpTopmostIfVisible();
     }
-    wasD3dFullscreen = isFs;
   };
 
   const updateOverlayCorner = (corner) => {
@@ -384,6 +411,20 @@ function createOverlayController(deps = {}) {
     hudWinCtrl.bumpTopmostIfVisible();
   };
 
+  const refreshAfterGpuTransition = () => {
+    resetRenderCaches();
+    isOccluded = false;
+    pendingOcclusionSync = false;
+    if (activeMode === 'off') return;
+    if (hudWinCtrl.getWindow() && !hudWinCtrl.getWindow().isDestroyed()) {
+      hudWinCtrl.reanchor({ remeasure: true });
+      pushOverlayData(true);
+      hudWinCtrl.bumpTopmostIfVisible();
+    } else {
+      hudWinCtrl.createOrShow();
+    }
+  };
+
   const isOverlayVisible = () => activeMode !== 'off' && hudWinCtrl.isVisible();
 
   return {
@@ -398,6 +439,7 @@ function createOverlayController(deps = {}) {
     updateOverlayHotkey,
     updateOverlayVisualMode,
     updateOverlayOcclusion,
+    refreshAfterGpuTransition,
     updateOverlayTheme: () => {},
     updateOverlayFontSize: () => {},
     updateOverlayLayout: () => {},
