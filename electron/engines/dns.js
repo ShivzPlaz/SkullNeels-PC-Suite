@@ -96,6 +96,8 @@ function isValidDohUrl(url, options = {}) {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
+  // Reject control characters (CR/LF/NUL) and internal whitespace before WHATWG URL normalization strips them.
+  if (/[\x00-\x1f\x7f\s]/.test(trimmed)) return false;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:' || !parsed.hostname) return false;

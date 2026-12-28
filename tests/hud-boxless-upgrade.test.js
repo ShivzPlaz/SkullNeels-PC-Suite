@@ -709,13 +709,26 @@ test('HUD Stale Helper Notice & Live Trend Charts: fgUnavailable, missing stamp,
   assert.equal(missingBinStatus.reason, 'missing_or_unverified_binary');
 
   // 2. LiveHardwareMonitor.getLatest() exposes binary status even BEFORE first HW| line arrives
+  const origGetBinaryStatus = telemetryService.getBinaryStatus;
+  let initialLatest;
   const mon = new hardware.LiveHardwareMonitor();
-  const initialLatest = mon.getLatest();
+  try {
+    telemetryService.getBinaryStatus = () => ({
+      valid: true,
+      stale: true,
+      reason: 'source_hash_mismatch',
+      exeSha256: 'a'.repeat(64)
+    });
+    mon.invalidateBinaryStatusCache();
+    initialLatest = mon.getLatest();
+  } finally {
+    telemetryService.getBinaryStatus = origGetBinaryStatus;
+    mon.stop();
+  }
   assert.equal(initialLatest.fgUnavailable, true);
   assert.equal(initialLatest.telemetryBinaryStale, true);
   assert.equal(initialLatest.telemetryBinaryReason, 'source_hash_mismatch');
   assert.equal(initialLatest.telemetryBinaryValid, true);
-  mon.stop();
 
   // 3. resolveFrameGenInfo does NOT substitute displayedFps as renderedFps when stale/unavailable
   const fgStale = deck.resolveFrameGenInfo({ fps: 193, renderedFps: null, frameGenActive: false, telemetryBinaryStale: true });

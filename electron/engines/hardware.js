@@ -394,12 +394,14 @@ class LiveHardwareMonitor extends EventEmitter {
     const telemetryBinaryReason = (!telemetryBinaryValid || telemetryBinaryStale)
       ? String(binaryStatus.reason || (!telemetryBinaryValid ? 'missing_or_unverified_binary' : 'source_hash_mismatch'))
       : '';
+    const hasPlaceholderRendered = (fps !== null && (!Number.isFinite(rawRenderedFps) || rawRenderedFps <= 0) && !rawFgFlag);
     const fgInfo = resolveFrameGenInfo({
       fps,
       renderedFps,
       frameGenActive: rawFgFlag,
       telemetryBinaryValid,
-      telemetryBinaryStale
+      telemetryBinaryStale,
+      fgUnavailable: hasPlaceholderRendered
     });
     const frameGenActive = fgInfo.isFrameGenActive;
     const avgFrameTimeMs = (fps !== null && frameGenActive && fgInfo.renderedFps > 0)
@@ -425,10 +427,9 @@ class LiveHardwareMonitor extends EventEmitter {
     }
     const sourceLabel = srcParts.length > 0 ? srcParts.join(' + ') : 'User-Mode OS';
 
-    const hasPlaceholderRendered = (fps !== null && (!Number.isFinite(rawRenderedFps) || rawRenderedFps <= 0) && !frameGenActive);
     const fgUnavailable = Boolean(
-      (telemetryBinaryStale || !telemetryBinaryValid) &&
-      (hasPlaceholderRendered || fps === null)
+      hasPlaceholderRendered ||
+      ((telemetryBinaryStale || !telemetryBinaryValid) && fps === null)
     );
 
     this.current = {
@@ -607,7 +608,8 @@ class LiveHardwareMonitor extends EventEmitter {
     const hasPlaceholderRendered = (this.current.fps !== null && this.current.renderedFps === null && !this.current.frameGenActive);
     const fgUnavailable = Boolean(
       this.current.fgUnavailable ||
-      ((telemetryBinaryStale || !telemetryBinaryValid) && (hasPlaceholderRendered || this.current.fps === null))
+      hasPlaceholderRendered ||
+      ((telemetryBinaryStale || !telemetryBinaryValid) && this.current.fps === null)
     );
     return {
       ...this.current,

@@ -1697,7 +1697,7 @@ const CHANNEL_VALIDATORS = {
 
   'profiles:saveWorkProfiles': (args) => {
     const list = args[0];
-    const arrRes = validateArray(list, { maxLength: 20, label: 'profiles' });
+    const arrRes = validateArray(list, (item) => ok(item), { maxLength: 20, label: 'profiles' });
     if (!arrRes.valid) return arrRes;
     const normalized = [];
     for (let i = 0; i < arrRes.value.length; i++) {
@@ -2134,7 +2134,7 @@ const CHANNEL_VALIDATORS = {
   'debloater:previewChanges': (args) => {
     const ids = args[0];
     if (ids === undefined || ids === null) return ok([null]);
-    const arrRes = validateArray(ids, { maxLength: 200, label: 'ids' });
+    const arrRes = validateArray(ids, (item) => ok(item), { maxLength: 200, label: 'ids' });
     if (!arrRes.valid) return arrRes;
     const clean = [];
     for (let i = 0; i < arrRes.value.length; i++) {
