@@ -423,9 +423,12 @@
     syncAllFgBadges(fg.active, fg.badge, fg.tooltip);
 
     var rawFt = Number(stats.avgFrameTimeMs);
-    var ftVal = hasFps
+    var baseFt = hasFps
       ? ((rawFt > 0 && Number.isFinite(rawFt)) ? rawFt : (1000 / Math.max(1, fpsVal)))
       : null;
+    var ftVal = (hasFps && fg.active && fg.rendered > 0)
+      ? Math.max(baseFt || 0, 1000 / fg.rendered)
+      : baseFt;
 
     if (ftVal !== null) {
       _ftSamples.push(ftVal < 1 ? 1 : (ftVal > 200 ? 200 : ftVal));
@@ -567,7 +570,11 @@
     var longest = hasFps
       ? ((longestRaw > 0 && Number.isFinite(longestRaw)) ? longestRaw : (ftVal !== null ? ftVal : null))
       : null;
-    var wholePc = (cpu !== null && gpu !== null) ? Math.round((cpu + gpu) / 2) : (cpu !== null ? cpu : gpu);
+    var osCpuRaw = Number(stats.osCpuUsage);
+    var hasSeparateOsCpu = (stats.osCpuUsage !== null && stats.osCpuUsage !== undefined && Number.isFinite(osCpuRaw));
+    var gameCpuRaw = Number(stats.gameCpuPct);
+    var hasSeparateGameCpu = (stats.gameCpuPct !== null && stats.gameCpuPct !== undefined && Number.isFinite(gameCpuRaw));
+    var wholePc = hasSeparateOsCpu ? Math.round(osCpuRaw) : cpu;
     var busRaw = Number(stats.busiestThreadPct);
     var busiest = (stats.busiestThreadPct !== null && stats.busiestThreadPct !== undefined && Number.isFinite(busRaw)) ? Math.round(busRaw) : null;
     var usedMemGB = Number(stats.usedMemGB);
@@ -658,6 +665,8 @@
     setBar('dRamBar', ramPct || 0, ramPct !== null ? loadColor(ramPct) : '#94a3b8');
     setText('dRamVal', hasRamGb ? (usedMemGB.toFixed(1) + ' GB') : (ramPct !== null ? (ramPct + '%') : '--'));
     setColor('dRamVal', ramPct !== null ? loadColor(ramPct) : '#f1f5f9');
+    var showWholeRow = Boolean((hasSeparateGameCpu && wholePc !== null) || (hasSeparateOsCpu && wholePc !== null && wholePc !== cpu));
+    setHidden('dWholeRow', !showWholeRow);
     setBar('dWholeBar', wholePc || 0, wholePc !== null ? loadColor(wholePc) : '#94a3b8');
     setText('dWholeVal', wholePc !== null ? (wholePc + '%') : '--%');
     setColor('dWholeVal', wholePc !== null ? loadColor(wholePc) : '#f1f5f9');
@@ -718,7 +727,7 @@
 
     setText('dPipe', hasFps ? 'Live' : 'Standby');
 
-    var detLayoutKey = layoutKey + '|' + (busiest !== null ? 1 : 0) + '|' + (hasVram ? 1 : 0);
+    var detLayoutKey = layoutKey + '|' + (showWholeRow ? 1 : 0) + '|' + (busiest !== null ? 1 : 0) + '|' + (hasVram ? 1 : 0);
     if (modeChanged || scaleChanged || detLayoutKey !== _lastLayoutKey) {
       _lastLayoutKey = detLayoutKey;
       scheduleMeasure(modeChanged || scaleChanged);

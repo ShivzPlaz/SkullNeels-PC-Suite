@@ -962,6 +962,8 @@ public static class SkullNeelTelemetry {
       public int FrameCount;
       public long LatestTs;
       public int StreamIdx;
+      public float RenderedFps;
+      public bool FrameGenActive;
     }
 
     static readonly object _lock = new object();
@@ -991,6 +993,8 @@ public static class SkullNeelTelemetry {
     static float _lastAvgFrameTimeMs = -1f;
     static float _lastFps1Low = -1f;
     static float _lastFps01Low = -1f;
+    static float _lastRenderedFps = -1f;
+    static bool _lastFrameGenActive = false;
 
     static void ResetFrameTimeRingLocked(uint targetPid, int streamIdx, uint fgPid) {
       _ftHead = 0;
@@ -1065,6 +1069,75 @@ public static class SkullNeelTelemetry {
       for (int i = _ftCount - k01; i < _ftCount; i++) sum01 += _ftSortBuf[i];
       double mean01Ms = sum01 / k01;
       if (mean01Ms > 0.0) fps01Low = (float)(1000.0 / mean01Ms);
+    }
+
+    static bool DetectBurstFrameGenLocked(float displayedFps, out float renderedFps) {
+      renderedFps = -1f;
+      if (displayedFps < 20f || _ftCount < 60) return false;
+      int n = Math.Min(_ftCount, 300);
+      double totalWindowMs = 0.0;
+      for (int i = 0; i < n; i++) {
+        int idx = (_ftHead - 1 - i + FRAMETIME_CAP) % FRAMETIME_CAP;
+        double v = _ftSamples[idx];
+        _ftSortBuf[i] = v;
+        totalWindowMs += v;
+      }
+      if (totalWindowMs <= 0.0) return false;
+
+      Array.Sort(_ftSortBuf, 0, n);
+      double p25 = _ftSortBuf[(int)(n * 0.25)];
+      double p90 = _ftSortBuf[(int)(n * 0.90)];
+      if (p25 <= 0.0 || p90 < 8.0 || p90 < (p25 * 2.2)) return false;
+
+      double split = Math.Sqrt(p25 * p90);
+      int shortCount = 0;
+      double shortSum = 0.0;
+      int longCount = 0;
+      double longSum = 0.0;
+      double longSqSum = 0.0;
+      for (int i = 0; i < n; i++) {
+        double v = _ftSortBuf[i];
+        if (v >= split) {
+          longCount++;
+          longSum += v;
+          longSqSum += v * v;
+        } else {
+          shortCount++;
+          shortSum += v;
+        }
+      }
+      if (longCount < 8 || shortCount < 8) return false;
+
+      double meanShort = shortSum / (double)shortCount;
+      double meanLong = longSum / (double)longCount;
+      if (meanShort <= 0.0 || meanLong < (meanShort * 2.5)) return false;
+
+      double longFrac = (double)longCount / (double)n;
+      if (longFrac < 0.13 || longFrac > 0.58) return false;
+
+      // Require steady render-cycle cadence among long intervals so random stutter never triggers FG
+      double variance = (longSqSum / (double)longCount) - (meanLong * meanLong);
+      double stdLong = variance > 0.0 ? Math.Sqrt(variance) : 0.0;
+      double cvLong = meanLong > 0.0 ? (stdLong / meanLong) : 1.0;
+      if (cvLong > 0.35) return false;
+
+      double rawMult = (double)n / (double)longCount;
+      int matchedMult = -1;
+      double bestErr = 1.0;
+      for (int m = 2; m <= 6; m++) {
+        double relErr = Math.Abs(rawMult - (double)m) / (double)m;
+        if (relErr <= 0.12 && relErr < bestErr) {
+          bestErr = relErr;
+          matchedMult = m;
+        }
+      }
+      if (matchedMult < 2) return false;
+
+      double estRendered = ((double)longCount * 1000.0) / totalWindowMs;
+      if (estRendered < 10.0 || (displayedFps - estRendered) < 8.0) return false;
+
+      renderedFps = (float)estRendered;
+      return true;
     }
 
     static readonly Dictionary<uint, string> _pidNames = new Dictionary<uint, string>();
@@ -1529,11 +1602,20 @@ public static class SkullNeelTelemetry {
           sample.LatestTs = flipLatestTs;
           sample.StreamIdx = 5;
           sample.Source = StreamLabel(5);
+          if (hasApi && apiSample.Fps >= 1f && (flipFps / apiSample.Fps) >= 1.30f && (flipFps - apiSample.Fps) >= 8.0f) {
+            sample.RenderedFps = apiSample.Fps;
+            sample.FrameGenActive = true;
+          } else {
+            sample.RenderedFps = -1f;
+            sample.FrameGenActive = false;
+          }
           return true;
         }
       }
 
       if (hasApi) {
+        apiSample.RenderedFps = -1f;
+        apiSample.FrameGenActive = false;
         sample = apiSample;
         return true;
       }
@@ -1674,21 +1756,32 @@ public static class SkullNeelTelemetry {
       _lastAvgFrameTimeMs = -1f;
       _lastFps1Low = -1f;
       _lastFps01Low = -1f;
+      _lastRenderedFps = -1f;
+      _lastFrameGenActive = false;
     }
 
     public static void Sample(uint fgPid, out float fps, out string src, out string app) {
-      float avgFt, f1, f01;
-      Sample(GetForegroundWindow(), fgPid, out fps, out src, out app, out avgFt, out f1, out f01);
+      float avgFt, f1, f01, rend;
+      bool fgOn;
+      Sample(GetForegroundWindow(), fgPid, out fps, out src, out app, out avgFt, out f1, out f01, out rend, out fgOn);
     }
 
     public static void Sample(IntPtr fgWnd, uint fgPid, out float fps, out string src, out string app) {
-      float avgFt, f1, f01;
-      Sample(fgWnd, fgPid, out fps, out src, out app, out avgFt, out f1, out f01);
+      float avgFt, f1, f01, rend;
+      bool fgOn;
+      Sample(fgWnd, fgPid, out fps, out src, out app, out avgFt, out f1, out f01, out rend, out fgOn);
     }
 
     public static void Sample(IntPtr fgWnd, uint fgPid, out float fps, out string src, out string app, out float avgFrameTimeMs, out float fps1Low, out float fps01Low) {
+      float rend;
+      bool fgOn;
+      Sample(fgWnd, fgPid, out fps, out src, out app, out avgFrameTimeMs, out fps1Low, out fps01Low, out rend, out fgOn);
+    }
+
+    public static void Sample(IntPtr fgWnd, uint fgPid, out float fps, out string src, out string app, out float avgFrameTimeMs, out float fps1Low, out float fps01Low, out float renderedFps, out bool frameGenActive) {
       fps = -1f; src = ""; app = "";
       avgFrameTimeMs = -1f; fps1Low = -1f; fps01Low = -1f;
+      renderedFps = -1f; frameGenActive = false;
       if (!_session.Active || _session.Status != 0 || _qpcFreq <= 0) return;
 
       long tickNow = MonotonicMs();
@@ -1700,12 +1793,13 @@ public static class SkullNeelTelemetry {
       string fgName = ResolvePidName(fgPid);
       WindowContext winCtx = CollectWindowContext(fgWnd, fgPid, fgName);
       _lastWinCtx = winCtx;
-      SampleWithContext(winCtx, out fps, out src, out app, out avgFrameTimeMs, out fps1Low, out fps01Low);
+      SampleWithContext(winCtx, out fps, out src, out app, out avgFrameTimeMs, out fps1Low, out fps01Low, out renderedFps, out frameGenActive);
     }
 
-    static void SampleWithContext(WindowContext winCtx, out float fps, out string src, out string app, out float avgFrameTimeMs, out float fps1Low, out float fps01Low) {
+    static void SampleWithContext(WindowContext winCtx, out float fps, out string src, out string app, out float avgFrameTimeMs, out float fps1Low, out float fps01Low, out float renderedFps, out bool frameGenActive) {
       fps = -1f; src = ""; app = "";
       avgFrameTimeMs = -1f; fps1Low = -1f; fps01Low = -1f;
+      renderedFps = -1f; frameGenActive = false;
       if (!_session.Active || _session.Status != 0 || _qpcFreq <= 0 || winCtx == null) return;
 
       long nowQpc;
@@ -1864,6 +1958,19 @@ public static class SkullNeelTelemetry {
             _ftFgPid = fgPid;
           }
           ComputeFrameTimeMetricsLocked(out avgFrameTimeMs, out fps1Low, out fps01Low);
+          if (chosen.FrameGenActive && chosen.RenderedFps >= 1f) {
+            renderedFps = chosen.RenderedFps;
+            frameGenActive = true;
+          } else {
+            float burstRend;
+            if (DetectBurstFrameGenLocked(outFps, out burstRend)) {
+              renderedFps = burstRend;
+              frameGenActive = true;
+            }
+          }
+          if (frameGenActive && renderedFps >= 1f) {
+            avgFrameTimeMs = 1000.0f / renderedFps;
+          }
         }
 
         _lastFps = outFps;
@@ -1873,6 +1980,8 @@ public static class SkullNeelTelemetry {
         _lastAvgFrameTimeMs = avgFrameTimeMs;
         _lastFps1Low = fps1Low;
         _lastFps01Low = fps01Low;
+        _lastRenderedFps = renderedFps;
+        _lastFrameGenActive = frameGenActive;
         fps = outFps;
         src = chosen.Source;
         app = chosen.Name;
@@ -1888,6 +1997,8 @@ public static class SkullNeelTelemetry {
             _lastAvgFrameTimeMs = -1f;
             _lastFps1Low = -1f;
             _lastFps01Low = -1f;
+            _lastRenderedFps = -1f;
+            _lastFrameGenActive = false;
           }
         }
         fps = _lastFps;
@@ -1896,6 +2007,8 @@ public static class SkullNeelTelemetry {
         avgFrameTimeMs = _lastAvgFrameTimeMs;
         fps1Low = _lastFps1Low;
         fps01Low = _lastFps01Low;
+        renderedFps = _lastRenderedFps;
+        frameGenActive = _lastFrameGenActive;
       } else {
         lock (_lock) {
           ResetFrameTimeRingLocked(0, -1, fgPid);
@@ -1906,6 +2019,8 @@ public static class SkullNeelTelemetry {
         _lastAvgFrameTimeMs = -1f;
         _lastFps1Low = -1f;
         _lastFps01Low = -1f;
+        _lastRenderedFps = -1f;
+        _lastFrameGenActive = false;
       }
     }
   }
@@ -2783,8 +2898,10 @@ public static class SkullNeelTelemetry {
     float avgFrameTimeMs = -1f;
     float fps1Low = -1f;
     float fps01Low = -1f;
+    float renderedFps = -1f;
+    bool frameGenActive = false;
     if (_wantFps) {
-      EtwFpsTracker.Sample(fgWnd, fgPid, out finalFps, out fpsSrc, out fpsApp, out avgFrameTimeMs, out fps1Low, out fps01Low);
+      EtwFpsTracker.Sample(fgWnd, fgPid, out finalFps, out fpsSrc, out fpsApp, out avgFrameTimeMs, out fps1Low, out fps01Low, out renderedFps, out frameGenActive);
     }
 
     // Optional RTSS/MAHM FPS fallback ONLY if ETW had no active sample & RTSS happens to be running (strictly read-only)
@@ -2842,7 +2959,9 @@ public static class SkullNeelTelemetry {
       _nextRtssProbeMs = foundRtss ? 0 : (probeNowMs + 15000);
     }
     if (finalFps <= 0f && mahmFps > 0f) { finalFps = mahmFps; fpsSrc = "Afterburner"; }
-    if (finalFps > 0f && avgFrameTimeMs <= 0f) {
+    if (finalFps > 0f && frameGenActive && renderedFps >= 1f) {
+      avgFrameTimeMs = 1000.0f / renderedFps;
+    } else if (finalFps > 0f && avgFrameTimeMs <= 0f) {
       avgFrameTimeMs = 1000.0f / finalFps;
     }
 
@@ -2860,11 +2979,12 @@ public static class SkullNeelTelemetry {
 
     return string.Format(
       CultureInfo.InvariantCulture,
-      "HW|{0}|{1:F1}|{2:F1}|{3:F1}|{4:F1}|{5:F1}|{6}|{7}|{8}|{9}|0|{10}|{11:F2}|{12:F1}|{13:F1}|-1.0|0",
+      "HW|{0}|{1:F1}|{2:F1}|{3:F1}|{4:F1}|{5:F1}|{6}|{7}|{8}|{9}|0|{10}|{11:F2}|{12:F1}|{13:F1}|{14:F1}|{15}",
       hasMahm ? 1 : 0, cpuUsage, cpuTemp, bestGpuUsage, bestGpuTemp,
       finalFps, fpsSrc, safeApp, safeGpuName,
       EtwFpsTracker.Status, d3dFs,
-      avgFrameTimeMs, fps1Low, fps01Low
+      avgFrameTimeMs, fps1Low, fps01Low,
+      renderedFps, frameGenActive ? 1 : 0
     );
   }
 

@@ -457,3 +457,120 @@ test('HUD Upgrade: unified overlay mode controller, net opt-in ping probe lifecy
   assert.equal(/backdrop-filter/i.test(netHtml), false, 'tray-widget.html must have zero DWM backdrop-filter blur');
   assert.match(netHtml, /border:\s*none/, 'tray-widget.html must remain pure Boxless Halo OSD');
 });
+
+test('HUD Telemetry Regression: 6x Frame Gen reports real rendered FPS, real frame time, MAX 60S, GPU bottleneck, and non-fabricated Whole PC', () => {
+  const deck = require('../electron/hud-telemetry-deck');
+  const hardware = require('../electron/engines/hardware');
+
+  // 1. resolveFrameGenInfo snaps 193/31 (~6.23x) and 188/31 (~6.06x) cleanly to FG 6x
+  const fg6 = deck.resolveFrameGenInfo({ fps: 193, renderedFps: 31, frameGenActive: true });
+  assert.equal(fg6.isFrameGenActive, true);
+  assert.equal(fg6.multiplier, 6);
+  assert.equal(fg6.badgeText, 'FG 6x');
+  assert.equal(fg6.renderedFps, 31);
+  assert.equal(fg6.displayedFps, 193);
+
+  // 2. analyzeHudBottleneck reports "GPU is the limit" (NOT false "Frame-time variance detected")
+  const adv = deck.analyzeHudBottleneck({
+    fps: 193,
+    renderedFps: 31,
+    frameGenActive: true,
+    fps1Low: 32,
+    fps01Low: 31,
+    gpuUsage: 94,
+    cpuUsage: 86,
+    ramUsage: 45
+  });
+  assert.equal(adv.headline, 'GPU is the limit');
+  assert.equal(adv.tone, 'amber');
+
+  // Even when GPU is below limit (85%), FG 6x must NOT falsely trigger frame-time variance from low1 / displayedFps
+  const advNoFalseWarn = deck.analyzeHudBottleneck({
+    fps: 193,
+    renderedFps: 31,
+    frameGenActive: true,
+    fps1Low: 32,
+    fps01Low: 31,
+    gpuUsage: 85,
+    cpuUsage: 67,
+    ramUsage: 45
+  });
+  assert.equal(advNoFalseWarn.headline, 'Balanced frame pacing');
+
+  // 3. hardware.js promotes avgFrameTimeMs to real frame time (>= 1000 / renderedFps) even if native line passed 5.3ms
+  const mon = new hardware.LiveHardwareMonitor();
+  mon.demandActive = true;
+  mon.overlayActive = true;
+  mon.handleHwLine('HW|0|86.0|68.0|94.0|62.0|193.0|ETW Flip|vodka.exe|RTX 5090|0|0|1|5.30|32.0|31.0|31.0|1');
+  const hwLatest = mon.getLatest();
+  assert.equal(hwLatest.fps, 193);
+  assert.equal(hwLatest.renderedFps, 31);
+  assert.equal(hwLatest.frameGenActive, true);
+  assert.equal(hwLatest.fgBadgeText, 'FG 6x');
+  assert.ok(hwLatest.avgFrameTimeMs >= 32.2 && hwLatest.avgFrameTimeMs <= 32.4, `Expected ~32.26ms real frame time, got ${hwLatest.avgFrameTimeMs}`);
+  mon.stop();
+
+  // 4. overlay.js tracks real frame time (~32.3ms) for MAX 60S when FG is active
+  const ovEnv = createMockElectronEnv();
+  const ov = overlayMod.createOverlayController({ ...ovEnv, telemetryService: { setHudHwnd() {} } });
+  const ovWin = ov.createOrShowOverlay({
+    mode: 'detailed',
+    stats: { fps: 193, renderedFps: 31, frameGenActive: true, avgFrameTimeMs: 5.3, cpuUsage: 86, gpuUsage: 94 }
+  });
+  ovWin.webContents.emit('did-finish-load');
+  const longest = ov.getState().longestFrameMs;
+  assert.ok(longest >= 32.2 && longest <= 32.4, `Expected MAX 60S ~32.3ms, got ${longest}`);
+  ov.destroyOverlay();
+
+  // 5. overlay-renderer.js displays ACTUAL DISPLAYED, FG 6x, 31 rendered FPS, real frame time (~32.3 ms), and NO bogus (cpu+gpu)/2 Whole PC
+  const ids = [
+    'deckRoot', 'cGameName', 'cGameSep', 'cFps', 'cFgBadge', 'cCpu', 'cCpuTemp', 'cGpu', 'cGpuTemp', 'cPingWrap', 'cPing',
+    'iGameName', 'iSrcTag', 'iFps', 'iFgBadge', 'i1Low', 'iFt', 'iGpu', 'iGpuBar', 'iCpu', 'iCpuBar', 'iRam', 'iRamBar', 'impSparkArea', 'impSparkLine',
+    'dHeroLabel', 'dGameName', 'dFps', 'dFgBadge', 'dSrc', 'dRealSub', 'dFgStatus', 'dFt', 'dYMax', 'dYMid', 'detSparkArea', 'detSparkLine', 'd1Low', 'd01Low', 'dLongest',
+    'dAdvWrap', 'dAdvTitle', 'dAdvHint', 'dGpuBar', 'dGpuVal', 'dCpuBar', 'dCpuVal', 'dRamBar', 'dRamVal', 'dWholeRow', 'dWholeBar', 'dWholeVal',
+    'dBusiestRow', 'dBusiestBar', 'dBusiestVal', 'dVramText', 'dVramSeg', 'dVramUsed', 'dVramOther',
+    'dCpuTemp', 'dGpuTemp', 'dRamPool', 'dPingRow', 'dPing', 'dPowerPlan', 'dPriority', 'dUltraStatus', 'dPipe', 'dHotkeyHint'
+  ];
+  const sb = createHudSandbox(ids);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'overlay-renderer.js'), 'utf8'), sb.ctx);
+  sb.emitDomReady();
+  sb.getOverlayCb()({
+    mode: 'detailed',
+    activeGameName: 'vodka',
+    frameGen: fg6,
+    bottleneck: adv,
+    longestFrameMs: 38.6,
+    stats: {
+      fps: 193,
+      renderedFps: 31,
+      frameGenActive: true,
+      avgFrameTimeMs: 5.3,
+      fps1Low: 32,
+      fps01Low: 31,
+      cpuUsage: 86,
+      gpuUsage: 94,
+      ramUsage: 45,
+      usedMemGB: 27.9,
+      totalMemGB: 61.4
+    }
+  });
+  assert.equal(sb.map.get('dHeroLabel').textContent, 'ACTUAL DISPLAYED');
+  assert.equal(sb.map.get('dFps').textContent, '193');
+  assert.equal(sb.map.get('dFgBadge').textContent, 'FG 6x');
+  assert.equal(sb.map.get('dRealSub').textContent, '31 rendered FPS');
+  assert.equal(sb.map.get('dFgStatus').textContent, 'FG: 6x (2x–6x)');
+  assert.equal(sb.map.get('dFt').textContent, '32.3 ms');
+  assert.equal(sb.map.get('dLongest').textContent, '38.6 ms');
+  assert.equal(sb.map.get('dAdvTitle').textContent, 'GPU is the limit');
+  // Must NEVER fabricate Whole PC as (86 + 94) / 2 = 90%
+  assert.equal(sb.map.get('dWholeVal').textContent, '86%');
+  assert.equal(sb.map.get('dWholeRow').classList.contains('is-hidden'), true);
+
+  // 6. C# telemetry_native.cs stays 100% C# 4.0 compatible and no longer hardcodes |-1.0|0
+  const cs = fs.readFileSync(path.join(ROOT, 'electron', 'engines', 'telemetry_native.cs'), 'utf8');
+  assert.ok(cs.includes('sample.RenderedFps = apiSample.Fps;'));
+  assert.ok(cs.includes('sample.FrameGenActive = true;'));
+  assert.ok(cs.includes('DetectBurstFrameGenLocked('));
+  assert.doesNotMatch(cs, /\|\-1\.0\|0",/);
+  assert.match(cs, /"HW\|.*\|\{14:F1\}\|\{15\}"/);
+});

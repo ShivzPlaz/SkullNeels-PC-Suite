@@ -89,11 +89,14 @@ function createOverlayController(deps = {}) {
     const now = Date.now();
     const fps = Number(stats.fps);
     const hasLiveFps = Number.isFinite(fps) && fps > 0;
-    const ms = hasLiveFps
-      ? ((Number.isFinite(Number(stats.avgFrameTimeMs)) && Number(stats.avgFrameTimeMs) > 0)
-        ? Number(stats.avgFrameTimeMs)
-        : (1000 / fps))
+    const rawAvgFt = Number(stats.avgFrameTimeMs);
+    const baseMs = hasLiveFps
+      ? ((Number.isFinite(rawAvgFt) && rawAvgFt > 0) ? rawAvgFt : (1000 / fps))
       : 0;
+    const fg = hasLiveFps ? getCachedFrameGen(stats) : null;
+    const ms = (hasLiveFps && fg && fg.isFrameGenActive && fg.renderedFps > 0)
+      ? Math.max(baseMs, 1000 / fg.renderedFps)
+      : baseMs;
     if (ms > 0) {
       ftHistory.push({ ts: now, ms });
       const cutoff = now - 60000;

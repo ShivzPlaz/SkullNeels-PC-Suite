@@ -198,7 +198,7 @@ class LiveHardwareMonitor extends EventEmitter {
       fps = null;
     }
 
-    const avgFrameTimeMs = (fps !== null && Number.isFinite(rawAvgFrameTimeMs) && rawAvgFrameTimeMs > 0)
+    const rawResolvedAvgFt = (fps !== null && Number.isFinite(rawAvgFrameTimeMs) && rawAvgFrameTimeMs > 0)
       ? Number(rawAvgFrameTimeMs.toFixed(2))
       : null;
     const fps1Low = (fps !== null && Number.isFinite(rawFps1Low) && rawFps1Low > 0)
@@ -212,6 +212,9 @@ class LiveHardwareMonitor extends EventEmitter {
       : null;
     const fgInfo = resolveFrameGenInfo({ fps, renderedFps, frameGenActive: rawFgFlag });
     const frameGenActive = fgInfo.isFrameGenActive;
+    const avgFrameTimeMs = (fps !== null && frameGenActive && fgInfo.renderedFps > 0)
+      ? Number(Math.max(rawResolvedAvgFt || 0, 1000 / fgInfo.renderedFps).toFixed(2))
+      : rawResolvedAvgFt;
 
     const fpsAdvisory = (this.overlayActive && fps === null && etwStatus === 5) ? 'needs-admin' : '';
     const cpuTempAdvisory = (cpuTemp === null) ? 'acpi-unavailable' : '';
@@ -263,6 +266,8 @@ class LiveHardwareMonitor extends EventEmitter {
       this.recordFrameSample({
         ts: now,
         fps,
+        renderedFps,
+        frameGenActive,
         frameTimeMs: avgFrameTimeMs || Number((1000 / fps).toFixed(2)),
         fps1Low,
         fps01Low,

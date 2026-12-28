@@ -329,7 +329,10 @@ function analyzeHudBottleneck(stats = {}) {
       tone: 'neutral'
     };
   }
-  if (hasGpu && gpu >= 95 && (!hasCpu || cpu < 88)) {
+  const fg = resolveFrameGenInfo(stats);
+  const effectiveFps = (fg.isFrameGenActive && fg.renderedFps > 0) ? fg.renderedFps : fps;
+
+  if (hasGpu && gpu >= 92 && (!hasCpu || cpu < 90)) {
     return {
       headline: 'GPU is the limit',
       hint: 'Lower upscaling, shadows, or ray tracing',
@@ -350,7 +353,7 @@ function analyzeHudBottleneck(stats = {}) {
       tone: 'danger'
     };
   }
-  if (Number.isFinite(low1) && low1 > 0 && fps >= 40 && (low1 / fps) < 0.62) {
+  if (Number.isFinite(low1) && low1 > 0 && effectiveFps >= 40 && (low1 / effectiveFps) < 0.62) {
     return {
       headline: 'Frame-time variance detected',
       hint: 'Enable Reflex/Anti-Lag or cap FPS slightly below avg',

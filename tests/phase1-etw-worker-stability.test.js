@@ -404,7 +404,9 @@ test('telemetry_native.cs implements shared EtwSessionState, orphan reaper, boun
   assert.match(cs, /Timeout\.Infinite\);/);
   assert.match(cs, /_hudCount == 0/);
   assert.match(cs, /_cachedNicSignature/);
-  assert.match(cs, /\|\-1\.0\|0",/);
+  assert.match(cs, /\|\{14:F1\}\|\{15\}",/);
+  assert.doesNotMatch(cs, /\|\-1\.0\|0",/);
+  assert.match(cs, /static bool DetectBurstFrameGenLocked\(/);
   assert.doesNotMatch(cs, /ControlLib\.dll/i);
   assert.doesNotMatch(cs, /_stickyLastLiveQpc/);
   assert.doesNotMatch(cs, /using System\.Runtime\.CompilerServices;/);
