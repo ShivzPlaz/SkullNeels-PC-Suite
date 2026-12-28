@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.6.9",
+      "date": "2026-12-28",
+      "title": "SkullNeel's PC Suite v2.6.9 — User-Mode VRAM Monitor, Kinetic HUD Sparklines & Browser Trim Polish",
+      "changes": [
+        "User-Mode VRAM Monitor Engine: Added 100% user-mode VRAM telemetry (nvidia-smi + 64-bit >4 GB Windows registry DXGI fallback) integrated into live hardware stats.",
+        "HUD Overlay & Sparklines Upgrade: Refined Important and Detailed HUD ordering, added kinetic sparkline beacons, upgraded high-contrast theme palettes, and removed the Driver-managed label."
+      ],
+      "fixes": [
+        "Improved browser memory trimming error reporting and aligned QA unit & Electron smoke tests with current tab/subtab layouts."
+      ]
+    },
+    {
       "version": "2.6.8",
       "date": "2026-12-27",
       "title": "SkullNeel's PC Suite v2.6.8 — HUD Watermark Cleanup & Browser Memory Trim Hardening",
