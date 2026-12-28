@@ -425,15 +425,36 @@ export default function BrowserInspectorDrawer({
 
           {subTab === 'extensions' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold inline-flex items-center gap-1.5">
                   <Puzzle className="h-4 w-4" />
                   Installed Extensions (Read-Only Audit)
                 </h3>
                 <span className={`text-xs tabular-nums ${mutedCls}`}>
                   {browser.extensions?.length || 0} found
+                  {browser.extensionSummary?.totalEstimatedRamMb
+                    ? ` · ~${browser.extensionSummary.totalEstimatedRamMb} MB est. RAM`
+                    : ''}
+                  {browser.extensionSummary?.totalDiskBytes
+                    ? ` · ${formatBytes(browser.extensionSummary.totalDiskBytes)} disk`
+                    : ''}
                 </span>
               </div>
+              {(browser.extensionSummary?.heavyMemoryCount > 0 || browser.extensionSummary?.persistentBackgroundCount > 0) && (
+                <div className={`rounded-xl border px-3.5 py-2 text-[11px] tabular-nums ${borderCls} ${mutedCls}`}>
+                  {browser.extensionSummary.heavyMemoryCount > 0 && (
+                    <span className={isLight ? 'text-amber-700 font-medium' : 'text-amber-300 font-medium'}>
+                      {browser.extensionSummary.heavyMemoryCount} heavy-memory add-on(s)
+                    </span>
+                  )}
+                  {browser.extensionSummary.heavyMemoryCount > 0 && browser.extensionSummary.persistentBackgroundCount > 0 && ' · '}
+                  {browser.extensionSummary.persistentBackgroundCount > 0 && (
+                    <span>
+                      {browser.extensionSummary.persistentBackgroundCount} persistent MV2/offscreen background page(s)
+                    </span>
+                  )}
+                </div>
+              )}
               {!browser.extensions || browser.extensions.length === 0 ? (
                 <div className={`rounded-xl border p-8 text-center text-xs ${borderCls} ${mutedCls}`}>
                   No third-party extensions detected for {browser.name}.
@@ -442,18 +463,51 @@ export default function BrowserInspectorDrawer({
                 <div className={`divide-y rounded-xl border ${borderCls}`}>
                   {browser.extensions.map((ext) => {
                     const high = ext.riskLevel === 'high' || ext.risk === 'high';
+                    const isEnabled = ext.enabled !== false;
+                    const estRam = isEnabled ? Math.max(0, Number(ext.estimatedRamMb ?? ext.memoryFootprint?.estimatedRamMb) || 0) : 0;
+                    const disk = Math.max(0, Number(ext.diskBytes ?? ext.memoryFootprint?.diskBytes) || 0);
+                    const isHeavy = isEnabled && (ext.memoryTier === 'heavy' || estRam >= 45);
+                    const bgMode = ext.backgroundMode || ext.permissionAudit?.backgroundMode || 'none';
+                    const bgLabel = bgMode === 'persistent_page'
+                      ? 'Persistent MV2'
+                      : bgMode === 'offscreen'
+                        ? 'Offscreen'
+                        : bgMode === 'service_worker'
+                          ? 'Service Worker'
+                          : bgMode === 'event_page'
+                            ? 'Event Page'
+                            : 'On-demand';
+                    const flagged = Array.isArray(ext.flaggedPermissions) ? ext.flaggedPermissions : [];
                     return (
-                      <div key={ext.id || ext.name} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
-                        <div className="min-w-0">
-                          <p className="font-medium truncate">{ext.name}</p>
-                          <p className={`${mutedCls} tabular-nums`}>
-                            {ext.version ? `v${ext.version}` : 'Unknown version'}
-                            {ext.permissionsCount ? ` · ${ext.permissionsCount} permissions` : ''}
-                          </p>
+                      <div key={ext.id || ext.name} className="flex flex-col gap-1.5 px-4 py-3 text-xs">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium truncate">
+                              {ext.name}
+                              {!isEnabled && <span className={`ml-2 text-[10px] uppercase ${mutedCls}`}>(Disabled)</span>}
+                            </p>
+                            <p className={`${mutedCls} tabular-nums`}>
+                              {ext.version ? `v${ext.version}` : 'Unknown version'}
+                              {ext.manifestVersion ? ` · MV${ext.manifestVersion}` : ''}
+                              {` · ${bgLabel}`}
+                              {ext.permissionsCount ? ` · ${ext.permissionsCount} perms` : ''}
+                              {disk > 0 ? ` · ${formatBytes(disk)}` : ''}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0 tabular-nums">
+                            <p className={`font-medium ${isHeavy || high ? (isLight ? 'text-amber-700' : 'text-amber-400') : (isLight ? 'text-emerald-700' : 'text-emerald-400')}`}>
+                              {isEnabled ? `~${estRam} MB est.` : '0 MB active'}
+                            </p>
+                            <p className={`text-[10px] ${mutedCls}`}>
+                              {high ? 'High Risk' : (ext.riskLevel === 'medium' ? 'Medium Risk' : 'Low Risk')}
+                            </p>
+                          </div>
                         </div>
-                        <span className={`font-medium shrink-0 ${high ? (isLight ? 'text-amber-700' : 'text-amber-400') : (isLight ? 'text-emerald-700' : 'text-emerald-400')}`}>
-                          {high ? 'Review Overhead' : 'Low Risk'}
-                        </span>
+                        {flagged.length > 0 && (
+                          <p className={`text-[10.5px] font-mono truncate ${mutedCls}`} title={flagged.join(', ')}>
+                            Flagged: {flagged.join(', ')}
+                          </p>
+                        )}
                       </div>
                     );
                   })}

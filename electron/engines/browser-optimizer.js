@@ -619,7 +619,7 @@ async function detectBrowserFaults(browser, isRunning, cacheSizes, extCountMap) 
     });
   }
 
-  // 5. Risky extensions cross-link
+  // 5. Risky extensions & memory footprint cross-link
   const extInfo = extCountMap.get(browser.id);
   if (extInfo && extInfo.highRisk > 0) {
     findings.push({
@@ -628,11 +628,41 @@ async function detectBrowserFaults(browser, isRunning, cacheSizes, extCountMap) 
       severity: 'warning',
       kind: 'risky_extensions',
       title: `${extInfo.highRisk} high-permission extension(s)`,
-      summary: `Audited ${extInfo.total} extensions; review broad-permission add-ons that increase RAM/CPU.`,
+      summary: `Audited ${extInfo.total} extensions (~${extInfo.totalEstimatedRamMb} MB est. RAM); review broad-permission add-ons that increase RAM/CPU.`,
       reclaimableBytes: 0,
       requiresClosed: false,
       safeAutoFix: false,
       recommendedAction: 'Inspect inside the Extensions panel and disable unused add-ons'
+    });
+  }
+  if (extInfo && (extInfo.heavyMemory > 0 || extInfo.totalEstimatedRamMb >= 120)) {
+    findings.push({
+      id: `${browser.id}:extension_memory_bloat`,
+      browserId: browser.id,
+      severity: 'warning',
+      kind: 'extension_memory_bloat',
+      title: `Elevated extension memory footprint (~${extInfo.totalEstimatedRamMb} MB est.)`,
+      summary: extInfo.heavyMemory > 0
+        ? `${extInfo.heavyMemory} active extension(s) carry heavy estimated RAM overhead across persistent scripts, all-site hooks, or large bundles.`
+        : `${extInfo.enabledCount} active extensions combine for ~${extInfo.totalEstimatedRamMb} MB estimated RAM overhead.`,
+      reclaimableBytes: 0,
+      requiresClosed: false,
+      safeAutoFix: false,
+      recommendedAction: 'Sort by Memory in the Extensions audit tab and trim unused add-ons'
+    });
+  }
+  if (extInfo && extInfo.persistentBg > 0) {
+    findings.push({
+      id: `${browser.id}:persistent_mv2_extensions`,
+      browserId: browser.id,
+      severity: 'info',
+      kind: 'persistent_mv2_extensions',
+      title: `${extInfo.persistentBg} persistent background extension(s)`,
+      summary: 'Persistent MV2 background pages or offscreen documents stay resident in RAM even when idle.',
+      reclaimableBytes: 0,
+      requiresClosed: false,
+      safeAutoFix: false,
+      recommendedAction: 'Check for lightweight MV3 or event-driven equivalents inside your browser'
     });
   }
 
@@ -741,13 +771,35 @@ async function scanInstalledBrowsers(options = {}) {
     const bid = String(ext.browserId || '').toLowerCase();
     if (!extByBrowser.has(bid)) {
       extByBrowser.set(bid, []);
-      extCounts.set(bid, { total: 0, highRisk: 0, adblockOverlap: null });
+      extCounts.set(bid, {
+        total: 0,
+        enabledCount: 0,
+        highRisk: 0,
+        mediumRisk: 0,
+        heavyMemory: 0,
+        persistentBg: 0,
+        broadHost: 0,
+        totalDiskBytes: 0,
+        totalEstimatedRamMb: 0,
+        adblockOverlap: null
+      });
     }
     extByBrowser.get(bid).push(ext);
     const c = extCounts.get(bid);
     c.total++;
+    const isEnabled = ext.enabled !== false;
+    if (isEnabled) c.enabledCount++;
     const isHigh = ext.riskLevel === 'high' || ext.risk === 'high';
+    const isMed = ext.riskLevel === 'medium' || ext.risk === 'medium';
     if (isHigh) c.highRisk++;
+    else if (isMed) c.mediumRisk++;
+    const estRamMb = isEnabled ? Math.max(0, Number(ext.estimatedRamMb ?? ext.memoryFootprint?.estimatedRamMb) || 0) : 0;
+    const diskBytes = Math.max(0, Number(ext.diskBytes ?? ext.memoryFootprint?.diskBytes) || 0);
+    c.totalDiskBytes += diskBytes;
+    c.totalEstimatedRamMb += estRamMb;
+    if (isEnabled && (ext.memoryTier === 'heavy' || estRamMb >= 45)) c.heavyMemory++;
+    if (isEnabled && (ext.hasPersistentBackground || ext.permissionAudit?.hasPersistentBackground)) c.persistentBg++;
+    if (ext.hasAllUrlsAccess || ext.permissionAudit?.hasAllUrlsAccess) c.broadHost++;
     const extName = String(ext.name || '');
     const perms = Array.isArray(ext.flaggedPermissions) ? ext.flaggedPermissions : [];
     if (
@@ -811,6 +863,20 @@ async function scanInstalledBrowsers(options = {}) {
       findings,
       health,
       extensions: (extByBrowser.get(b.id) || []).slice(0, 60),
+      extensionSummary: (() => {
+        const info = extCounts.get(b.id);
+        return {
+          total: info?.total || 0,
+          enabledCount: info?.enabledCount || 0,
+          highRiskCount: info?.highRisk || 0,
+          mediumRiskCount: info?.mediumRisk || 0,
+          heavyMemoryCount: info?.heavyMemory || 0,
+          persistentBackgroundCount: info?.persistentBg || 0,
+          broadHostAccessCount: info?.broadHost || 0,
+          totalDiskBytes: info?.totalDiskBytes || 0,
+          totalEstimatedRamMb: info?.totalEstimatedRamMb || 0
+        };
+      })(),
       managedEntries
     });
   }

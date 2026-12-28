@@ -127,16 +127,18 @@ export default function GameProfilesPanel({ onLog }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
     loadAll();
     const unsubStatus = window.electronAPI?.onGameWatcherStatus?.((next) => {
-      if (next && typeof next === 'object') setWatcherStatus((prev) => ({ ...prev, ...next }));
+      if (active && next && typeof next === 'object') setWatcherStatus((prev) => ({ ...prev, ...next }));
     });
     const unsubDigest = window.electronAPI?.onGameSessionDigest?.((digest) => {
-      if (digest && digest.id) {
+      if (active && digest && digest.id) {
         setDigests((prev) => [digest, ...prev.filter((d) => d.id !== digest.id)].slice(0, 20));
       }
     });
     return () => {
+      active = false;
       if (typeof unsubStatus === 'function') unsubStatus();
       if (typeof unsubDigest === 'function') unsubDigest();
     };

@@ -30,6 +30,14 @@
   var _graphVer = 0;
   var _lastImpStroke = '';
   var _lastDetStroke = '';
+  var _lastFgAttr = '';
+  var _lastFgStrength = '';
+  var _lastFgDuration = '';
+  var PATH_POINTS = 28;
+  var _pathAnimRaf = 0;
+  var _pathAnimLastTs = 0;
+  var _impAnim = { cur: null, target: null, ceiling: null, targetCeiling: null, w: 274, h: 26, stroke: '#22d3ee', glow: 'rgba(34,211,238,0.40)', fill: 'rgba(34,211,238,0.28)', showDot: false, lastX: 268 };
+  var _detAnim = { cur: null, target: null, ceiling: null, targetCeiling: null, w: 250, h: 54, stroke: '#22d3ee', glow: 'rgba(34,211,238,0.40)', fill: 'rgba(34,211,238,0.28)', showDot: false, lastX: 244 };
 
   function $(id) {
     var el = _elCache[id];
@@ -200,6 +208,240 @@
     };
   }
 
+  function computeSampleCeiling(samples) {
+    var maxVal = 16.6;
+    for (var i = 0; i < samples.length; i++) {
+      if (samples[i] > maxVal) maxVal = samples[i];
+    }
+    return Math.max(16, Math.ceil(maxVal * 1.15));
+  }
+
+  function resolveFgFlowMeta(badge) {
+    var m = /([2-6])\s*x/i.exec(String(badge || ''));
+    var mult = m ? Number(m[1]) : 2;
+    var clamped = Math.max(2, Math.min(6, mult));
+    var dur = (1.7 - ((clamped - 2) / 4) * 0.85).toFixed(2) + 's';
+    return { strength: clamped + 'x', duration: dur };
+  }
+
+  function resampleTargetY(samples, h, count, ceilingOverride) {
+    var yBottom = h - 3;
+    var yBase = h - 4;
+    var usableH = h - 6;
+    var len = samples.length;
+    var out = new Array(count);
+    if (len < 2) {
+      for (var k = 0; k < count; k++) out[k] = yBase;
+      return out;
+    }
+    var ceiling = (typeof ceilingOverride === 'number' && ceilingOverride > 0)
+      ? ceilingOverride
+      : computeSampleCeiling(samples);
+    var invCeil = 1 / ceiling;
+    for (var j = 0; j < count; j++) {
+      var t = (j / (count - 1)) * (len - 1);
+      var idx0 = Math.floor(t);
+      var idx1 = Math.min(len - 1, idx0 + 1);
+      var frac = t - idx0;
+      var val = samples[idx0] + (samples[idx1] - samples[idx0]) * frac;
+      var norm = val * invCeil;
+      if (norm < 0) norm = 0;
+      else if (norm > 1) norm = 1;
+      out[j] = yBottom - norm * usableH;
+    }
+    return out;
+  }
+
+  function buildSmoothPathFromY(ys, w, h) {
+    var n = ys.length;
+    var usableW = Math.max(10, w - 6);
+    var yTop = 3;
+    var yBottom = h - 3;
+    if (n < 2) {
+      var yb = h - 4;
+      var flatD = 'M0,' + yb + ' L' + usableW + ',' + yb;
+      return {
+        line: flatD,
+        area: flatD + ' L' + usableW + ',' + h + ' L0,' + h + ' Z',
+        lastX: usableW,
+        lastY: yb
+      };
+    }
+    var step = usableW / (n - 1);
+    var xs = new Array(n);
+    for (var i = 0; i < n; i++) xs[i] = i * step;
+    var d = 'M' + xs[0].toFixed(1) + ',' + ys[0].toFixed(1);
+    for (var j = 0; j < n - 1; j++) {
+      var p0y = j > 0 ? ys[j - 1] : ys[j];
+      var p1x = xs[j];
+      var p1y = ys[j];
+      var p2x = xs[j + 1];
+      var p2y = ys[j + 1];
+      var p3y = j + 2 < n ? ys[j + 2] : ys[j + 1];
+      var c1x = p1x + step / 3;
+      var c2x = p2x - step / 3;
+      var c1y = p1y + (p2y - p0y) / 6;
+      var c2y = p2y - (p3y - p1y) / 6;
+      if (c1y < yTop) c1y = yTop;
+      else if (c1y > yBottom) c1y = yBottom;
+      if (c2y < yTop) c2y = yTop;
+      else if (c2y > yBottom) c2y = yBottom;
+      d += ' C' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + p2x.toFixed(1) + ',' + p2y.toFixed(1);
+    }
+    var lastX = Math.round(xs[n - 1] * 10) / 10;
+    var lastY = Math.round(ys[n - 1] * 10) / 10;
+    return {
+      line: d,
+      area: d + ' L' + lastX + ',' + h + ' L0,' + h + ' Z',
+      lastX: lastX,
+      lastY: lastY
+    };
+  }
+
+  function canAnimatePaths() {
+    if (_lastVisualModeAttr === 'lite' || _lastVisualModeAttr === 'reduced_motion' || _lastFullscreenAttr === 'true') {
+      return false;
+    }
+    return typeof requestAnimationFrame === 'function';
+  }
+
+  function applySmoothPathsToDom(prefix, animState) {
+    var svg = $(prefix + 'SparkSvg');
+    var linePath = $(prefix + 'SparkPath');
+    var glowPath = $(prefix + 'SparkGlowPath');
+    var areaPath = $(prefix + 'SparkAreaPath');
+    var fgPulsePath = $(prefix + 'FgPulsePath');
+    var gradTop = $(prefix + 'GradTop');
+    var beacon = $(prefix + 'SparkBeacon');
+    var dot = $(prefix + 'SparkDot');
+    if (!linePath && !glowPath && !areaPath) return;
+    if (svg) setAttr(svg, prefix + 'SparkSvg', 'data-smooth', 'on');
+    var built = buildSmoothPathFromY(animState.cur || animState.target, animState.w, animState.h);
+    if (glowPath) {
+      setAttr(glowPath, prefix + 'SparkGlowPath', 'd', built.line);
+      setAttr(glowPath, prefix + 'SparkGlowPath', 'stroke', animState.glow);
+    }
+    if (linePath) {
+      setAttr(linePath, prefix + 'SparkPath', 'd', built.line);
+      setAttr(linePath, prefix + 'SparkPath', 'stroke', animState.stroke);
+    }
+    if (areaPath) {
+      setAttr(areaPath, prefix + 'SparkAreaPath', 'd', built.area);
+      setAttr(areaPath, prefix + 'SparkAreaPath', 'fill', gradTop ? ('url(#' + prefix + 'AreaGrad)') : animState.fill);
+    }
+    if (fgPulsePath) {
+      setAttr(fgPulsePath, prefix + 'FgPulsePath', 'd', built.line);
+    }
+    if (animState.showDot && beacon) {
+      setAttr(beacon, prefix + 'SparkBeacon', 'cx', built.lastX);
+      setAttr(beacon, prefix + 'SparkBeacon', 'cy', built.lastY);
+      setAttr(beacon, prefix + 'SparkBeacon', 'fill', animState.glow);
+    }
+    if (animState.showDot && dot) {
+      setAttr(dot, prefix + 'SparkDot', 'cx', built.lastX);
+      setAttr(dot, prefix + 'SparkDot', 'cy', built.lastY);
+      setAttr(dot, prefix + 'SparkDot', 'stroke', animState.stroke);
+    }
+  }
+
+  function stopPathAnimation() {
+    if (_pathAnimRaf && _pathAnimRaf !== -1 && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(_pathAnimRaf); } catch (_e) {}
+    }
+    _pathAnimRaf = 0;
+    _pathAnimLastTs = 0;
+  }
+
+  function stepPathAnimState(state, factor) {
+    var moving = false;
+    if (!state.cur || !state.target || state.cur.length !== state.target.length) {
+      state.cur = state.target ? state.target.slice() : null;
+    } else {
+      for (var i = 0; i < state.target.length; i++) {
+        var diff = state.target[i] - state.cur[i];
+        if (Math.abs(diff) > 0.14) {
+          state.cur[i] += diff * factor;
+          moving = true;
+        } else {
+          state.cur[i] = state.target[i];
+        }
+      }
+    }
+    if (typeof state.targetCeiling === 'number' && Number.isFinite(state.targetCeiling)) {
+      if (typeof state.ceiling !== 'number' || !Number.isFinite(state.ceiling)) {
+        state.ceiling = state.targetCeiling;
+      } else {
+        var cDiff = state.targetCeiling - state.ceiling;
+        if (Math.abs(cDiff) > 0.25) {
+          state.ceiling += cDiff * factor;
+          moving = true;
+        } else {
+          state.ceiling = state.targetCeiling;
+        }
+      }
+    }
+    return moving;
+  }
+
+  function tickPathAnimation(ts) {
+    _pathAnimRaf = 0;
+    var now = (typeof ts === 'number' && Number.isFinite(ts))
+      ? ts
+      : (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+    var dt = _pathAnimLastTs > 0 ? Math.min(80, Math.max(8, now - _pathAnimLastTs)) : 16;
+    _pathAnimLastTs = now;
+    var factor = 1 - Math.exp(-dt / 85);
+    var activeMoving = false;
+    if (_mode === 'important' && _impAnim.target) {
+      activeMoving = stepPathAnimState(_impAnim, factor);
+      applySmoothPathsToDom('imp', _impAnim);
+    } else if (_mode === 'detailed' && _detAnim.target) {
+      activeMoving = stepPathAnimState(_detAnim, factor);
+      applySmoothPathsToDom('det', _detAnim);
+      if (typeof _detAnim.ceiling === 'number' && Number.isFinite(_detAnim.ceiling)) {
+        var yMaxDisp = Math.max(16, Math.round(_detAnim.ceiling));
+        setText('dYMax', yMaxDisp);
+        setText('dYMid', Math.round(yMaxDisp / 2));
+      }
+    }
+    if (activeMoving && canAnimatePaths()) {
+      _pathAnimRaf = -1;
+      var nextRaf = requestAnimationFrame(tickPathAnimation);
+      if (_pathAnimRaf === -1) _pathAnimRaf = nextRaf;
+    } else {
+      _pathAnimLastTs = 0;
+    }
+  }
+
+  function updateSmoothGraph(prefix, animState, samples, w, h, gColors, showDot, snapImmediate) {
+    animState.w = w;
+    animState.h = h;
+    animState.stroke = gColors.stroke;
+    animState.glow = gColors.glow;
+    animState.fill = gColors.fill;
+    animState.showDot = showDot;
+    var targetCeiling = samples.length >= 2 ? computeSampleCeiling(samples) : 16;
+    animState.targetCeiling = targetCeiling;
+    var targetY = resampleTargetY(samples, h, PATH_POINTS, targetCeiling);
+    animState.target = targetY;
+    var shouldSnap = snapImmediate || !animState.cur || animState.cur.length !== targetY.length || !canAnimatePaths();
+    if (shouldSnap) {
+      animState.cur = targetY.slice();
+      animState.ceiling = targetCeiling;
+      applySmoothPathsToDom(prefix, animState);
+      return;
+    }
+    if (typeof animState.ceiling !== 'number' || !Number.isFinite(animState.ceiling)) {
+      animState.ceiling = targetCeiling;
+    }
+    applySmoothPathsToDom(prefix, animState);
+    if (!_pathAnimRaf && typeof requestAnimationFrame === 'function') {
+      _pathAnimRaf = -1;
+      var rafId = requestAnimationFrame(tickPathAnimation);
+      if (_pathAnimRaf === -1) _pathAnimRaf = rafId;
+    }
+  }
+
   function plainPowerPlan(v) {
     var s = String(v || '').trim();
     if (!s || /^unchanged$/i.test(s)) return '--';
@@ -355,6 +597,15 @@
   }
 
   function resetGraphSamples() {
+    stopPathAnimation();
+    _impAnim.cur = null;
+    _impAnim.target = null;
+    _impAnim.ceiling = null;
+    _impAnim.targetCeiling = null;
+    _detAnim.cur = null;
+    _detAnim.target = null;
+    _detAnim.ceiling = null;
+    _detAnim.targetCeiling = null;
     if (_ftSamples.length > 0) {
       _ftSamples.length = 0;
       _graphVer++;
@@ -388,6 +639,9 @@
       if (blurAttr !== _lastBlurAttr) {
         _lastBlurAttr = blurAttr;
         if (root.dataset) root.dataset.blur = blurAttr;
+      }
+      if (!canAnimatePaths()) {
+        stopPathAnimation();
       }
     }
     if (payload.opacity !== undefined && payload.opacity !== null && root) {
@@ -433,6 +687,37 @@
     var fpsVal = hasFps ? Math.round(rawFps) : null;
     var fg = resolveFgFast(hasFps, fpsVal, payload.frameGen, stats);
     syncAllFgBadges(fg.active, fg.badge, fg.tooltip);
+    var fgAttr = fg.active ? 'active' : 'off';
+    if (root && fgAttr !== _lastFgAttr) {
+      _lastFgAttr = fgAttr;
+      if (root.dataset) root.dataset.fg = fgAttr;
+    }
+    if (root) {
+      if (fg.active) {
+        var fgFlow = resolveFgFlowMeta(fg.badge);
+        if (fgFlow.strength !== _lastFgStrength) {
+          _lastFgStrength = fgFlow.strength;
+          if (root.dataset) root.dataset.fgStrength = fgFlow.strength;
+        }
+        if (fgFlow.duration !== _lastFgDuration) {
+          _lastFgDuration = fgFlow.duration;
+          if (root.style && typeof root.style.setProperty === 'function') {
+            root.style.setProperty('--fg-flow-duration', fgFlow.duration);
+          }
+        }
+      } else {
+        if (_lastFgStrength !== '') {
+          _lastFgStrength = '';
+          if (root.dataset) root.dataset.fgStrength = '1x';
+        }
+        if (_lastFgDuration !== '') {
+          _lastFgDuration = '';
+          if (root.style && typeof root.style.setProperty === 'function') {
+            root.style.setProperty('--fg-flow-duration', '1.70s');
+          }
+        }
+      }
+    }
 
     var rawFt = Number(stats.avgFrameTimeMs);
     var baseFt = hasFps
@@ -566,6 +851,7 @@
           setAttr(impDot, 'impSparkDot', 'cy', impGraph.lastY);
           setAttr(impDot, 'impSparkDot', 'stroke', gColors.stroke);
         }
+        updateSmoothGraph('imp', _impAnim, _ftSamples, 274, 26, gColors, showImpDot, Boolean(payload.clearHistory || _ftSamples.length < 2));
       }
       if (modeChanged || scaleChanged || layoutKey !== _lastLayoutKey) {
         _lastLayoutKey = layoutKey;
@@ -659,8 +945,12 @@
         setAttr(detDot, 'detSparkDot', 'cy', detGraph.lastY);
         setAttr(detDot, 'detSparkDot', 'stroke', gColors.stroke);
       }
-      setText('dYMax', detGraph.yMax);
-      setText('dYMid', detGraph.yMid);
+      updateSmoothGraph('det', _detAnim, _ftSamples, 250, 54, gColors, showDetDot, Boolean(payload.clearHistory || _ftSamples.length < 2));
+      var detYDisplay = (typeof _detAnim.ceiling === 'number' && Number.isFinite(_detAnim.ceiling))
+        ? Math.max(16, Math.round(_detAnim.ceiling))
+        : detGraph.yMax;
+      setText('dYMax', detYDisplay);
+      setText('dYMid', Math.round(detYDisplay / 2));
     }
 
     var tone = adv.tone || 'neutral';
@@ -817,8 +1107,12 @@
     } catch (err) {
       _renderErrorCount++;
       // Reset volatile layout/DOM caches after a rendering error so the next tick repaints cleanly
+      stopPathAnimation();
+      _impAnim.cur = null;
+      _detAnim.cur = null;
       _lastLayoutKey = '';
       _lastFgKey = '';
+      _lastFgAttr = '';
       _impGraphVer = -1;
       _detGraphVer = -1;
       if (_renderErrorCount <= 3 && typeof console !== 'undefined' && console.warn) {

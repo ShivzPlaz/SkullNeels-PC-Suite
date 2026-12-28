@@ -150,8 +150,155 @@ class LiveHardwareMonitor extends EventEmitter {
       updatedAt: 0
     };
 
+    this.lastHwAt = 0;
+    this.staleSensorTimer = null;
+    this.fallbackHooks = new Map();
+    this.fallbackCooldowns = new Map();
+    this.missingChannelCounts = { cpuTemp: 0, gpuTemp: 0, gpuUsage: 0, fps: 0 };
+    this.sensorHealth = {
+      helper: 'unknown',
+      cpu: 'ok',
+      cpuTemp: 'unknown',
+      gpuUsage: 'unknown',
+      gpuTemp: 'unknown',
+      fps: 'standby'
+    };
+
     this._onHwLine = (line) => this.handleHwLine(line);
+    this._onTelemetryStatus = (evt) => this.handleTelemetryStatus(evt);
     telemetryService.on('hw', this._onHwLine);
+    if (typeof telemetryService.on === 'function') {
+      telemetryService.on('status', this._onTelemetryStatus);
+    }
+  }
+
+  registerFallbackHook(channel, fn) {
+    if (!channel || typeof fn !== 'function') return () => {};
+    let set = this.fallbackHooks.get(channel);
+    if (!set) {
+      set = new Set();
+      this.fallbackHooks.set(channel, set);
+    }
+    set.add(fn);
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      const cur = this.fallbackHooks.get(channel);
+      if (cur) {
+        cur.delete(fn);
+        if (cur.size === 0) this.fallbackHooks.delete(channel);
+      }
+    };
+  }
+
+  invokeFallbackHooks(channel, context = {}, cooldownMs = 30000) {
+    const hooks = this.fallbackHooks.get(channel);
+    if (!hooks || hooks.size === 0) return false;
+    const now = Date.now();
+    const lastTs = this.fallbackCooldowns.get(channel) || 0;
+    if (cooldownMs > 0 && (now - lastTs) < cooldownMs) return false;
+    this.fallbackCooldowns.set(channel, now);
+    for (const fn of hooks) {
+      try {
+        fn({ channel, ts: now, ...context });
+      } catch {}
+    }
+    return true;
+  }
+
+  getSensorHealth() {
+    return {
+      ...this.sensorHealth,
+      lastHwAt: this.lastHwAt,
+      missingCounts: { ...this.missingChannelCounts }
+    };
+  }
+
+  applySensorFallbackRecovery(reason = 'stale_helper') {
+    if (!this.demandActive || this.isStopping) return;
+    const now = Date.now();
+    this.invalidateBinaryStatusCache();
+    const binaryStatus = this.getCachedBinaryStatus(now);
+    const telemetryBinaryValid = binaryStatus.valid !== false;
+    const telemetryBinaryStale = Boolean(binaryStatus.stale);
+    const telemetryBinaryReason = (!telemetryBinaryValid || telemetryBinaryStale)
+      ? String(binaryStatus.reason || (!telemetryBinaryValid ? 'missing_or_unverified_binary' : 'source_hash_mismatch'))
+      : reason;
+
+    const fallbackCpu = this.sampleNodeCpuUsage();
+    this.sensorHealth.helper = reason;
+    this.sensorHealth.cpu = 'fallback_os';
+    this.sensorHealth.fps = 'unavailable';
+
+    this.current = {
+      ...this.current,
+      cpuUsage: fallbackCpu,
+      fps: null,
+      renderedFps: null,
+      frameGenActive: false,
+      fgMultiplier: null,
+      fgRatio: null,
+      fgBadgeText: '',
+      fgUnavailable: true,
+      telemetryBinaryValid,
+      telemetryBinaryStale,
+      telemetryBinaryReason,
+      avgFrameTimeMs: null,
+      fps1Low: null,
+      fps01Low: null,
+      fpsAdvisory: '',
+      source: 'User-Mode OS Fallback',
+      updatedAt: now
+    };
+    this.invokeFallbackHooks('helper', { reason, telemetryBinaryValid, telemetryBinaryStale });
+    this.invokeFallbackHooks('vram', { reason });
+    this.emit('stats', this.current);
+  }
+
+  handleTelemetryStatus(evt) {
+    if (!this.demandActive || this.isStopping || !evt || typeof evt !== 'object') return;
+    const state = String(evt.state || '');
+    if (state === 'started' || state === 'circuit_closed') {
+      this.invalidateBinaryStatusCache();
+      this.sensorHealth.helper = 'starting';
+      return;
+    }
+    if (
+      state === 'missing_or_unverified_binary' ||
+      state === 'spawn_failed' ||
+      state === 'stalled' ||
+      state === 'circuit_open' ||
+      state === 'process_error'
+    ) {
+      this.applySensorFallbackRecovery(state);
+    }
+  }
+
+  startStaleSensorWatchdog() {
+    if (this.staleSensorTimer) return;
+    this.staleSensorTimer = setInterval(() => {
+      if (!this.demandActive || this.isStopping) return;
+      const now = Date.now();
+      if (this.lastHwAt > 0 && (now - this.lastHwAt) > 6500) {
+        this.applySensorFallbackRecovery('stale_helper');
+      } else if (this.lastHwAt === 0) {
+        // No HW| tick yet: keep OS CPU moving via lightweight fallback without clearing binary flags
+        const cpu = this.sampleNodeCpuUsage();
+        if (cpu !== this.current.cpuUsage) {
+          this.current = { ...this.current, cpuUsage: cpu, updatedAt: now };
+          this.emit('stats', this.current);
+        }
+      }
+    }, 5000);
+    if (typeof this.staleSensorTimer.unref === 'function') this.staleSensorTimer.unref();
+  }
+
+  stopStaleSensorWatchdog() {
+    if (this.staleSensorTimer) {
+      clearInterval(this.staleSensorTimer);
+      this.staleSensorTimer = null;
+    }
   }
 
   getCachedBinaryStatus(now = Date.now()) {
@@ -332,6 +479,49 @@ class LiveHardwareMonitor extends EventEmitter {
         app: fpsApp || 'Foreground'
       });
     }
+    this.lastHwAt = now;
+    this.sensorHealth.helper = 'ok';
+    this.sensorHealth.cpu = 'ok';
+    if (cpuTemp === null) {
+      this.missingChannelCounts.cpuTemp += 1;
+      this.sensorHealth.cpuTemp = 'missing';
+      if (this.missingChannelCounts.cpuTemp >= 3) {
+        this.invokeFallbackHooks('cpuTemp', { count: this.missingChannelCounts.cpuTemp });
+      }
+    } else {
+      this.missingChannelCounts.cpuTemp = 0;
+      this.sensorHealth.cpuTemp = 'ok';
+    }
+    if (validGpuTemp === null) {
+      this.missingChannelCounts.gpuTemp += 1;
+      this.sensorHealth.gpuTemp = 'missing';
+      if (this.missingChannelCounts.gpuTemp >= 3) {
+        this.invokeFallbackHooks('gpuTemp', { count: this.missingChannelCounts.gpuTemp, gpuName: this.current.gpuName });
+      }
+    } else {
+      this.missingChannelCounts.gpuTemp = 0;
+      this.sensorHealth.gpuTemp = 'ok';
+    }
+    if (validGpuUsage === null) {
+      this.missingChannelCounts.gpuUsage += 1;
+      this.sensorHealth.gpuUsage = 'missing';
+      if (this.missingChannelCounts.gpuUsage >= 3) {
+        this.invokeFallbackHooks('gpuUsage', { count: this.missingChannelCounts.gpuUsage, gpuName: this.current.gpuName });
+      }
+    } else {
+      this.missingChannelCounts.gpuUsage = 0;
+      this.sensorHealth.gpuUsage = 'ok';
+    }
+    if (etwStatus === 5) {
+      this.missingChannelCounts.fps += 1;
+      this.sensorHealth.fps = 'needs-admin';
+      this.invokeFallbackHooks('fps', { reason: 'etw_access_denied', etwStatus });
+    } else if (fps !== null && fps > 0) {
+      this.missingChannelCounts.fps = 0;
+      this.sensorHealth.fps = 'ok';
+    } else {
+      this.sensorHealth.fps = 'standby';
+    }
     this.emit('stats', this.current);
   }
 
@@ -382,6 +572,12 @@ class LiveHardwareMonitor extends EventEmitter {
     const needed = Boolean(active);
     this.demandActive = needed;
     if (this.isStopping) return;
+    if (needed) {
+      this.startStaleSensorWatchdog();
+    } else {
+      this.stopStaleSensorWatchdog();
+      this.lastHwAt = 0;
+    }
     telemetryService.setHwDemand(needed);
     telemetryService.setFpsDemand(needed && this.overlayActive);
   }
@@ -426,8 +622,12 @@ class LiveHardwareMonitor extends EventEmitter {
     this.isStopping = true;
     this.demandActive = false;
     this.overlayActive = false;
+    this.stopStaleSensorWatchdog();
+    this.fallbackHooks.clear();
+    this.fallbackCooldowns.clear();
     if (typeof telemetryService.removeListener === 'function') {
       telemetryService.removeListener('hw', this._onHwLine);
+      telemetryService.removeListener('status', this._onTelemetryStatus);
     }
     telemetryService.setHwDemand(false);
     telemetryService.setFpsDemand(false);

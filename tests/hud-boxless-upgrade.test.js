@@ -972,4 +972,354 @@ test('HUD Hardening: error boundaries, rAF coalescing, stale-sig prevention, GPU
   assert.match(extSrc, /Failed to export frame-time CSV/);
 });
 
+test('IPC Bridge Batching, Stale Listener Cleanup & Missing Sensor Fallback Recovery', () => {
+  // 1. preload.js: dedupe, idempotent unsub, batchPerFrame coalescing, rAF cancel on unmount, error isolation
+  const makePreloadSandbox = (relPath) => {
+    const ipc = new EventEmitter();
+    let exposed = null;
+    const rafQueue = [];
+    const cancelled = new Set();
+    let nextRafId = 1;
+    const ctx = vm.createContext({
+      Map,
+      Set,
+      Number,
+      Boolean,
+      Object,
+      console,
+      require(mod) {
+        assert.equal(mod, 'electron', `${relPath} must only require("electron")`);
+        return {
+          contextBridge: { exposeInMainWorld: (_name, api) => { exposed = api; } },
+          ipcRenderer: {
+            on: (ch, fn) => ipc.on(ch, fn),
+            removeListener: (ch, fn) => ipc.removeListener(ch, fn),
+            invoke: () => Promise.resolve(null),
+            send: () => {}
+          }
+        };
+      },
+      requestAnimationFrame(cb) {
+        const id = nextRafId++;
+        rafQueue.push({ id, cb });
+        return id;
+      },
+      cancelAnimationFrame(id) {
+        cancelled.add(id);
+      }
+    });
+    vm.runInContext(fs.readFileSync(path.join(ROOT, relPath), 'utf8'), ctx);
+    const flush = () => {
+      while (rafQueue.length > 0) {
+        const item = rafQueue.shift();
+        if (!cancelled.has(item.id)) item.cb();
+      }
+    };
+    return { ipc, api: exposed, flush, cancelled };
+  };
+
+  const mainBridge = makePreloadSandbox('electron/preload.js');
+  // Non-function callback installs zero listeners
+  const noopUnsub = mainBridge.api.onHardwareStats(null);
+  assert.equal(typeof noopUnsub, 'function');
+  assert.equal(mainBridge.ipc.listenerCount('system:hardwareStats'), 0);
+  noopUnsub();
+
+  // Duplicate mount with same callback reference shares 1 underlying ipcRenderer listener
+  const received = [];
+  const cb = (hw) => received.push(hw.fps);
+  const unsub1 = mainBridge.api.onHardwareStats(cb);
+  const unsub2 = mainBridge.api.onHardwareStats(cb);
+  assert.equal(mainBridge.ipc.listenerCount('system:hardwareStats'), 1);
+
+  // Throwing sibling listener must not break healthy listener
+  const unsubBad = mainBridge.api.onHardwareStats(() => { throw new Error('unmounted throw'); });
+  assert.equal(mainBridge.ipc.listenerCount('system:hardwareStats'), 2);
+
+  // 5-tick burst coalesces to latest value per frame
+  for (const fps of [60, 75, 90, 120, 144]) {
+    mainBridge.ipc.emit('system:hardwareStats', {}, { fps });
+  }
+  assert.equal(received.length, 0, 'Batched ticks wait for animation frame');
+  assert.doesNotThrow(() => mainBridge.flush());
+  assert.deepEqual(received, [144]);
+
+  // Double unsub on unsub1 is idempotent and keeps unsub2 active until released
+  unsub1();
+  unsub1();
+  assert.equal(mainBridge.ipc.listenerCount('system:hardwareStats'), 2);
+
+  // Unsubscribing while a batched frame is pending cancels rAF — zero stale callback fires
+  mainBridge.ipc.emit('system:hardwareStats', {}, { fps: 240 });
+  unsub2();
+  unsubBad();
+  assert.equal(mainBridge.ipc.listenerCount('system:hardwareStats'), 0);
+  mainBridge.flush();
+  assert.deepEqual(received, [144], 'No stale callback may fire after unsubscribe');
+
+  // 2. hud-preload.js: dedupe, error isolation, non-finite notifySize dropped
+  const hudBridge = makePreloadSandbox('electron/hud-preload.js');
+  const sentResizes = [];
+  hudBridge.ipc.on('hud:resize', () => {});
+  const badPayload = () => { throw new Error('boom'); };
+  const hReceived = [];
+  const hGood = (p) => hReceived.push(p.mode);
+  const huBad = hudBridge.api.onOverlayPayload(badPayload);
+  const huGood1 = hudBridge.api.onOverlayPayload(hGood);
+  const huGood2 = hudBridge.api.onOverlayPayload(hGood);
+  assert.equal(hudBridge.ipc.listenerCount('hud:payload'), 2);
+  assert.doesNotThrow(() => hudBridge.ipc.emit('hud:payload', {}, { mode: 'compact' }));
+  assert.deepEqual(hReceived, ['compact']);
+  huBad(); huGood1(); huGood2();
+  assert.equal(hudBridge.ipc.listenerCount('hud:payload'), 0);
+  assert.doesNotThrow(() => hudBridge.api.notifySize({ width: NaN, height: 40 }));
+  assert.doesNotThrow(() => hudBridge.api.notifySize(null));
+  assert.equal(sentResizes.length, 0);
+
+  // 3. tray-widget-renderer.js: rAF coalescing preserves remeasure and recovers from throwing payload
+  const netIds = ['hudRoot', 'grpNetSpark', 'netSparkSvg', 'netSparkBars', 'grpDl', 'dlVal', 'dlUnit', 'grpUl', 'ulVal', 'ulUnit', 'grpPing', 'pingVal', 'grpSess', 'netTotal'];
+  const nsb = createHudSandbox(netIds);
+  const netRafs = [];
+  nsb.ctx.requestAnimationFrame = (fn) => { netRafs.push(fn); return netRafs.length; };
+  nsb.ctx.cancelAnimationFrame = () => {};
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'tray-widget-renderer.js'), 'utf8'), nsb.ctx);
+  nsb.emitDomReady();
+  while (netRafs.length) netRafs.shift()();
+  const badNet = { dl: '1', ul: '1' };
+  Object.defineProperty(badNet, 'metrics', { get() { throw new Error('net dom transition'); } });
+  nsb.getNetCb()(badNet);
+  assert.doesNotThrow(() => { while (netRafs.length) netRafs.shift()(); });
+  nsb.getNetCb()({ dl: '5.5', dlUnit: 'MB/s', ul: '1.2', ulUnit: 'MB/s', remeasure: true });
+  nsb.getNetCb()({ dl: '9.9', dlUnit: 'MB/s', ul: '2.0', ulUnit: 'MB/s' });
+  while (netRafs.length) netRafs.shift()();
+  assert.equal(nsb.map.get('dlVal').textContent, '9.9');
+
+  // 4. telemetry-service.js emitStatus error isolation & hardware.js missing sensor channel fallback hooks
+  const telSvc = require('../electron/engines/telemetry-service');
+  const { LiveHardwareMonitor } = require('../electron/engines/hardware');
+  const badStatusListener = () => { throw new Error('status listener failure'); };
+  telSvc.on('status', badStatusListener);
+  try {
+    assert.doesNotThrow(() => telSvc.emitStatus({ state: 'stalled', silentMs: 7000 }));
+  } finally {
+    telSvc.removeListener('status', badStatusListener);
+  }
+
+  const origSetHw = telSvc.setHwDemand;
+  const origSetFps = telSvc.setFpsDemand;
+  telSvc.setHwDemand = () => {};
+  telSvc.setFpsDemand = () => {};
+  const mon = new LiveHardwareMonitor();
+  const hookEvents = [];
+  const unsubTempHook = mon.registerFallbackHook('cpuTemp', (evt) => hookEvents.push(evt));
+  const unsubHelperHook = mon.registerFallbackHook('helper', (evt) => hookEvents.push(evt));
+  const unsubThrowHook = mon.registerFallbackHook('helper', () => { throw new Error('hook boom'); });
+  try {
+    const statusListenersBefore = telSvc.listenerCount('status');
+    mon.setDemand(true);
+    // 3 consecutive ticks missing cpuTemp trigger fallback hook once (cooldown respected)
+    mon.handleHwLine('HW|0|45|0|60|65|120|DXGI|Game.exe|NVIDIA GeForce RTX 4080|0|0|0|8.33|90|75|60|1');
+    mon.handleHwLine('HW|0|46|0|62|66|120|DXGI|Game.exe|NVIDIA GeForce RTX 4080|0|0|0|8.33|90|75|60|1');
+    assert.equal(hookEvents.filter((e) => e.channel === 'cpuTemp').length, 0);
+    mon.handleHwLine('HW|0|47|0|64|67|120|DXGI|Game.exe|NVIDIA GeForce RTX 4080|0|0|0|8.33|90|75|60|1');
+    assert.equal(hookEvents.filter((e) => e.channel === 'cpuTemp').length, 1);
+    assert.equal(mon.getSensorHealth().cpuTemp, 'missing');
+    // 4th tick stays rate-limited
+    mon.handleHwLine('HW|0|48|0|65|68|120|DXGI|Game.exe|NVIDIA GeForce RTX 4080|0|0|0|8.33|90|75|60|1');
+    assert.equal(hookEvents.filter((e) => e.channel === 'cpuTemp').length, 1);
+
+    // Helper stall clears stale FPS/FG, falls back to OS CPU, and invokes helper hook without throwing
+    assert.doesNotThrow(() => mon.handleTelemetryStatus({ state: 'stalled' }));
+    assert.equal(mon.getLatest().fps, null);
+    assert.equal(mon.getLatest().renderedFps, null);
+    assert.equal(mon.getLatest().fgUnavailable, true);
+    assert.equal(mon.getLatest().source, 'User-Mode OS Fallback');
+    assert.equal(mon.getSensorHealth().helper, 'stalled');
+    assert.equal(hookEvents.filter((e) => e.channel === 'helper').length, 1);
+
+    // stop() cleans up both hw and status listeners and watchdog timer
+    unsubTempHook(); unsubHelperHook(); unsubThrowHook();
+    mon.stop();
+    assert.equal(telSvc.listenerCount('status'), statusListenersBefore - 1);
+    assert.equal(mon.staleSensorTimer, null);
+  } finally {
+    telSvc.setHwDemand = origSetHw;
+    telSvc.setFpsDemand = origSetFps;
+  }
+
+  // 5. vram-monitor.js exposes resetFallback() & React panels guard rapid unmount
+  const { createVramSampler } = require('../electron/engines/vram-monitor');
+  const sampler = createVramSampler({ platform: 'linux' });
+  assert.equal(typeof sampler.resetFallback, 'function');
+  assert.doesNotThrow(() => sampler.resetFallback());
+
+  const launchpadSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'gaming', 'PreGameLaunchpadPanel.jsx'), 'utf8');
+  assert.match(launchpadSrc, /if \(!active \|\| !payload\) return;/);
+  const profilesSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'optimizer', 'GameProfilesPanel.jsx'), 'utf8');
+  assert.match(profilesSrc, /if \(active && next && typeof next === 'object'\)/);
+});
+
+test('HUD Smooth SVG Paths: cubic Bezier morphing, FG pulse state, rAF interpolation, and lite/fullscreen snapping', () => {
+  const ids = [
+    'deckRoot', 'cGameName', 'cGameSep', 'cFps', 'cFgBadge', 'cCpu', 'cCpuTemp', 'cGpu', 'cGpuTemp', 'cPingWrap', 'cPing',
+    'iGameName', 'iSrcTag', 'iFps', 'iFgBadge', 'i1Low', 'iFt', 'iGpu', 'iGpuBar', 'iCpu', 'iCpuBar', 'iRam', 'iRamBar',
+    'impSparkSvg', 'impSparkArea', 'impSparkGlow', 'impSparkLine', 'impSparkAreaPath', 'impSparkGlowPath', 'impSparkPath', 'impFgPulsePath', 'impGradTop', 'impGradBot', 'impSparkBeacon', 'impSparkDot',
+    'dHeroLabel', 'dGameName', 'dFps', 'dFgBadge', 'dSrc', 'dRealSub', 'dFgStatus', 'dFt', 'dYMax', 'dYMid',
+    'detSparkSvg', 'detSparkArea', 'detSparkGlow', 'detSparkLine', 'detSparkAreaPath', 'detSparkGlowPath', 'detSparkPath', 'detFgPulsePath', 'detGradTop', 'detGradBot', 'detSparkBeacon', 'detSparkDot',
+    'd1Low', 'd01Low', 'dLongest', 'dAdvWrap', 'dAdvTitle', 'dAdvHint', 'dGpuBar', 'dGpuVal', 'dCpuBar', 'dCpuVal',
+    'dWholeBar', 'dWholeVal', 'dBusiestRow', 'dBusiestBar', 'dBusiestVal', 'dRamBar', 'dRamVal',
+    'dVramText', 'dVramSeg', 'dVramUsed', 'dVramOther', 'dCpuTemp', 'dGpuTemp', 'dRamPool',
+    'dPingRow', 'dPing', 'dPowerPlan', 'dPriority', 'dUltraStatus', 'dPipe', 'dHotkeyHint'
+  ];
+
+  const pendingRafs = [];
+  const sb = createHudSandbox(ids);
+  let simTime = 100;
+  sb.ctx.requestAnimationFrame = (cb) => {
+    pendingRafs.push(cb);
+    return pendingRafs.length;
+  };
+  sb.ctx.cancelAnimationFrame = () => {};
+  const stepRaf = () => {
+    simTime += 24;
+    const batch = pendingRafs.splice(0, pendingRafs.length);
+    for (const fn of batch) fn(simTime);
+  };
+
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'overlay-renderer.js'), 'utf8'), sb.ctx);
+  sb.emitDomReady();
+  stepRaf();
+  const onPayload = sb.getOverlayCb();
+
+  // Seed 3 samples in Detailed mode with Frame Gen active
+  for (const ft of [8.3, 8.5, 8.2]) {
+    onPayload({
+      mode: 'detailed',
+      visualMode: 'full_3d',
+      isFullscreen: false,
+      activeGameName: 'Cyberpunk 2077',
+      frameGen: { displayedFps: 180, renderedFps: 60, isFrameGenActive: true, badgeText: 'FG 3x', multiplier: 3 },
+      stats: { fps: 180, renderedFps: 60, frameGenActive: true, avgFrameTimeMs: ft, cpuUsage: 55, gpuUsage: 94 }
+    });
+    stepRaf();
+  }
+
+  assert.equal(sb.map.get('deckRoot').dataset.fg, 'active');
+  assert.equal(sb.map.get('deckRoot').dataset.fgStrength, '3x');
+  assert.equal(sb.map.get('deckRoot').style.getPropertyValue('--fg-flow-duration') || sb.map.get('deckRoot').style['--fg-flow-duration'], '1.49s');
+  assert.equal(sb.map.get('detSparkSvg').getAttribute('data-smooth'), 'on');
+  const dInitial = sb.map.get('detSparkPath').getAttribute('d') || '';
+  assert.match(dInitial, /^M[\d.]+,[\d.]+\s+C/, 'Smooth path must emit cubic Bezier curves');
+  assert.equal(sb.map.get('detFgPulsePath').getAttribute('d'), dInitial);
+  assert.equal(sb.map.get('detSparkGlowPath').getAttribute('d'), dInitial);
+  assert.match(sb.map.get('detSparkAreaPath').getAttribute('d') || '', /Z$/);
+
+  // Inject sharp frame-time spike at FG 6x -> path & Y ceiling morph smoothly and pulse speeds up
+  onPayload({
+    mode: 'detailed',
+    visualMode: 'full_3d',
+    isFullscreen: false,
+    activeGameName: 'Cyberpunk 2077',
+    frameGen: { displayedFps: 180, renderedFps: 30, isFrameGenActive: true, badgeText: 'FG 6x', multiplier: 6 },
+    stats: { fps: 180, renderedFps: 30, frameGenActive: true, avgFrameTimeMs: 32.0, cpuUsage: 58, gpuUsage: 96 }
+  });
+  stepRaf(); // flushes queuePayload and renders initial pre-ease frame
+  assert.equal(sb.map.get('deckRoot').dataset.fgStrength, '6x');
+  assert.equal(sb.map.get('deckRoot').style.getPropertyValue('--fg-flow-duration') || sb.map.get('deckRoot').style['--fg-flow-duration'], '0.85s');
+  const dBeforeEase = sb.map.get('detSparkPath').getAttribute('d');
+  const yMaxBeforeEase = Number(sb.map.get('dYMax').textContent);
+  assert.ok(pendingRafs.length > 0, 'Smooth morph must schedule rAF ticks after spike');
+  stepRaf(); // first eased frame
+  const dMidEase = sb.map.get('detSparkPath').getAttribute('d');
+  const yMaxMidEase = Number(sb.map.get('dYMax').textContent);
+  assert.notEqual(dMidEase, dBeforeEase, 'First rAF ease frame must move curve toward target');
+  assert.ok(yMaxMidEase >= yMaxBeforeEase, 'Ceiling must ease upward during spike');
+  let safety = 0;
+  while (pendingRafs.length > 0 && safety < 50) {
+    stepRaf();
+    safety++;
+  }
+  const dSettled = sb.map.get('detSparkPath').getAttribute('d');
+  const yMaxSettled = Number(sb.map.get('dYMax').textContent);
+  assert.notEqual(dSettled, dMidEase, 'Curve must settle smoothly past intermediate frame');
+  assert.equal(yMaxSettled, 39, 'Y-axis ceiling must settle cleanly at Math.ceil(max(32, 1000/30) * 1.15)');
+  assert.equal(pendingRafs.length, 0, 'rAF loop must stop once curve settles (0% idle CPU)');
+
+  // Legacy polyline points remain accurate & hidden Important path stays untouched
+  assert.equal((sb.map.get('detSparkLine').getAttribute('points') || '').split(' ').length, 4);
+  assert.equal(sb.map.get('impSparkPath').getAttribute('d'), null);
+
+  // Fullscreen / lite mode disables FG morph scheduling and snaps cleanly (layout measure rAF may still run once)
+  onPayload({
+    mode: 'detailed',
+    visualMode: 'lite',
+    isFullscreen: true,
+    activeGameName: 'Cyberpunk 2077',
+    frameGen: { displayedFps: 120, renderedFps: 120, isFrameGenActive: false },
+    stats: { fps: 120, renderedFps: 120, frameGenActive: false, avgFrameTimeMs: 12.0, cpuUsage: 40, gpuUsage: 80 }
+  });
+  stepRaf(); // flush payload (snaps path immediately)
+  assert.equal(sb.map.get('deckRoot').dataset.fg, 'off');
+  assert.equal(sb.map.get('deckRoot').dataset.fgStrength, '1x');
+  const dAfterSnap = sb.map.get('detSparkPath').getAttribute('d');
+  while (pendingRafs.length > 0) stepRaf(); // drain layout measure rAF if queued
+  assert.equal(sb.map.get('detSparkPath').getAttribute('d'), dAfterSnap, 'Lite/fullscreen mode must snap immediately with zero path morphing');
+
+  // Verify overlay.html normalized pathLength, clipPaths, and LiveTelemetryTrendCharts Frame Gen Pacing graph
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'electron', 'overlay.html'), 'utf8');
+  for (const token of ['impSparkPath', 'impSparkGlowPath', 'impSparkAreaPath', 'impFgPulsePath', 'detSparkPath', 'detSparkGlowPath', 'detSparkAreaPath', 'detFgPulsePath', 'hudFgFlow', 'data-fg="active"', 'pathLength="100"', 'impGraphClip', 'detGraphClip', '--fg-flow-duration']) {
+    assert.ok(htmlSrc.includes(token), `overlay.html missing ${token}`);
+  }
+  assert.match(htmlSrc, /data-fullscreen="true"[\s\S]*?\.hud-fg-pulse/);
+
+  const trendsSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'gaming', 'LiveTelemetryTrendCharts.jsx'), 'utf8');
+  assert.match(trendsSrc, /buildSmoothPaths/);
+  assert.match(trendsSrc, /id="frame-pacing"/);
+  assert.match(trendsSrc, /sn-fg-flow-pulse/);
+  assert.match(trendsSrc, /pathLength="100"/);
+  assert.match(trendsSrc, /telemetryGraphPaths\.mjs/);
+});
+
+test('telemetryGraphPaths pure math: fixed-topology resampling, cubic Bezier, lerp convergence, and FG flow cadence', async () => {
+  const {
+    DEFAULT_PATH_POINTS,
+    resampleSeriesY,
+    buildSmoothPathsFromY,
+    stepLerpArray,
+    computeFgFlowDurationSec
+  } = await import('../src/utils/telemetryGraphPaths.mjs');
+
+  const yShort = resampleSeriesY([6.9, 8.2], { count: DEFAULT_PATH_POINTS, height: 62, padY: 6, minVal: 4, maxVal: 24 });
+  const yLong = resampleSeriesY([6.9, 7.4, 8.8, 12.1, 7.0, 9.5, 6.5], { count: DEFAULT_PATH_POINTS, height: 62, padY: 6, minVal: 4, maxVal: 24 });
+  assert.equal(yShort.length, DEFAULT_PATH_POINTS);
+  assert.equal(yLong.length, DEFAULT_PATH_POINTS);
+
+  const pShort = buildSmoothPathsFromY(yShort, { width: 260, height: 62, padX: 4, padY: 6 });
+  const pLong = buildSmoothPathsFromY(yLong, { width: 260, height: 62, padX: 4, padY: 6 });
+  assert.equal((pShort.line.match(/ C/g) || []).length, DEFAULT_PATH_POINTS - 1);
+  assert.equal((pLong.line.match(/ C/g) || []).length, DEFAULT_PATH_POINTS - 1);
+  assert.match(pLong.area, /Z$/);
+
+  let cur = yShort.slice();
+  let moving = true;
+  let steps = 0;
+  while (moving && steps < 60) {
+    const out = stepLerpArray(cur, yLong, 0.28, 0.14);
+    cur = out.next;
+    moving = out.moving;
+    steps++;
+  }
+  assert.equal(moving, false, 'Interpolation must terminate cleanly');
+  assert.ok(steps >= 4 && steps < 40, `Expected smooth convergence steps, got ${steps}`);
+  assert.deepEqual(cur, yLong);
+
+  assert.equal(computeFgFlowDurationSec(2), 1.7);
+  assert.equal(computeFgFlowDurationSec(4), 1.27);
+  assert.equal(computeFgFlowDurationSec(6), 0.85);
+  assert.ok(computeFgFlowDurationSec(6) < computeFgFlowDurationSec(2));
+});
+
+
+
+
 

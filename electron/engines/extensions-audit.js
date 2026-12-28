@@ -17,6 +17,40 @@ const HIGH_RISK_PERMISSIONS = new Set([
   'privacy'
 ]);
 
+const PERMISSION_CATEGORIES = {
+  system_control: new Set([
+    'debugger', 'proxy', 'nativeMessaging', 'management', 'privacy',
+    'power', 'vpnProvider', 'system.cpu', 'system.memory', 'system.storage',
+    'enterprise.deviceAttributes', 'enterprise.platformKeys', 'processes'
+  ]),
+  sensitive_data: new Set([
+    'cookies', 'history', 'bookmarks', 'downloads', 'downloads.open',
+    'clipboardRead', 'clipboardWrite', 'browsingData', 'sessions',
+    'identity', 'identity.email', 'topSites', 'passwordsPrivate', 'autofill',
+    'geolocation', 'desktopCapture', 'tabCapture', 'audioCapture', 'videoCapture'
+  ]),
+  broad_host_access: new Set([
+    '<all_urls>', '*://*/*', 'http://*/*', 'https://*/*',
+    'file://*/*', 'ws://*/*', 'wss://*/*', 'tabs', 'activeTab', 'webNavigation'
+  ]),
+  network_interception: new Set([
+    'webRequest', 'webRequestBlocking', 'scripting', 'contentSettings',
+    'declarativeNetRequest', 'declarativeNetRequestFeedback',
+    'declarativeNetRequestWithHostAccess'
+  ]),
+  background_persistence: new Set([
+    'background', 'offscreen', 'alarms', 'unlimitedStorage',
+    'storage', 'idle', 'notifications', 'contextMenus'
+  ])
+};
+
+const SCRIPT_FILE_EXT_RE = /\.(?:m?js|cjs|wasm|json)$/i;
+const ASSET_FILE_EXT_RE = /\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|css|html?|map)$/i;
+const MAX_FOOTPRINT_FILES = 1500;
+const MAX_FOOTPRINT_DEPTH = 6;
+const MAX_FOOTPRINT_BYTES = 500 * 1024 * 1024;
+const BROAD_HOST_PATTERN_RE = /^(?:<all_urls>|\*:\/\/\*\/\*|https?:\/\/\*\/\*|file:\/\/\*\/\*|wss?:\/\/\*\/\*)$/i;
+
 const CHROMIUM_ID_RE = /^[a-p]{32}$/i;
 const MSG_TOKEN_RE = /__MSG_([A-Za-z0-9_@.-]+)__/g;
 
@@ -221,7 +255,8 @@ function isUsableHumanName(candidate, extensionId = '') {
 }
 
 /**
- * Extracts cached extension display names from Chromium profile Preferences / Secure Preferences.
+ * Extracts cached extension display names and enabled/disabled state from Chromium
+ * profile Preferences / Secure Preferences (read-only, never modifies profiles).
  */
 function loadProfilePreferenceHints(profileDir) {
   const hints = {};
@@ -232,15 +267,27 @@ function loadProfilePreferenceHints(profileDir) {
     if (!settings || typeof settings !== 'object') continue;
     for (const [extId, info] of Object.entries(settings)) {
       if (!info || typeof info !== 'object') continue;
+      const key = extId.toLowerCase();
+      const prev = hints[key] || {};
       const m = info.manifest || {};
       const candName = m.name || m.short_name || m.action?.default_title || m.browser_action?.default_title || '';
       const candDesc = m.description || '';
-      if (isUsableHumanName(candName, extId)) {
-        hints[extId.toLowerCase()] = {
-          name: String(candName).trim(),
-          description: isUsableHumanName(candDesc, extId) ? String(candDesc).trim() : ''
-        };
-      }
+      const stateNum = typeof info.state === 'number' ? info.state : (typeof prev.state === 'number' ? prev.state : null);
+      const disableReasons = Array.isArray(info.disable_reasons)
+        ? info.disable_reasons.filter((n) => Number.isFinite(Number(n)))
+        : (typeof info.disable_reasons === 'number' && info.disable_reasons > 0 ? [info.disable_reasons] : prev.disableReasons || []);
+      const enabled = stateNum !== null
+        ? stateNum === 1
+        : (disableReasons.length > 0 ? false : (typeof prev.enabled === 'boolean' ? prev.enabled : true));
+      hints[key] = {
+        name: isUsableHumanName(candName, extId) ? String(candName).trim() : (prev.name || ''),
+        description: isUsableHumanName(candDesc, extId) ? String(candDesc).trim() : (prev.description || ''),
+        state: stateNum,
+        disableReasons,
+        enabled,
+        incognito: typeof info.incognito === 'boolean' ? info.incognito : Boolean(prev.incognito),
+        fromWebstore: typeof info.from_webstore === 'boolean' ? info.from_webstore : prev.fromWebstore
+      };
     }
   }
   return hints;
@@ -310,7 +357,315 @@ function resolveExtensionIdentity(manifest = {}, meta = {}) {
 }
 
 /**
- * Pure risk classifier for a parsed browser extension manifest.json.
+ * Read-only bounded disk footprint scanner for an extension directory or packed .xpi file.
+ * Skips symlinks and caps file count/depth/bytes to keep scans fast and safe.
+ */
+function getDirectoryFootprintSync(targetPath, options = {}) {
+  const empty = { diskBytes: 0, fileCount: 0, scriptBytes: 0, assetBytes: 0, truncated: false };
+  if (!targetPath || typeof targetPath !== 'string') return empty;
+  const maxFiles = Number.isFinite(options.maxFiles) ? Math.max(1, options.maxFiles) : MAX_FOOTPRINT_FILES;
+  const maxDepth = Number.isFinite(options.maxDepth) ? Math.max(1, options.maxDepth) : MAX_FOOTPRINT_DEPTH;
+  const maxBytes = Number.isFinite(options.maxBytes) ? Math.max(1024, options.maxBytes) : MAX_FOOTPRINT_BYTES;
+
+  let rootStat;
+  try {
+    rootStat = fs.lstatSync(targetPath);
+    if (rootStat.isSymbolicLink()) return empty;
+  } catch {
+    return empty;
+  }
+
+  if (rootStat.isFile()) {
+    const sz = Math.max(0, Math.min(maxBytes, rootStat.size || 0));
+    const isXpi = /\.xpi$/i.test(targetPath);
+    return {
+      diskBytes: sz,
+      fileCount: 1,
+      scriptBytes: isXpi ? Math.round(sz * 0.55) : (SCRIPT_FILE_EXT_RE.test(targetPath) ? sz : 0),
+      assetBytes: isXpi ? Math.round(sz * 0.45) : (ASSET_FILE_EXT_RE.test(targetPath) ? sz : 0),
+      truncated: false
+    };
+  }
+  if (!rootStat.isDirectory()) return empty;
+
+  let diskBytes = 0;
+  let fileCount = 0;
+  let scriptBytes = 0;
+  let assetBytes = 0;
+  let truncated = false;
+  const stack = [{ dir: targetPath, depth: 0 }];
+
+  while (stack.length > 0) {
+    const { dir, depth } = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const ent of entries) {
+      if (ent.isSymbolicLink()) continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        if (depth < maxDepth) {
+          stack.push({ dir: full, depth: depth + 1 });
+        } else {
+          truncated = true;
+        }
+        continue;
+      }
+      if (!ent.isFile()) continue;
+      fileCount += 1;
+      if (fileCount > maxFiles) {
+        truncated = true;
+        fileCount = maxFiles;
+        break;
+      }
+      try {
+        const st = fs.lstatSync(full);
+        if (st.isSymbolicLink() || !st.isFile()) continue;
+        const sz = Math.max(0, st.size || 0);
+        diskBytes += sz;
+        if (SCRIPT_FILE_EXT_RE.test(ent.name)) scriptBytes += sz;
+        else if (ASSET_FILE_EXT_RE.test(ent.name)) assetBytes += sz;
+        if (diskBytes >= maxBytes) {
+          diskBytes = maxBytes;
+          truncated = true;
+          break;
+        }
+      } catch {}
+    }
+    if (truncated && (fileCount >= maxFiles || diskBytes >= maxBytes)) break;
+  }
+
+  return { diskBytes, fileCount, scriptBytes, assetBytes, truncated };
+}
+
+function classifyBackgroundMode(manifest = {}) {
+  const mv = Number(manifest?.manifest_version) || 2;
+  const perms = Array.isArray(manifest?.permissions) ? manifest.permissions : [];
+  const hasOffscreen = perms.includes('offscreen');
+  const bg = manifest?.background;
+  if (bg && typeof bg === 'object') {
+    if (typeof bg.service_worker === 'string' && bg.service_worker.trim()) {
+      return hasOffscreen ? 'offscreen' : 'service_worker';
+    }
+    if (Array.isArray(bg.scripts) && bg.scripts.length > 0) {
+      if (mv < 3 && bg.persistent !== false) return 'persistent_page';
+      return hasOffscreen ? 'offscreen' : 'event_page';
+    }
+    if (typeof bg.page === 'string' && bg.page.trim()) {
+      if (mv < 3 && bg.persistent !== false) return 'persistent_page';
+      return hasOffscreen ? 'offscreen' : 'event_page';
+    }
+  }
+  if (hasOffscreen) return 'offscreen';
+  if (perms.includes('background')) return 'persistent_page';
+  return 'none';
+}
+
+/**
+ * Pure deep permission analyzer for Chromium & Gecko extension manifests.
+ */
+function analyzeExtensionPermissions(manifest = {}, requiredPerms = [], optionalPerms = []) {
+  const uniqueRequired = [...new Set(requiredPerms.map((p) => String(p || '').trim()).filter(Boolean))];
+  const uniqueOptional = [...new Set(optionalPerms.map((p) => String(p || '').trim()).filter(Boolean))];
+  const permissionCategories = {
+    system_control: [],
+    sensitive_data: [],
+    broad_host_access: [],
+    network_interception: [],
+    background_persistence: []
+  };
+
+  let hostPatternCount = 0;
+  let hasAllUrlsAccess = false;
+  for (const perm of uniqueRequired) {
+    const isPattern = perm.includes('://') || perm === '<all_urls>';
+    if (isPattern) {
+      hostPatternCount += 1;
+      if (BROAD_HOST_PATTERN_RE.test(perm)) {
+        hasAllUrlsAccess = true;
+        if (!permissionCategories.broad_host_access.includes(perm)) {
+          permissionCategories.broad_host_access.push(perm);
+        }
+      }
+    }
+    for (const [cat, set] of Object.entries(PERMISSION_CATEGORIES)) {
+      if (set.has(perm) && !permissionCategories[cat].includes(perm)) {
+        permissionCategories[cat].push(perm);
+      }
+    }
+  }
+
+  const contentScripts = Array.isArray(manifest?.content_scripts) ? manifest.content_scripts : [];
+  let contentScriptFileCount = 0;
+  let contentScriptAllFrames = false;
+  let contentScriptRunAtStart = false;
+  for (const cs of contentScripts) {
+    if (!cs || typeof cs !== 'object') continue;
+    const jsLen = Array.isArray(cs.js) ? cs.js.length : 0;
+    const cssLen = Array.isArray(cs.css) ? cs.css.length : 0;
+    contentScriptFileCount += jsLen + cssLen;
+    if (cs.all_frames === true) contentScriptAllFrames = true;
+    if (cs.run_at === 'document_start') contentScriptRunAtStart = true;
+    if (Array.isArray(cs.matches) && cs.matches.some((m) => BROAD_HOST_PATTERN_RE.test(String(m || '').trim()))) {
+      hasAllUrlsAccess = true;
+    }
+  }
+
+  const backgroundMode = classifyBackgroundMode(manifest);
+  const hasPersistentBackground = backgroundMode === 'persistent_page' || backgroundMode === 'offscreen';
+  const hasBlockingWebRequest = uniqueRequired.includes('webRequestBlocking');
+  const hasDnr = uniqueRequired.includes('declarativeNetRequest') || uniqueRequired.includes('declarativeNetRequestWithHostAccess');
+
+  let score = 0;
+  score += permissionCategories.system_control.length * 22;
+  score += permissionCategories.sensitive_data.length * 10;
+  score += permissionCategories.network_interception.length * 14;
+  score += hasAllUrlsAccess ? 20 : Math.min(12, hostPatternCount * 2);
+  score += hasPersistentBackground ? 12 : (backgroundMode === 'service_worker' ? 4 : 0);
+  if (contentScriptAllFrames) score += 8;
+  if (contentScriptRunAtStart && hasAllUrlsAccess) score += 6;
+  const permissionRiskScore = Math.max(0, Math.min(100, Math.round(score)));
+
+  return {
+    permissionCategories,
+    permissionBreakdown: {
+      systemControl: permissionCategories.system_control.length,
+      sensitiveData: permissionCategories.sensitive_data.length,
+      broadHostAccess: permissionCategories.broad_host_access.length,
+      networkInterception: permissionCategories.network_interception.length,
+      backgroundPersistence: permissionCategories.background_persistence.length
+    },
+    hostPatternCount,
+    hasAllUrlsAccess,
+    backgroundMode,
+    hasPersistentBackground,
+    hasBlockingWebRequest,
+    hasDnr,
+    contentScriptCount: contentScripts.length,
+    contentScriptFileCount,
+    contentScriptAllFrames,
+    contentScriptRunAtStart,
+    permissionRiskScore,
+    allPermissions: uniqueRequired.slice(0, 60),
+    optionalCount: uniqueOptional.length
+  };
+}
+
+/**
+ * Pure user-mode memory & disk footprint estimator.
+ * Clearly labeled as manifest + disk heuristic since Chromium/Gecko multiplex
+ * extensions and do not expose per-extension RSS without browser-internal hooks.
+ */
+function estimateExtensionMemoryFootprint(manifest = {}, permAudit = {}, diskFootprint = {}, meta = {}) {
+  const mv = Number(manifest?.manifest_version) || 2;
+  const enabled = meta.enabled !== false;
+  const diskBytes = Math.max(0, Number(diskFootprint?.diskBytes) || 0);
+  const scriptBytes = Math.max(0, Number(diskFootprint?.scriptBytes) || 0);
+  const assetBytes = Math.max(0, Number(diskFootprint?.assetBytes) || 0);
+  const reasons = [];
+
+  if (!enabled) {
+    return {
+      diskBytes,
+      scriptBytes,
+      assetBytes,
+      fileCount: Number(diskFootprint?.fileCount) || 0,
+      truncated: Boolean(diskFootprint?.truncated),
+      estimatedRamMb: 0,
+      memoryTier: 'light',
+      memoryReasons: ['Disabled in browser profile (0 MB active estimate)'],
+      measurementBasis: 'estimated_from_manifest_and_disk'
+    };
+  }
+
+  let estMb = 4; // Minimal registration overhead
+  if (permAudit.backgroundMode === 'persistent_page') {
+    estMb += 28;
+    reasons.push('Persistent MV2 background page stays resident');
+  } else if (permAudit.backgroundMode === 'offscreen') {
+    estMb += 20;
+    reasons.push('Offscreen document keeps background runtime warm');
+  } else if (permAudit.backgroundMode === 'service_worker') {
+    estMb += 12;
+    reasons.push('MV3 service worker lifecycle');
+  } else if (permAudit.backgroundMode === 'event_page') {
+    estMb += 8;
+    reasons.push('Event-driven background page');
+  }
+
+  if (mv < 3 && permAudit.backgroundMode !== 'none') {
+    estMb += 4;
+  }
+
+  const csCount = Number(permAudit.contentScriptCount) || 0;
+  if (csCount > 0) {
+    const perRule = permAudit.hasAllUrlsAccess ? 5 : 2;
+    estMb += Math.min(24, csCount * perRule);
+    if (permAudit.hasAllUrlsAccess) {
+      reasons.push('Content script injected on all sites');
+    } else {
+      reasons.push(`${csCount} content script rule(s)`);
+    }
+  }
+  if (permAudit.contentScriptAllFrames) {
+    estMb += 8;
+    reasons.push('Injects into every iframe (all_frames)');
+  }
+  if (permAudit.contentScriptRunAtStart && permAudit.hasAllUrlsAccess) {
+    estMb += 4;
+    reasons.push('Runs early at document_start');
+  }
+
+  if (permAudit.hasBlockingWebRequest) {
+    estMb += 10;
+    reasons.push('Blocking webRequest network filter');
+  } else if (permAudit.hasDnr) {
+    estMb += 6;
+    reasons.push('DeclarativeNetRequest rule tables');
+  }
+
+  const scriptMb = scriptBytes / (1024 * 1024);
+  if (scriptMb >= 0.5) {
+    const heapFactor = Math.min(28, Math.round(scriptMb * 3.5));
+    estMb += heapFactor;
+    if (scriptMb >= 2) {
+      reasons.push(`Large script bundle (${scriptMb.toFixed(1)} MB on disk)`);
+    }
+  }
+
+  const requiredPerms = Array.isArray(permAudit.allPermissions) ? permAudit.allPermissions : [];
+  if (requiredPerms.includes('unlimitedStorage')) {
+    estMb += 4;
+    reasons.push('Unlimited local storage permission');
+  }
+
+  const estimatedRamMb = Math.round(Math.max(2, Math.min(256, estMb)));
+  let memoryTier = 'light';
+  if (estimatedRamMb >= 45) memoryTier = 'heavy';
+  else if (estimatedRamMb >= 20) memoryTier = 'moderate';
+
+  if (reasons.length === 0) {
+    reasons.push('Lightweight manifest footprint');
+  }
+
+  return {
+    diskBytes,
+    scriptBytes,
+    assetBytes,
+    fileCount: Number(diskFootprint?.fileCount) || 0,
+    truncated: Boolean(diskFootprint?.truncated),
+    estimatedRamMb,
+    memoryTier,
+    memoryReasons: reasons.slice(0, 4),
+    measurementBasis: 'estimated_from_manifest_and_disk'
+  };
+}
+
+/**
+ * Pure risk, permission, and memory classifier for a parsed browser extension manifest.json.
  */
 function classifyExtensionManifest(manifest, meta = {}) {
   const contentScriptMatches = [];
@@ -345,12 +700,21 @@ function classifyExtensionManifest(manifest, meta = {}) {
   }
 
   const identity = resolveExtensionIdentity(manifest, meta);
+  const enabled = typeof meta.enabled === 'boolean'
+    ? meta.enabled
+    : (typeof meta.preferenceHint?.enabled === 'boolean' ? meta.preferenceHint.enabled : true);
+  const permissionAudit = analyzeExtensionPermissions(manifest, requiredPerms, optionalPermissions);
+  const diskFootprint = meta.diskFootprint && typeof meta.diskFootprint === 'object'
+    ? meta.diskFootprint
+    : { diskBytes: 0, fileCount: 0, scriptBytes: 0, assetBytes: 0, truncated: false };
+  const memoryFootprint = estimateExtensionMemoryFootprint(manifest, permissionAudit, diskFootprint, { enabled });
 
   return {
     id: `${meta.browserId || 'browser'}:${meta.extensionId || identity.name}`,
     extensionId: String(meta.extensionId || ''),
     browserId: String(meta.browserId || ''),
     browserName: String(meta.browserName || ''),
+    family: meta.family || (['firefox', 'waterfox', 'librewolf', 'zen'].includes(String(meta.browserId || '').toLowerCase()) ? 'gecko' : 'chromium'),
     profileName: String(meta.profileName || 'Default'),
     name: identity.name,
     version: String(manifest?.version || '0.0.0').slice(0, 32),
@@ -358,18 +722,124 @@ function classifyExtensionManifest(manifest, meta = {}) {
     description: identity.description,
     resolutionSource: identity.resolutionSource,
     isUnresolvedId: identity.isUnresolvedId,
+    enabled,
+    incognitoAllowed: Boolean(meta.preferenceHint?.incognito),
     permissionsCount: requiredPerms.length,
     optionalPermissions,
     flaggedOptionalPermissions,
     flaggedPermissions,
     riskLevel,
+    permissionRiskScore: permissionAudit.permissionRiskScore,
+    backgroundMode: permissionAudit.backgroundMode,
+    hasPersistentBackground: permissionAudit.hasPersistentBackground,
+    hasAllUrlsAccess: permissionAudit.hasAllUrlsAccess,
+    diskBytes: memoryFootprint.diskBytes,
+    estimatedRamMb: memoryFootprint.estimatedRamMb,
+    memoryTier: memoryFootprint.memoryTier,
+    permissionAudit,
+    memoryFootprint,
     path: String(meta.installPath || '')
   };
 }
 
 /**
+ * Summarizes extension counts, permission exposure, disk footprint, and estimated RAM.
+ */
+function summarizeExtensionAudit(extensions = []) {
+  const byBrowser = {};
+  const familyCounts = { chromium: 0, gecko: 0 };
+  let totalDiskBytes = 0;
+  let totalEstimatedRamMb = 0;
+  let heavyMemoryCount = 0;
+  let persistentBackgroundCount = 0;
+  let broadHostAccessCount = 0;
+  let disabledCount = 0;
+
+  for (const ext of extensions) {
+    const bid = String(ext.browserId || 'unknown').toLowerCase();
+    const fam = ext.family === 'gecko' ? 'gecko' : 'chromium';
+    familyCounts[fam] += 1;
+    if (!byBrowser[bid]) {
+      byBrowser[bid] = {
+        browserId: bid,
+        count: 0,
+        enabledCount: 0,
+        highRiskCount: 0,
+        mediumRiskCount: 0,
+        heavyMemoryCount: 0,
+        persistentBackgroundCount: 0,
+        broadHostAccessCount: 0,
+        totalDiskBytes: 0,
+        totalEstimatedRamMb: 0
+      };
+    }
+    const b = byBrowser[bid];
+    b.count += 1;
+    const isEnabled = ext.enabled !== false;
+    if (isEnabled) b.enabledCount += 1;
+    else disabledCount += 1;
+    if (ext.riskLevel === 'high') b.highRiskCount += 1;
+    else if (ext.riskLevel === 'medium') b.mediumRiskCount += 1;
+
+    const disk = Math.max(0, Number(ext.diskBytes ?? ext.memoryFootprint?.diskBytes) || 0);
+    const ramMb = isEnabled ? Math.max(0, Number(ext.estimatedRamMb ?? ext.memoryFootprint?.estimatedRamMb) || 0) : 0;
+    const isHeavy = isEnabled && (ext.memoryTier === 'heavy' || ramMb >= 45);
+    const isPersistent = isEnabled && Boolean(ext.hasPersistentBackground || ext.permissionAudit?.hasPersistentBackground);
+    const hasBroadHost = Boolean(ext.hasAllUrlsAccess || ext.permissionAudit?.hasAllUrlsAccess);
+
+    totalDiskBytes += disk;
+    b.totalDiskBytes += disk;
+    totalEstimatedRamMb += ramMb;
+    b.totalEstimatedRamMb += ramMb;
+    if (isHeavy) {
+      heavyMemoryCount += 1;
+      b.heavyMemoryCount += 1;
+    }
+    if (isPersistent) {
+      persistentBackgroundCount += 1;
+      b.persistentBackgroundCount += 1;
+    }
+    if (hasBroadHost) {
+      broadHostAccessCount += 1;
+      b.broadHostAccessCount += 1;
+    }
+  }
+
+  return {
+    totalDiskBytes,
+    totalEstimatedRamMb,
+    heavyMemoryCount,
+    persistentBackgroundCount,
+    broadHostAccessCount,
+    disabledCount,
+    familyCounts,
+    byBrowser
+  };
+}
+
+function resolveGeckoAddonDiskPath(profPath, addon) {
+  if (addon?.path && typeof addon.path === 'string') {
+    try {
+      if (fs.existsSync(addon.path)) return addon.path;
+    } catch {}
+  }
+  if (addon?.id && profPath) {
+    const xpiCand = path.join(profPath, 'extensions', `${addon.id}.xpi`);
+    try {
+      if (fs.existsSync(xpiCand)) return xpiCand;
+    } catch {}
+    const dirCand = path.join(profPath, 'extensions', String(addon.id));
+    try {
+      if (fs.existsSync(dirCand)) return dirCand;
+    } catch {}
+  }
+  return '';
+}
+
+/**
  * Read-only scanner enumerating installed browser extensions across Chrome, Edge,
- * Brave, Vivaldi, Opera, and Firefox profiles, resolving localized names & flagging broad permissions.
+ * Brave, Vivaldi, Opera, Arc, Firefox, Waterfox, LibreWolf, and Zen profiles,
+ * resolving localized names, auditing permission depth, and estimating disk/RAM footprint.
  */
 function auditBrowserExtensions(env = process.env) {
   const browsers = buildCandidateBrowsers(env);
@@ -379,9 +849,10 @@ function auditBrowserExtensions(env = process.env) {
     if (b.isFirefox) {
       if (!b.profilesDir || !fs.existsSync(b.profilesDir)) continue;
       try {
-        const profiles = fs.readdirSync(b.profilesDir, { withFileTypes: true }).filter(d => d.isDirectory());
+        const profiles = fs.readdirSync(b.profilesDir, { withFileTypes: true }).filter(d => !d.isSymbolicLink() && d.isDirectory());
         for (const prof of profiles) {
-          const extJson = path.join(b.profilesDir, prof.name, 'extensions.json');
+          const profPath = path.join(b.profilesDir, prof.name);
+          const extJson = path.join(profPath, 'extensions.json');
           if (!fs.existsSync(extJson)) continue;
           try {
             const parsed = safeReadJson(extJson);
@@ -392,18 +863,49 @@ function auditBrowserExtensions(env = process.env) {
                 ...(Array.isArray(addon.userPermissions?.permissions) ? addon.userPermissions.permissions : []),
                 ...(Array.isArray(addon.userPermissions?.origins) ? addon.userPermissions.origins : [])
               ];
-              extensions.push(classifyExtensionManifest({
-                name: addon.defaultLocale?.name || addon.name || addon.id,
-                version: addon.version,
-                description: addon.defaultLocale?.description || '',
-                manifest_version: 2,
-                permissions: perms
-              }, {
+              const optPerms = [
+                ...(Array.isArray(addon.optionalPermissions?.permissions) ? addon.optionalPermissions.permissions : []),
+                ...(Array.isArray(addon.optionalPermissions?.origins) ? addon.optionalPermissions.origins : [])
+              ];
+              const addonDiskPath = resolveGeckoAddonDiskPath(profPath, addon);
+              let unpackedManifest = null;
+              let diskFootprint = { diskBytes: 0, fileCount: 0, scriptBytes: 0, assetBytes: 0, truncated: false };
+              if (addonDiskPath) {
+                diskFootprint = getDirectoryFootprintSync(addonDiskPath);
+                try {
+                  if (fs.lstatSync(addonDiskPath).isDirectory()) {
+                    unpackedManifest = safeReadJson(path.join(addonDiskPath, 'manifest.json'));
+                  }
+                } catch {}
+              }
+              const enabled = addon.userDisabled === true ? false : (typeof addon.active === 'boolean' ? addon.active : true);
+              const synthesizedManifest = unpackedManifest
+                ? {
+                  ...unpackedManifest,
+                  name: unpackedManifest.name || addon.defaultLocale?.name || addon.name || addon.id,
+                  version: unpackedManifest.version || addon.version,
+                  description: unpackedManifest.description || addon.defaultLocale?.description || '',
+                  permissions: [...new Set([...(Array.isArray(unpackedManifest.permissions) ? unpackedManifest.permissions : []), ...perms])],
+                  optional_permissions: [...new Set([...(Array.isArray(unpackedManifest.optional_permissions) ? unpackedManifest.optional_permissions : []), ...optPerms])]
+                }
+                : {
+                  name: addon.defaultLocale?.name || addon.name || addon.id,
+                  version: addon.version,
+                  description: addon.defaultLocale?.description || '',
+                  manifest_version: Number(addon.manifestVersion) || 2,
+                  permissions: perms,
+                  optional_permissions: optPerms,
+                  background: perms.includes('background') ? { scripts: ['background.js'], persistent: true } : undefined
+                };
+              extensions.push(classifyExtensionManifest(synthesizedManifest, {
                 extensionId: addon.id,
                 browserId: b.id,
                 browserName: b.name,
+                family: 'gecko',
                 profileName: prof.name,
-                installPath: addon.path || extJson
+                installPath: addonDiskPath || addon.path || extJson,
+                diskFootprint,
+                enabled
               }));
             }
           } catch {}
@@ -433,13 +935,18 @@ function auditBrowserExtensions(env = process.env) {
             const manifestFile = path.join(latestVerDir, 'manifest.json');
             const manifest = safeReadJson(manifestFile);
             if (!manifest) continue;
+            const diskFootprint = getDirectoryFootprintSync(latestVerDir);
+            const prefHint = preferenceHints[extEnt.name.toLowerCase()] || null;
             extensions.push(classifyExtensionManifest(manifest, {
               extensionId: extEnt.name,
               browserId: b.id,
               browserName: b.name,
+              family: 'chromium',
               profileName,
               installPath: latestVerDir,
-              preferenceHint: preferenceHints[extEnt.name.toLowerCase()] || null
+              preferenceHint: prefHint,
+              diskFootprint,
+              enabled: prefHint?.enabled
             }));
           } catch {}
         }
@@ -449,11 +956,13 @@ function auditBrowserExtensions(env = process.env) {
 
   const order = { high: 0, medium: 1, low: 2 };
   extensions.sort((a, b) => (order[a.riskLevel] - order[b.riskLevel]) || a.name.localeCompare(b.name));
+  const summary = summarizeExtensionAudit(extensions);
 
   return {
     totalCount: extensions.length,
     highRiskCount: extensions.filter(e => e.riskLevel === 'high').length,
     mediumRiskCount: extensions.filter(e => e.riskLevel === 'medium').length,
+    ...summary,
     extensions,
     scannedAt: new Date().toISOString()
   };
@@ -482,11 +991,17 @@ function classifyAppxReinstallability(appObj = {}) {
 
 module.exports = {
   HIGH_RISK_PERMISSIONS,
+  PERMISSION_CATEGORIES,
   KNOWN_EXTENSION_CATALOG,
   loadExtensionLocaleMessages,
   expandManifestMessages,
   loadProfilePreferenceHints,
   resolveExtensionIdentity,
+  getDirectoryFootprintSync,
+  classifyBackgroundMode,
+  analyzeExtensionPermissions,
+  estimateExtensionMemoryFootprint,
+  summarizeExtensionAudit,
   classifyExtensionManifest,
   compareVersionsDesc,
   auditBrowserExtensions,

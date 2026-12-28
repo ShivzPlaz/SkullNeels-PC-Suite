@@ -85,12 +85,13 @@ export default function PreGameLaunchpadPanel({ onLog }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
     loadState();
     const api = window.electronAPI;
     let unsub = null;
     if (typeof api?.onLaunchpadProgress === 'function') {
       unsub = api.onLaunchpadProgress((payload) => {
-        if (!payload) return;
+        if (!active || !payload) return;
         const stepKey = `${payload.sessionId}:${payload.activeStepId}:${payload.readinessPercent}:${payload.phase}`;
         if (stepKey !== prevStepKeyRef.current) {
           prevStepKeyRef.current = stepKey;
@@ -110,6 +111,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
       });
     }
     return () => {
+      active = false;
       try { unsub?.(); } catch {}
     };
   }, [loadState]);

@@ -687,6 +687,17 @@ class NativeTelemetryService extends EventEmitter {
     });
   }
 
+  emitStatus(event) {
+    try {
+      this.emit('status', {
+        ts: Date.now(),
+        ...(event && typeof event === 'object' ? event : { state: String(event || 'unknown') })
+      });
+    } catch (err) {
+      suiteLogger.warn('telemetry-service', `Telemetry status listener error: ${err?.message || err}`);
+    }
+  }
+
   async syncProcess(options = {}) {
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
@@ -704,6 +715,7 @@ class NativeTelemetryService extends EventEmitter {
     }
 
     if (Date.now() < this.circuitOpenUntil) {
+      this.emitStatus({ state: 'circuit_open', until: this.circuitOpenUntil });
       return;
     }
 
@@ -711,7 +723,10 @@ class NativeTelemetryService extends EventEmitter {
     const exePath = await this.ensureCompiledBinary(options);
     if (this.isStopping || (!this.wantHw && !this.wantBw && !this.wantAppBw) || this.proc) return;
     const verifiedExe = this.verifyResolvedExecutable(exePath, ctx);
-    if (!verifiedExe) return;
+    if (!verifiedExe) {
+      this.emitStatus({ state: 'missing_or_unverified_binary', restricted: Boolean(ctx && ctx.restricted) });
+      return;
+    }
 
     try {
       this.buffer = '';
@@ -721,7 +736,10 @@ class NativeTelemetryService extends EventEmitter {
         stdio: ['pipe', 'pipe', 'ignore']
       });
       this.proc = child;
-      child.on('error', () => {});
+      child.on('error', (err) => {
+        suiteLogger.warn('telemetry-service', `Telemetry helper process error: ${err?.message || err}`);
+        this.emitStatus({ state: 'process_error', error: String(err?.message || err) });
+      });
       if (child.stdin) child.stdin.on('error', () => {});
       if (child.stdout) child.stdout.on('error', () => {});
 
@@ -729,6 +747,7 @@ class NativeTelemetryService extends EventEmitter {
       this.lastOutputAt = 0;
       this.sendMode();
       this.startWatchdog();
+      this.emitStatus({ state: 'started' });
 
       child.stdout.on('data', (chunk) => {
         if (this.isStopping || this.proc !== child) return;
@@ -778,8 +797,10 @@ class NativeTelemetryService extends EventEmitter {
             this.circuitOpenUntil = Date.now() + CIRCUIT_BREAKER_COOLDOWN_MS;
             this.restartAttempts = 0;
             suiteLogger.warn('telemetry-service', `Telemetry helper crashed repeatedly; pausing restarts for ${CIRCUIT_BREAKER_COOLDOWN_MS / 1000}s.`);
+            this.emitStatus({ state: 'circuit_open', until: this.circuitOpenUntil, cooldownMs: CIRCUIT_BREAKER_COOLDOWN_MS });
             this.restartTimer = setTimeout(() => {
               this.circuitOpenUntil = 0;
+              this.emitStatus({ state: 'circuit_closed' });
               this.syncProcess();
             }, CIRCUIT_BREAKER_COOLDOWN_MS);
             if (typeof this.restartTimer.unref === 'function') this.restartTimer.unref();
@@ -796,6 +817,7 @@ class NativeTelemetryService extends EventEmitter {
       this.procStartedAt = 0;
       this.lastOutputAt = 0;
       suiteLogger.warn('telemetry-service', `Telemetry helper spawn failed: ${err?.message || err}`);
+      this.emitStatus({ state: 'spawn_failed', error: String(err?.message || err) });
     }
   }
 
@@ -848,6 +870,7 @@ class NativeTelemetryService extends EventEmitter {
       const refTs = this.lastOutputAt || this.procStartedAt;
       const stallMs = this.lastOutputAt ? 6500 : 12000;
       if (refTs && (now - refTs) > stallMs) {
+        this.emitStatus({ state: 'stalled', silentMs: now - refTs });
         this.killProc(false);
         this.syncProcess();
       }

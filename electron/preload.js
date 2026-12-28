@@ -1,5 +1,100 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const activeChannelSubs = new Map();
+
+function subscribeChannel(channel, callback, options) {
+  if (typeof callback !== 'function') return () => {};
+  const opts = options || {};
+  const ignoreArgs = Boolean(opts.ignoreArgs);
+  const batchPerFrame = Boolean(opts.batchPerFrame);
+
+  let channelMap = activeChannelSubs.get(channel);
+  if (!channelMap) {
+    channelMap = new Map();
+    activeChannelSubs.set(channel, channelMap);
+  }
+  // Prevent duplicate registration for the exact same callback reference during rapid mount cycles
+  const existing = channelMap.get(callback);
+  if (existing) {
+    existing.refCount += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      existing.release();
+    };
+  }
+
+  let active = true;
+  let rafId = 0;
+  let hasPending = false;
+  let pendingData;
+
+  const invokeSafe = (data) => {
+    if (!active) return;
+    try {
+      if (ignoreArgs) callback();
+      else callback(data);
+    } catch {}
+  };
+
+  const flushPending = () => {
+    rafId = 0;
+    if (!active || !hasPending) return;
+    const next = pendingData;
+    hasPending = false;
+    pendingData = undefined;
+    invokeSafe(next);
+  };
+
+  const listener = (_event, data) => {
+    if (!active) return;
+    if (batchPerFrame && typeof requestAnimationFrame === 'function') {
+      pendingData = data;
+      hasPending = true;
+      if (!rafId) {
+        rafId = -1;
+        const nextId = requestAnimationFrame(flushPending);
+        if (rafId === -1) rafId = nextId;
+      }
+      return;
+    }
+    invokeSafe(data);
+  };
+
+  const entry = {
+    refCount: 1,
+    release: () => {
+      if (!active) return;
+      entry.refCount -= 1;
+      if (entry.refCount > 0) return;
+      active = false;
+      hasPending = false;
+      pendingData = undefined;
+      if (rafId && rafId !== -1 && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(rafId); } catch {}
+      }
+      rafId = 0;
+      try { ipcRenderer.removeListener(channel, listener); } catch {}
+      const map = activeChannelSubs.get(channel);
+      if (map && map.get(callback) === entry) {
+        map.delete(callback);
+        if (map.size === 0) activeChannelSubs.delete(channel);
+      }
+    }
+  };
+
+  channelMap.set(callback, entry);
+  ipcRenderer.on(channel, listener);
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    entry.release();
+  };
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   // System & Real-Time Overlay / Theme
   getAppVersion: () => ipcRenderer.invoke('system:getAppVersion'),
@@ -10,18 +105,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getRigProfile: (options) => ipcRenderer.invoke('system:getRigProfile', options),
   getSafetyMetadata: () => ipcRenderer.invoke('safety:getAllMetadata'),
   getHardwareStats: () => ipcRenderer.invoke('system:getHardwareStats'),
-  onHardwareStats: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('system:hardwareStats', listener);
-    return () => ipcRenderer.removeListener('system:hardwareStats', listener);
-  },
+  onHardwareStats: (callback) => subscribeChannel('system:hardwareStats', callback, { batchPerFrame: true }),
   toggleStatsOverlay: (enabled) => ipcRenderer.invoke('overlay:toggle', enabled),
   getOverlayState: () => ipcRenderer.invoke('overlay:getState'),
-  onOverlayStateChanged: (callback) => {
-    const listener = (_event, enabled) => callback(enabled);
-    ipcRenderer.on('overlay:stateChanged', listener);
-    return () => ipcRenderer.removeListener('overlay:stateChanged', listener);
-  },
+  onOverlayStateChanged: (callback) => subscribeChannel('overlay:stateChanged', callback),
   getAppTheme: () => ipcRenderer.invoke('theme:get'),
   setAppTheme: (themeId) => ipcRenderer.invoke('theme:set', themeId),
 
@@ -55,23 +142,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   markFalsePositive: (target) => ipcRenderer.invoke('network:markFalsePositive', target),
   revokeFalsePositive: (idOrTarget) => ipcRenderer.invoke('network:revokeFalsePositive', idOrTarget),
   getLiveBandwidth: () => ipcRenderer.invoke('network:getLiveBandwidth'),
-  onLiveBandwidth: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('network:liveBandwidth', listener);
-    return () => ipcRenderer.removeListener('network:liveBandwidth', listener);
-  },
+  onLiveBandwidth: (callback) => subscribeChannel('network:liveBandwidth', callback, { batchPerFrame: true }),
   setAppBandwidthWatch: (active) => ipcRenderer.invoke('network:setAppBandwidthWatch', Boolean(active)),
   getAppBandwidth: () => ipcRenderer.invoke('network:getAppBandwidth'),
-  onAppBandwidth: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('network:appBandwidth', listener);
-    return () => ipcRenderer.removeListener('network:appBandwidth', listener);
-  },
-  onNetworkGuardBlocked: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('network:guardBlockedEvent', listener);
-    return () => ipcRenderer.removeListener('network:guardBlockedEvent', listener);
-  },
+  onAppBandwidth: (callback) => subscribeChannel('network:appBandwidth', callback, { batchPerFrame: true }),
+  onNetworkGuardBlocked: (callback) => subscribeChannel('network:guardBlockedEvent', callback),
 
   // Speedtest (Ookla-Grade Bench)
   runSpeedtest: (options) => ipcRenderer.invoke('speedtest:run', options),
@@ -79,11 +154,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   abortSpeedtest: () => ipcRenderer.invoke('speedtest:abort'),
   getSpeedtestHistory: () => ipcRenderer.invoke('speedtest:getHistory'),
   clearSpeedtestHistory: () => ipcRenderer.invoke('speedtest:clearHistory'),
-  onSpeedtestProgress: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('speedtest:progress', listener);
-    return () => ipcRenderer.removeListener('speedtest:progress', listener);
-  },
+  onSpeedtestProgress: (callback) => subscribeChannel('speedtest:progress', callback),
 
   // DNS
   getDnsPresets: () => ipcRenderer.invoke('dns:getPresets'),
@@ -128,11 +199,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createScheduledTask: (freq, time) => ipcRenderer.invoke('scheduler:create', freq, time),
   runScheduledTaskNow: () => ipcRenderer.invoke('scheduler:runNow'),
   removeScheduledTask: () => ipcRenderer.invoke('scheduler:remove'),
-  onScheduledMaintenanceRun: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('scheduler:runCompleted', listener);
-    return () => ipcRenderer.removeListener('scheduler:runCompleted', listener);
-  },
+  onScheduledMaintenanceRun: (callback) => subscribeChannel('scheduler:runCompleted', callback),
 
   // Advanced Tools (Revo-Style App Uninstaller, Broken Shortcuts, Large Files, Wi-Fi Keys)
   getInstalledApplications: (forceRefresh = false) => ipcRenderer.invoke('tools:getInstalledApplications', forceRefresh),
@@ -145,11 +212,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   scanApplicationLeftovers: (appObj, scanMode) => ipcRenderer.invoke('tools:scanApplicationLeftovers', appObj, scanMode),
   deleteApplicationLeftovers: (payload) => ipcRenderer.invoke('tools:deleteApplicationLeftovers', payload),
   verifyApplicationRemoved: (appObj) => ipcRenderer.invoke('tools:verifyApplicationRemoved', appObj),
-  onUninstallProgress: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('tools:uninstallProgress', listener);
-    return () => ipcRenderer.removeListener('tools:uninstallProgress', listener);
-  },
+  onUninstallProgress: (callback) => subscribeChannel('tools:uninstallProgress', callback),
   scanEmptyDirsAndBrokenShortcuts: () => ipcRenderer.invoke('tools:scanEmptyDirsAndBrokenShortcuts'),
   cleanEmptyDirsAndBrokenShortcuts: (paths) => ipcRenderer.invoke('tools:cleanEmptyDirsAndBrokenShortcuts', paths),
   getLargeFiles: (minSizeMB, options) => ipcRenderer.invoke('tools:getLargeFiles', minSizeMB, options),
@@ -158,11 +221,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showItemInFolder: (filePath) => ipcRenderer.invoke('tools:showItemInFolder', filePath),
   findDuplicateFiles: (targetFolder, options) => ipcRenderer.invoke('tools:findDuplicateFiles', targetFolder, options),
   abortStorageScan: () => ipcRenderer.invoke('tools:abortStorageScan'),
-  onStorageScanProgress: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('tools:storageScanProgress', listener);
-    return () => ipcRenderer.removeListener('tools:storageScanProgress', listener);
-  },
+  onStorageScanProgress: (callback) => subscribeChannel('tools:storageScanProgress', callback),
   getWifiProfilesAndKey: (forceRefresh = false) => ipcRenderer.invoke('tools:getWifiProfilesAndKey', Boolean(forceRefresh)),
   revealWifiKey: (ssid) => ipcRenderer.invoke('tools:revealWifiKey', ssid),
   checkWingetAvailable: () => ipcRenderer.invoke('tools:checkWingetAvailable'),
@@ -175,11 +234,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   pickInstallDirectory: () => ipcRenderer.invoke('appstore:pickInstallDirectory'),
   installAppStoreApp: (payload) => ipcRenderer.invoke('appstore:installApp', payload),
   installRuntimesPack: (packId) => ipcRenderer.invoke('appstore:installRuntimesPack', packId),
-  onWingetProgress: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('tools:wingetProgress', listener);
-    return () => ipcRenderer.removeListener('tools:wingetProgress', listener);
-  },
+  onWingetProgress: (callback) => subscribeChannel('tools:wingetProgress', callback),
 
   // Window & System Tray Controls
   minimizeWindow: () => ipcRenderer.send('window:minimize'),
@@ -189,27 +244,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   updateTraySettings: (partial) => ipcRenderer.invoke('tray:updateSettings', partial),
   hideToTray: () => ipcRenderer.send('tray:hideToTray'),
   quitApp: () => ipcRenderer.send('tray:quitApp'),
-  onNavigateTab: (callback) => {
-    const listener = (_event, tabId) => callback(tabId);
-    ipcRenderer.on('app:navigate', listener);
-    return () => ipcRenderer.removeListener('app:navigate', listener);
-  },
-  onTrayActionResult: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('app:trayActionResult', listener);
-    return () => ipcRenderer.removeListener('app:trayActionResult', listener);
-  },
-  onTraySettingsChanged: (callback) => {
-    const listener = (_event, settings) => callback(settings);
-    ipcRenderer.on('app:traySettingsChanged', listener);
-    return () => ipcRenderer.removeListener('app:traySettingsChanged', listener);
-  },
+  onNavigateTab: (callback) => subscribeChannel('app:navigate', callback),
+  onTrayActionResult: (callback) => subscribeChannel('app:trayActionResult', callback),
+  onTraySettingsChanged: (callback) => subscribeChannel('app:traySettingsChanged', callback),
   getVisualSleepState: () => ipcRenderer.invoke('app:getVisualSleepState'),
-  onVisualSleep: (callback) => {
-    const listener = (_event, state) => callback(state);
-    ipcRenderer.on('app:visualSleep', listener);
-    return () => ipcRenderer.removeListener('app:visualSleep', listener);
-  },
+  onVisualSleep: (callback) => subscribeChannel('app:visualSleep', callback),
 
   // Diagnostics Export & Rig Reports
   buildDiagnosticReport: (options) => ipcRenderer.invoke('diagnostics:buildReport', options),
@@ -223,26 +262,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   oneClickUpdate: (options) => ipcRenderer.invoke('updater:oneClickUpdate', options),
   getPostUpdateChangelog: () => ipcRenderer.invoke('updater:getPostUpdateChangelog'),
   dismissPostUpdateChangelog: () => ipcRenderer.invoke('updater:dismissPostUpdate'),
-  onUpdaterAvailable: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('updater:available', listener);
-    return () => ipcRenderer.removeListener('updater:available', listener);
-  },
-  onUpdaterProgress: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('updater:progress', listener);
-    return () => ipcRenderer.removeListener('updater:progress', listener);
-  },
-  onPostUpdateAvailable: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('updater:postUpdateAvailable', listener);
-    return () => ipcRenderer.removeListener('updater:postUpdateAvailable', listener);
-  },
-  onOpenUpdateModal: (callback) => {
-    const listener = () => callback();
-    ipcRenderer.on('app:openUpdateModal', listener);
-    return () => ipcRenderer.removeListener('app:openUpdateModal', listener);
-  },
+  onUpdaterAvailable: (callback) => subscribeChannel('updater:available', callback),
+  onUpdaterProgress: (callback) => subscribeChannel('updater:progress', callback),
+  onPostUpdateAvailable: (callback) => subscribeChannel('updater:postUpdateAvailable', callback),
+  onOpenUpdateModal: (callback) => subscribeChannel('app:openUpdateModal', callback, { ignoreArgs: true }),
 
   // Phase 4: Hardware Health, Disk Visualizer, Crash Doctor, Game Profiles, Frame Analytics, Route Diagnostics, Health Wizard, Profile Backup, Extensions, NextDNS Auto-Refresh
   getDiskSmartHealth: (forceRefresh = false) => ipcRenderer.invoke('system:getDiskSmartHealth', Boolean(forceRefresh)),
@@ -274,16 +297,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   disengageActiveGameProfile: () => ipcRenderer.invoke('gaming:disengageActiveProfile'),
   getGameSessionDigests: () => ipcRenderer.invoke('gaming:getGameSessionDigests'),
   clearGameSessionDigests: () => ipcRenderer.invoke('gaming:clearGameSessionDigests'),
-  onGameWatcherStatus: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('gaming:watcherStatusChanged', listener);
-    return () => ipcRenderer.removeListener('gaming:watcherStatusChanged', listener);
-  },
-  onGameSessionDigest: (callback) => {
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on('gaming:sessionDigestRecorded', listener);
-    return () => ipcRenderer.removeListener('gaming:sessionDigestRecorded', listener);
-  },
+  onGameWatcherStatus: (callback) => subscribeChannel('gaming:watcherStatusChanged', callback),
+  onGameSessionDigest: (callback) => subscribeChannel('gaming:sessionDigestRecorded', callback),
 
   // Universal Suite: LAN Scanner, Startup Watchdog, Power Plans, Quick Rig Benchmark & Game Clips Manager
   scanLanDevices: () => ipcRenderer.invoke('network:scanLanDevices'),
@@ -349,11 +364,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   runLaunchpad: (opts) => ipcRenderer.invoke('launchpad:run', opts),
   revertLaunchpadStep: (stepId) => ipcRenderer.invoke('launchpad:revertStep', stepId),
   revertLaunchpadAll: (reason) => ipcRenderer.invoke('launchpad:revertAll', reason),
-  onLaunchpadProgress: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('launchpad:progress', listener);
-    return () => ipcRenderer.removeListener('launchpad:progress', listener);
-  },
+  onLaunchpadProgress: (callback) => subscribeChannel('launchpad:progress', callback),
 
   // Smart Automation Rules Builder (IF -> THEN)
   getAutomationState: () => ipcRenderer.invoke('automation:getState'),
@@ -364,19 +375,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   runAutomationRule: (ruleId, ctx) => ipcRenderer.invoke('automation:runRule', ruleId, ctx),
   undoAutomationExecution: (logId) => ipcRenderer.invoke('automation:undoExecution', logId),
   clearAutomationLog: () => ipcRenderer.invoke('automation:clearLog'),
-  onAutomationUpdated: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('automation:updated', listener);
-    return () => ipcRenderer.removeListener('automation:updated', listener);
-  },
+  onAutomationUpdated: (callback) => subscribeChannel('automation:updated', callback),
 
   // Floating Action Progress Widget (minimize running batch updates while in app or tray)
   updateProgressWidget: (payload) => ipcRenderer.invoke('progressWidget:update', payload),
   restoreProgressWidget: () => ipcRenderer.invoke('progressWidget:restore'),
   hideProgressWidget: () => ipcRenderer.invoke('progressWidget:hide'),
-  onProgressWidgetRestore: (callback) => {
-    const listener = () => callback();
-    ipcRenderer.on('progressWidget:restoreRequested', listener);
-    return () => ipcRenderer.removeListener('progressWidget:restoreRequested', listener);
-  }
+  onProgressWidgetRestore: (callback) => subscribeChannel('progressWidget:restoreRequested', callback, { ignoreArgs: true })
 });

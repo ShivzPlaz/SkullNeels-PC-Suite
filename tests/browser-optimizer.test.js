@@ -300,3 +300,140 @@ test('browser-optimizer IPC error & validation hardening across all 11 browsers'
   assert.equal(ipcValidator.validateChannelArgs('browsers:applyPreset', ['chrome', 'pro', { extra: true }]).valid, true);
   assert.equal(ipcValidator.validateChannelArgs('browsers:applyPreset', ['chrome', 'pro', { liveSafeOnly: 'yes' }]).valid, false);
 });
+
+test('deep permission and memory footprint audit handles Chromium MV2/MV3, disabled states, and Gecko .xpi addons', () => {
+  const os = require('node:os');
+  const extensionsAudit = require(path.join(ROOT, 'electron', 'engines', 'extensions-audit.js'));
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-deep-ext-'));
+
+  try {
+    // Chromium profile with 1 heavy MV2 active extension + 1 disabled extension
+    const chromeProf = path.join(tmpRoot, 'Google', 'Chrome', 'User Data', 'Default');
+    const heavyDir = path.join(chromeProf, 'Extensions', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '2.5.0');
+    const disabledDir = path.join(chromeProf, 'Extensions', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '1.0.0');
+    fs.mkdirSync(heavyDir, { recursive: true });
+    fs.mkdirSync(disabledDir, { recursive: true });
+
+    fs.writeFileSync(path.join(heavyDir, 'manifest.json'), JSON.stringify({
+      name: 'Heavy Inspector',
+      version: '2.5.0',
+      manifest_version: 2,
+      background: { scripts: ['bg.js'], persistent: true },
+      permissions: ['cookies', 'webRequest', 'webRequestBlocking', 'nativeMessaging', 'unlimitedStorage', '<all_urls>'],
+      content_scripts: [{ matches: ['<all_urls>'], js: ['inject.js'], all_frames: true, run_at: 'document_start' }]
+    }));
+    // Write ~2.2 MB JS bundle to trigger large script bundle memory factor
+    fs.writeFileSync(path.join(heavyDir, 'bg.js'), 'x'.repeat(2_200_000));
+
+    fs.writeFileSync(path.join(disabledDir, 'manifest.json'), JSON.stringify({
+      name: 'Dormant Tool',
+      version: '1.0.0',
+      manifest_version: 3,
+      background: { service_worker: 'sw.js' },
+      permissions: ['proxy', 'cookies']
+    }));
+    fs.writeFileSync(path.join(disabledDir, 'sw.js'), 'console.log(1);');
+
+    fs.writeFileSync(path.join(chromeProf, 'Preferences'), JSON.stringify({
+      extensions: {
+        settings: {
+          aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { state: 1, incognito: true },
+          bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: { state: 0, disable_reasons: [1] }
+        }
+      }
+    }));
+
+    // Gecko (Firefox) profile with 1 active packed .xpi addon + 1 disabled addon
+    const ffProf = path.join(tmpRoot, 'Mozilla', 'Firefox', 'Profiles', 'abc.default-release');
+    const ffExtDir = path.join(ffProf, 'extensions');
+    fs.mkdirSync(ffExtDir, { recursive: true });
+    const xpiPath = path.join(ffExtDir, 'heavy@example.org.xpi');
+    fs.writeFileSync(xpiPath, Buffer.alloc(1_600_000, 1));
+    fs.writeFileSync(path.join(ffProf, 'extensions.json'), JSON.stringify({
+      addons: [
+        {
+          id: 'heavy@example.org',
+          type: 'extension',
+          active: true,
+          userDisabled: false,
+          version: '3.1.0',
+          manifestVersion: 2,
+          path: xpiPath,
+          defaultLocale: { name: 'Gecko Guard', description: 'Packed Gecko extension' },
+          userPermissions: { permissions: ['cookies', 'webRequest', 'webRequestBlocking', 'background'], origins: ['<all_urls>'] },
+          optionalPermissions: { permissions: ['clipboardRead'], origins: [] }
+        },
+        {
+          id: 'off@example.org',
+          type: 'extension',
+          active: false,
+          userDisabled: true,
+          version: '0.9.0',
+          defaultLocale: { name: 'Off Gecko Addon' },
+          userPermissions: { permissions: ['tabs'], origins: [] }
+        }
+      ]
+    }));
+
+    const audit = extensionsAudit.auditBrowserExtensions({
+      LOCALAPPDATA: tmpRoot,
+      APPDATA: tmpRoot,
+      ProgramFiles: path.join(tmpRoot, 'PF'),
+      'ProgramFiles(x86)': path.join(tmpRoot, 'PF86')
+    });
+
+    assert.equal(audit.totalCount, 4);
+    assert.deepEqual(audit.familyCounts, { chromium: 2, gecko: 2 });
+    assert.equal(audit.disabledCount, 2);
+    assert.equal(audit.heavyMemoryCount, 2);
+    assert.equal(audit.persistentBackgroundCount, 2);
+    assert.ok(audit.totalDiskBytes > 3_700_000);
+    assert.ok(audit.totalEstimatedRamMb >= 90);
+
+    const heavyChrome = audit.extensions.find((e) => e.name === 'Heavy Inspector');
+    assert.ok(heavyChrome);
+    assert.equal(heavyChrome.enabled, true);
+    assert.equal(heavyChrome.incognitoAllowed, true);
+    assert.equal(heavyChrome.backgroundMode, 'persistent_page');
+    assert.equal(heavyChrome.hasPersistentBackground, true);
+    assert.equal(heavyChrome.hasAllUrlsAccess, true);
+    assert.equal(heavyChrome.memoryTier, 'heavy');
+    assert.ok(heavyChrome.estimatedRamMb >= 60);
+    assert.ok(heavyChrome.permissionRiskScore >= 70);
+    assert.ok(heavyChrome.permissionAudit.permissionCategories.system_control.includes('nativeMessaging'));
+    assert.ok(heavyChrome.permissionAudit.permissionCategories.network_interception.includes('webRequestBlocking'));
+    assert.ok(heavyChrome.memoryFootprint.memoryReasons.some((r) => /Persistent MV2/i.test(r)));
+
+    const dormantChrome = audit.extensions.find((e) => e.name === 'Dormant Tool');
+    assert.ok(dormantChrome);
+    assert.equal(dormantChrome.enabled, false);
+    assert.equal(dormantChrome.estimatedRamMb, 0);
+
+    const geckoGuard = audit.extensions.find((e) => e.name === 'Gecko Guard');
+    assert.ok(geckoGuard);
+    assert.equal(geckoGuard.family, 'gecko');
+    assert.equal(geckoGuard.diskBytes, 1_600_000);
+    assert.equal(geckoGuard.memoryTier, 'heavy');
+    assert.ok(geckoGuard.optionalPermissions.includes('clipboardRead'));
+
+    const offGecko = audit.extensions.find((e) => e.name === 'Off Gecko Addon');
+    assert.ok(offGecko);
+    assert.equal(offGecko.enabled, false);
+    assert.equal(offGecko.estimatedRamMb, 0);
+
+    assert.equal(audit.byBrowser.chrome.enabledCount, 1);
+    assert.equal(audit.byBrowser.firefox.heavyMemoryCount, 1);
+
+    // browser-optimizer wires new advisory findings & summary
+    const engineSrc = fs.readFileSync(path.join(ROOT, 'electron', 'engines', 'browser-optimizer.js'), 'utf8');
+    assert.match(engineSrc, /extension_memory_bloat/);
+    assert.match(engineSrc, /persistent_mv2_extensions/);
+    assert.match(engineSrc, /extensionSummary:/);
+
+    const panelSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'tools', 'BrowserExtensionsPanel.jsx'), 'utf8');
+    assert.match(panelSrc, /extension-audit-summary/);
+    assert.match(panelSrc, /Memory \(High → Low\)/);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});

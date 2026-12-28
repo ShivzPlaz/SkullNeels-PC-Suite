@@ -949,6 +949,13 @@ app.whenReady().then(() => {
 
   let lastSentHwSig = '';
   let lastHudGameActive = null;
+  if (typeof hardware.registerFallbackHook === 'function') {
+    hardware.registerFallbackHook('vram', () => {
+      if (!isQuitting && !isSystemIdle()) {
+        vramSampler.refreshAsync(true);
+      }
+    });
+  }
   hardware.on('stats', (hw) => {
     const curSettings = trayModule.loadSettings();
     if (curSettings?.hudGameOnly) {
@@ -1181,6 +1188,7 @@ app.whenReady().then(() => {
       try { overlay.refreshAfterGpuTransition?.(); } catch {}
       try { trayManager?.reanchorHud?.(); } catch {}
       try { trayManager?.bumpHudTopmost?.(); } catch {}
+      try { vramSampler.resetFallback?.(); } catch {}
       try { vramSampler.refreshAsync(true); } catch {}
     }
   });

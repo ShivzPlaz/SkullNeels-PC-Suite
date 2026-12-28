@@ -228,77 +228,112 @@
     });
   }
 
+  function applyNetPayload(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    var forceMeasure = Boolean(payload.remeasure);
+    var layoutDirty = forceMeasure;
+    if (payload.themeId && payload.themeId !== _lastNetState.theme) {
+      _lastNetState.theme = payload.themeId;
+      window.setOverlayTheme && window.setOverlayTheme(payload.themeId);
+    }
+    if (payload.fontSize && payload.fontSize !== _lastNetState.font) {
+      _lastNetState.font = payload.fontSize;
+      window.setOverlayFontSize && window.setOverlayFontSize(payload.fontSize);
+      layoutDirty = true;
+      forceMeasure = true;
+    }
+    if (payload.displayMeta && typeof payload.displayMeta === 'object') {
+      var nextDispSig = JSON.stringify(payload.displayMeta);
+      if (nextDispSig !== _lastNetState.displaySig) {
+        _lastNetState.displaySig = nextDispSig;
+        window.setOverlayDisplayContext && window.setOverlayDisplayContext(payload.displayMeta);
+        layoutDirty = true;
+        forceMeasure = true;
+      }
+    }
+    if (payload.corner && payload.corner !== _lastNetState.corner) {
+      _lastNetState.corner = payload.corner;
+      window.setOverlayCorner && window.setOverlayCorner(payload.corner);
+      layoutDirty = true;
+      forceMeasure = true;
+    }
+    if (payload.opacity !== undefined && payload.opacity !== null) {
+      var parsedOpacity = Number(payload.opacity);
+      var nextOpacity = Number.isFinite(parsedOpacity) ? Math.min(1, Math.max(0, parsedOpacity)) : 1;
+      var nextOpStr = String(nextOpacity);
+      if (nextOpStr !== _lastNetState.opacity) {
+        _lastNetState.opacity = nextOpStr;
+        _baseOpacity = nextOpacity;
+        applyEffectiveOpacity();
+      }
+    }
+    if (payload.metrics && typeof payload.metrics === 'object') {
+      var nextSig = JSON.stringify(payload.metrics);
+      if (nextSig !== _lastNetState.metricsSig) {
+        _lastNetState.metricsSig = nextSig;
+        _activeNetMetrics = {
+          download: payload.metrics.download !== false,
+          upload: payload.metrics.upload !== false,
+          sessionTotal: payload.metrics.sessionTotal !== false,
+          sparkline: payload.metrics.sparkline !== false,
+          autoDimIdle: payload.metrics.autoDimIdle !== false,
+          ping: Boolean(payload.metrics.ping)
+        };
+        applyNetVisibility();
+        applyEffectiveOpacity();
+        layoutDirty = true;
+        forceMeasure = true;
+      }
+    }
+    if (typeof payload.dl === 'string' && typeof payload.ul === 'string') {
+      if (window.updateNetSpeed(payload.dl, payload.dlUnit || 'B/s', payload.ul, payload.ulUnit || 'B/s', payload.total || '0 B', {
+        rawDownBps: payload.rawDownBps,
+        rawUpBps: payload.rawUpBps,
+        pingMs: payload.pingMs
+      })) {
+        layoutDirty = true;
+      }
+    }
+    if (layoutDirty) {
+      scheduleNetMeasure(forceMeasure);
+    }
+  }
+
+  var _netPayloadRaf = 0;
+  var _queuedNetPayload = null;
+  var _queuedNetRemeasure = false;
+
+  function flushNetPayload() {
+    _netPayloadRaf = 0;
+    var next = _queuedNetPayload;
+    var forceRemeasure = _queuedNetRemeasure;
+    _queuedNetPayload = null;
+    _queuedNetRemeasure = false;
+    if (!next) return;
+    try {
+      applyNetPayload(forceRemeasure && !next.remeasure ? Object.assign({}, next, { remeasure: true }) : next);
+    } catch (_e) {
+      _lastNetState.metricsSig = '';
+      _lastNetState.displaySig = '';
+    }
+  }
+
+  function queueNetPayload(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.remeasure) _queuedNetRemeasure = true;
+    _queuedNetPayload = _queuedNetPayload ? Object.assign({}, _queuedNetPayload, payload) : payload;
+    if (_netPayloadRaf) return;
+    if (typeof requestAnimationFrame === 'function') {
+      _netPayloadRaf = -1;
+      var rafId = requestAnimationFrame(flushNetPayload);
+      if (_netPayloadRaf === -1) _netPayloadRaf = rafId;
+    } else {
+      flushNetPayload();
+    }
+  }
+
   if (window.hudBridge && window.hudBridge.onNetPayload) {
-    window.hudBridge.onNetPayload(function (payload) {
-      if (!payload) return;
-      var forceMeasure = Boolean(payload.remeasure);
-      var layoutDirty = forceMeasure;
-      if (payload.themeId && payload.themeId !== _lastNetState.theme) {
-        _lastNetState.theme = payload.themeId;
-        window.setOverlayTheme && window.setOverlayTheme(payload.themeId);
-      }
-      if (payload.fontSize && payload.fontSize !== _lastNetState.font) {
-        _lastNetState.font = payload.fontSize;
-        window.setOverlayFontSize && window.setOverlayFontSize(payload.fontSize);
-        layoutDirty = true;
-        forceMeasure = true;
-      }
-      if (payload.displayMeta && typeof payload.displayMeta === 'object') {
-        var nextDispSig = JSON.stringify(payload.displayMeta);
-        if (nextDispSig !== _lastNetState.displaySig) {
-          _lastNetState.displaySig = nextDispSig;
-          window.setOverlayDisplayContext && window.setOverlayDisplayContext(payload.displayMeta);
-          layoutDirty = true;
-          forceMeasure = true;
-        }
-      }
-      if (payload.corner && payload.corner !== _lastNetState.corner) {
-        _lastNetState.corner = payload.corner;
-        window.setOverlayCorner && window.setOverlayCorner(payload.corner);
-        layoutDirty = true;
-        forceMeasure = true;
-      }
-      if (payload.opacity !== undefined && payload.opacity !== null) {
-        var parsedOpacity = Number(payload.opacity);
-        var nextOpacity = Number.isFinite(parsedOpacity) ? Math.min(1, Math.max(0, parsedOpacity)) : 1;
-        var nextOpStr = String(nextOpacity);
-        if (nextOpStr !== _lastNetState.opacity) {
-          _lastNetState.opacity = nextOpStr;
-          _baseOpacity = nextOpacity;
-          applyEffectiveOpacity();
-        }
-      }
-      if (payload.metrics && typeof payload.metrics === 'object') {
-        var nextSig = JSON.stringify(payload.metrics);
-        if (nextSig !== _lastNetState.metricsSig) {
-          _lastNetState.metricsSig = nextSig;
-          _activeNetMetrics = {
-            download: payload.metrics.download !== false,
-            upload: payload.metrics.upload !== false,
-            sessionTotal: payload.metrics.sessionTotal !== false,
-            sparkline: payload.metrics.sparkline !== false,
-            autoDimIdle: payload.metrics.autoDimIdle !== false,
-            ping: Boolean(payload.metrics.ping)
-          };
-          applyNetVisibility();
-          applyEffectiveOpacity();
-          layoutDirty = true;
-          forceMeasure = true;
-        }
-      }
-      if (typeof payload.dl === 'string' && typeof payload.ul === 'string') {
-        if (window.updateNetSpeed(payload.dl, payload.dlUnit || 'B/s', payload.ul, payload.ulUnit || 'B/s', payload.total || '0 B', {
-          rawDownBps: payload.rawDownBps,
-          rawUpBps: payload.rawUpBps,
-          pingMs: payload.pingMs
-        })) {
-          layoutDirty = true;
-        }
-      }
-      if (layoutDirty) {
-        scheduleNetMeasure(forceMeasure);
-      }
-    });
+    window.hudBridge.onNetPayload(queueNetPayload);
   }
 
   document.addEventListener('DOMContentLoaded', function () {

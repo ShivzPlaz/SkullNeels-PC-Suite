@@ -223,10 +223,16 @@ function createVramSampler({
     updatedAt: cache.updatedAt
   });
 
+  const resetFallback = () => {
+    preferPsFallback = false;
+    nvidiaMissingUntil = 0;
+  };
+
   return {
     refreshAsync,
     getCached,
-    pollOnce: queryOnce
+    pollOnce: queryOnce,
+    resetFallback
   };
 }
 

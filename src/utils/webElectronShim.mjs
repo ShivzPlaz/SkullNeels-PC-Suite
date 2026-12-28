@@ -503,9 +503,13 @@ export function createWebElectronAPI() {
     vramTotalGB: 16.0,
     vramPercent: 30,
     fps: 144,
+    renderedFps: 48,
+    frameGenActive: true,
+    fgMultiplier: 3,
     fps1Low: 129,
     fps01Low: 118,
     avgFrameTimeMs: 6.9,
+    updatedAt: Date.now(),
     cpuTempAdvisory: '',
     fpsAdvisory: ''
   };
@@ -824,6 +828,10 @@ export function createWebElectronAPI() {
     telemetryTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       const t = Date.now() / 1000;
+      const renderedFps = Math.max(36, Math.min(64, Math.round(48 + Math.sin(t * 0.95) * 7 + Math.cos(t * 2.1) * 3)));
+      const fgMult = 3;
+      const displayedFps = renderedFps * fgMult;
+      const avgFrameTimeMs = Number((1000 / Math.max(1, displayedFps) + Math.abs(Math.sin(t * 1.4)) * 2.2).toFixed(1));
       hwStats = {
         ...hwStats,
         cpuUsage: Math.max(4, Math.min(95, Math.round(18 + Math.sin(t * 0.7) * 6))),
@@ -832,7 +840,15 @@ export function createWebElectronAPI() {
         gpuTemp: Math.max(34, Math.min(78, Math.round(44 + Math.cos(t * 0.25) * 2))),
         vramUsedGB: Number((4.8 + Math.sin(t * 0.22) * 0.4).toFixed(1)),
         vramTotalGB: 16.0,
-        vramPercent: Math.round(((4.8 + Math.sin(t * 0.22) * 0.4) / 16.0) * 100)
+        vramPercent: Math.round(((4.8 + Math.sin(t * 0.22) * 0.4) / 16.0) * 100),
+        fps: displayedFps,
+        renderedFps,
+        frameGenActive: true,
+        fgMultiplier: fgMult,
+        fps1Low: Math.max(24, Math.round(displayedFps * 0.87)),
+        fps01Low: Math.max(20, Math.round(displayedFps * 0.79)),
+        avgFrameTimeMs,
+        updatedAt: Date.now()
       };
       hwEmitter.emit(hwStats);
 
@@ -861,7 +877,7 @@ export function createWebElectronAPI() {
           ]
         });
       }
-    }, 2000);
+    }, 1000);
     if (typeof telemetryTimer.unref === 'function') telemetryTimer.unref();
   }
 
@@ -2318,12 +2334,219 @@ export function createWebElectronAPI() {
       totalCount: 5,
       highRiskCount: 2,
       mediumRiskCount: 1,
+      totalDiskBytes: 21_480_000,
+      totalEstimatedRamMb: 171,
+      heavyMemoryCount: 2,
+      persistentBackgroundCount: 1,
+      broadHostAccessCount: 4,
+      disabledCount: 0,
+      familyCounts: { chromium: 4, gecko: 1 },
       extensions: [
-        { id: 'brave:ahmpjcflkgiildlgicmcieglgoilbfdp', extensionId: 'ahmpjcflkgiildlgicmcieglgoilbfdp', browserId: 'brave', browserName: 'Brave Browser', profileName: 'Default', name: 'IDM Integration Module', version: '6.42.17', manifestVersion: 3, description: 'Download files with Internet Download Manager.', resolutionSource: 'locales', isUnresolvedId: false, permissionsCount: 6, flaggedPermissions: ['cookies', 'nativeMessaging', '<all_urls>'], riskLevel: 'high', path: 'C:\\Users\\Public\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Extensions\\ahmpjcflkgiildlgicmcieglgoilbfdp' },
-        { id: 'edge:nimlmejbmnecnaghgmbahmbaddhjbecg', extensionId: 'nimlmejbmnecnaghgmbahmbaddhjbecg', browserId: 'edge', browserName: 'Microsoft Edge', profileName: 'Default', name: 'Malwarebytes Browser Guard', version: '3.0.15', manifestVersion: 3, description: 'Blocks malicious websites, trackers, scams, and ads.', resolutionSource: 'locales', isUnresolvedId: false, permissionsCount: 7, flaggedPermissions: ['management', 'proxy', '<all_urls>', 'privacy'], riskLevel: 'high', path: 'C:\\Users\\Public\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Extensions\\nimlmejbmnecnaghgmbahmbaddhjbecg' },
-        { id: 'brave:ohahllgiabjaoigichmmfljhkcfikeof', extensionId: 'ohahllgiabjaoigichmmfljhkcfikeof', browserId: 'brave', browserName: 'Brave Browser', profileName: 'Default', name: 'AdBlocker Ultimate', version: '4.4.7', manifestVersion: 3, description: 'Removes ads, pop-ups, and online tracking domains.', resolutionSource: 'catalog', isUnresolvedId: false, permissionsCount: 4, flaggedPermissions: ['cookies', '<all_urls>'], riskLevel: 'medium', path: 'C:\\Users\\Public\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Extensions\\ohahllgiabjaoigichmmfljhkcfikeof' },
-        { id: 'edge:ghbmnnjooekpmoecnnnilnnbdlolhkhi', extensionId: 'ghbmnnjooekpmoecnnnilnnbdlolhkhi', browserId: 'edge', browserName: 'Microsoft Edge', profileName: 'Default', name: 'Google Docs Offline', version: '1.112.1', manifestVersion: 3, description: 'Create and edit Google Docs, Sheets, and Slides offline.', resolutionSource: 'locales', isUnresolvedId: false, permissionsCount: 2, flaggedPermissions: [], riskLevel: 'low', path: 'C:\\Users\\Public\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Extensions\\ghbmnnjooekpmoecnnnilnnbdlolhkhi' },
-        { id: 'chrome:cjpalhdlnbpafiamejdnhcphjbkeiagm', extensionId: 'cjpalhdlnbpafiamejdnhcphjbkeiagm', browserId: 'chrome', browserName: 'Google Chrome', profileName: 'Default', name: 'uBlock Origin', version: '1.62.0', manifestVersion: 3, description: 'Efficient wide-spectrum content and tracker blocker.', resolutionSource: 'locales', isUnresolvedId: false, permissionsCount: 3, flaggedPermissions: [], riskLevel: 'low', path: 'C:\\Users\\Public\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Extensions\\cjpalhdlnbpafiamejdnhcphjbkeiagm' }
+        {
+          id: 'brave:ahmpjcflkgiildlgicmcieglgoilbfdp',
+          extensionId: 'ahmpjcflkgiildlgicmcieglgoilbfdp',
+          browserId: 'brave',
+          browserName: 'Brave Browser',
+          family: 'chromium',
+          profileName: 'Default',
+          name: 'IDM Integration Module',
+          version: '6.42.17',
+          manifestVersion: 3,
+          description: 'Download files with Internet Download Manager.',
+          resolutionSource: 'locales',
+          isUnresolvedId: false,
+          enabled: true,
+          permissionsCount: 6,
+          flaggedPermissions: ['cookies', 'nativeMessaging', '<all_urls>'],
+          riskLevel: 'high',
+          permissionRiskScore: 68,
+          backgroundMode: 'service_worker',
+          hasPersistentBackground: false,
+          hasAllUrlsAccess: true,
+          diskBytes: 1_820_000,
+          estimatedRamMb: 28,
+          memoryTier: 'moderate',
+          permissionAudit: {
+            permissionCategories: { system_control: ['nativeMessaging'], sensitive_data: ['cookies'], broad_host_access: ['<all_urls>'], network_interception: ['webRequest'], background_persistence: ['storage'] },
+            permissionBreakdown: { systemControl: 1, sensitiveData: 1, broadHostAccess: 1, networkInterception: 1, backgroundPersistence: 1 },
+            backgroundMode: 'service_worker',
+            hasPersistentBackground: false,
+            hasAllUrlsAccess: true,
+            permissionRiskScore: 68,
+            allPermissions: ['cookies', 'nativeMessaging', 'webRequest', 'storage', '<all_urls>']
+          },
+          memoryFootprint: {
+            diskBytes: 1_820_000,
+            estimatedRamMb: 28,
+            memoryTier: 'moderate',
+            memoryReasons: ['MV3 service worker lifecycle', 'Content script injected on all sites']
+          },
+          path: 'C:\\Users\\Public\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Extensions\\ahmpjcflkgiildlgicmcieglgoilbfdp'
+        },
+        {
+          id: 'edge:nimlmejbmnecnaghgmbahmbaddhjbecg',
+          extensionId: 'nimlmejbmnecnaghgmbahmbaddhjbecg',
+          browserId: 'edge',
+          browserName: 'Microsoft Edge',
+          family: 'chromium',
+          profileName: 'Default',
+          name: 'Malwarebytes Browser Guard',
+          version: '3.0.15',
+          manifestVersion: 3,
+          description: 'Blocks malicious websites, trackers, scams, and ads.',
+          resolutionSource: 'locales',
+          isUnresolvedId: false,
+          enabled: true,
+          permissionsCount: 7,
+          flaggedPermissions: ['management', 'proxy', '<all_urls>', 'privacy'],
+          riskLevel: 'high',
+          permissionRiskScore: 96,
+          backgroundMode: 'offscreen',
+          hasPersistentBackground: true,
+          hasAllUrlsAccess: true,
+          diskBytes: 11_420_000,
+          estimatedRamMb: 58,
+          memoryTier: 'heavy',
+          permissionAudit: {
+            permissionCategories: { system_control: ['management', 'proxy', 'privacy'], sensitive_data: [], broad_host_access: ['<all_urls>'], network_interception: ['declarativeNetRequest'], background_persistence: ['offscreen', 'unlimitedStorage'] },
+            permissionBreakdown: { systemControl: 3, sensitiveData: 0, broadHostAccess: 1, networkInterception: 1, backgroundPersistence: 2 },
+            backgroundMode: 'offscreen',
+            hasPersistentBackground: true,
+            hasAllUrlsAccess: true,
+            permissionRiskScore: 96,
+            allPermissions: ['management', 'proxy', 'privacy', 'declarativeNetRequest', 'offscreen', 'unlimitedStorage', '<all_urls>']
+          },
+          memoryFootprint: {
+            diskBytes: 11_420_000,
+            estimatedRamMb: 58,
+            memoryTier: 'heavy',
+            memoryReasons: ['Offscreen document keeps background runtime warm', 'Large script bundle (6.8 MB on disk)']
+          },
+          path: 'C:\\Users\\Public\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Extensions\\nimlmejbmnecnaghgmbahmbaddhjbecg'
+        },
+        {
+          id: 'firefox:uBlock0@raymondhill.net',
+          extensionId: 'uBlock0@raymondhill.net',
+          browserId: 'firefox',
+          browserName: 'Mozilla Firefox',
+          family: 'gecko',
+          profileName: 'default-release',
+          name: 'uBlock Origin',
+          version: '1.62.0',
+          manifestVersion: 2,
+          description: 'Efficient wide-spectrum content and tracker blocker for Gecko.',
+          resolutionSource: 'manifest',
+          isUnresolvedId: false,
+          enabled: true,
+          permissionsCount: 6,
+          flaggedPermissions: ['webRequestBlocking', '<all_urls>'],
+          riskLevel: 'medium',
+          permissionRiskScore: 54,
+          backgroundMode: 'persistent_page',
+          hasPersistentBackground: true,
+          hasAllUrlsAccess: true,
+          diskBytes: 4_820_000,
+          estimatedRamMb: 49,
+          memoryTier: 'heavy',
+          permissionAudit: {
+            permissionCategories: { system_control: [], sensitive_data: [], broad_host_access: ['<all_urls>'], network_interception: ['webRequest', 'webRequestBlocking'], background_persistence: ['storage', 'unlimitedStorage'] },
+            permissionBreakdown: { systemControl: 0, sensitiveData: 0, broadHostAccess: 1, networkInterception: 2, backgroundPersistence: 2 },
+            backgroundMode: 'persistent_page',
+            hasPersistentBackground: true,
+            hasAllUrlsAccess: true,
+            permissionRiskScore: 54,
+            allPermissions: ['webRequest', 'webRequestBlocking', 'storage', 'unlimitedStorage', '<all_urls>']
+          },
+          memoryFootprint: {
+            diskBytes: 4_820_000,
+            estimatedRamMb: 49,
+            memoryTier: 'heavy',
+            memoryReasons: ['Persistent MV2 background page stays resident', 'Blocking webRequest network filter']
+          },
+          path: 'C:\\Users\\Public\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\default-release\\extensions\\uBlock0@raymondhill.net.xpi'
+        },
+        {
+          id: 'brave:ohahllgiabjaoigichmmfljhkcfikeof',
+          extensionId: 'ohahllgiabjaoigichmmfljhkcfikeof',
+          browserId: 'brave',
+          browserName: 'Brave Browser',
+          family: 'chromium',
+          profileName: 'Default',
+          name: 'AdBlocker Ultimate',
+          version: '4.4.7',
+          manifestVersion: 3,
+          description: 'Removes ads, pop-ups, and online tracking domains.',
+          resolutionSource: 'catalog',
+          isUnresolvedId: false,
+          enabled: true,
+          permissionsCount: 4,
+          flaggedPermissions: ['cookies', '<all_urls>'],
+          riskLevel: 'medium',
+          permissionRiskScore: 44,
+          backgroundMode: 'service_worker',
+          hasPersistentBackground: false,
+          hasAllUrlsAccess: true,
+          diskBytes: 2_310_000,
+          estimatedRamMb: 26,
+          memoryTier: 'moderate',
+          permissionAudit: {
+            permissionCategories: { system_control: [], sensitive_data: ['cookies'], broad_host_access: ['<all_urls>'], network_interception: ['declarativeNetRequest'], background_persistence: ['storage'] },
+            permissionBreakdown: { systemControl: 0, sensitiveData: 1, broadHostAccess: 1, networkInterception: 1, backgroundPersistence: 1 },
+            backgroundMode: 'service_worker',
+            hasPersistentBackground: false,
+            hasAllUrlsAccess: true,
+            permissionRiskScore: 44,
+            allPermissions: ['cookies', 'declarativeNetRequest', 'storage', '<all_urls>']
+          },
+          memoryFootprint: {
+            diskBytes: 2_310_000,
+            estimatedRamMb: 26,
+            memoryTier: 'moderate',
+            memoryReasons: ['MV3 service worker lifecycle', 'DeclarativeNetRequest rule tables']
+          },
+          path: 'C:\\Users\\Public\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Extensions\\ohahllgiabjaoigichmmfljhkcfikeof'
+        },
+        {
+          id: 'edge:ghbmnnjooekpmoecnnnilnnbdlolhkhi',
+          extensionId: 'ghbmnnjooekpmoecnnnilnnbdlolhkhi',
+          browserId: 'edge',
+          browserName: 'Microsoft Edge',
+          family: 'chromium',
+          profileName: 'Default',
+          name: 'Google Docs Offline',
+          version: '1.112.1',
+          manifestVersion: 3,
+          description: 'Create and edit Google Docs, Sheets, and Slides offline.',
+          resolutionSource: 'locales',
+          isUnresolvedId: false,
+          enabled: true,
+          permissionsCount: 2,
+          flaggedPermissions: [],
+          riskLevel: 'low',
+          permissionRiskScore: 8,
+          backgroundMode: 'service_worker',
+          hasPersistentBackground: false,
+          hasAllUrlsAccess: false,
+          diskBytes: 1_110_000,
+          estimatedRamMb: 10,
+          memoryTier: 'light',
+          permissionAudit: {
+            permissionCategories: { system_control: [], sensitive_data: [], broad_host_access: [], network_interception: [], background_persistence: ['storage', 'alarms'] },
+            permissionBreakdown: { systemControl: 0, sensitiveData: 0, broadHostAccess: 0, networkInterception: 0, backgroundPersistence: 2 },
+            backgroundMode: 'service_worker',
+            hasPersistentBackground: false,
+            hasAllUrlsAccess: false,
+            permissionRiskScore: 8,
+            allPermissions: ['storage', 'alarms']
+          },
+          memoryFootprint: {
+            diskBytes: 1_110_000,
+            estimatedRamMb: 10,
+            memoryTier: 'light',
+            memoryReasons: ['MV3 service worker lifecycle']
+          },
+          path: 'C:\\Users\\Public\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Extensions\\ghbmnnjooekpmoecnnnilnnbdlolhkhi'
+        }
       ],
       scannedAt: new Date().toISOString()
     }),

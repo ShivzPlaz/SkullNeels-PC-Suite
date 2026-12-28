@@ -226,10 +226,11 @@ export function buildBrowserPreviewSnapshot() {
         ],
         health: { totalFaults: 3, criticalCount: 0, warningCount: 3, infoCount: 1, reclaimableBytes: 1136e6, autoFixableCount: 3, status: 'warning' },
         extensions: [
-          { id: 'c1', name: 'uBlock Origin Lite', riskLevel: 'low', version: '2025.2', permissionsCount: 2 },
-          { id: 'c2', name: 'Legacy Coupon Finder', riskLevel: 'high', version: '4.1.0', permissionsCount: 11 },
-          { id: 'c3', name: 'Tab Auto-Refresh Pro', riskLevel: 'high', version: '2.9.1', permissionsCount: 8 }
+          { id: 'c1', name: 'uBlock Origin Lite', riskLevel: 'low', version: '2025.2', manifestVersion: 3, permissionsCount: 2, backgroundMode: 'service_worker', diskBytes: 2_900_000, estimatedRamMb: 18, memoryTier: 'light', flaggedPermissions: [] },
+          { id: 'c2', name: 'Legacy Coupon Finder', riskLevel: 'high', version: '4.1.0', manifestVersion: 2, permissionsCount: 11, backgroundMode: 'persistent_page', diskBytes: 6_400_000, estimatedRamMb: 52, memoryTier: 'heavy', flaggedPermissions: ['cookies', 'webRequestBlocking', '<all_urls>'] },
+          { id: 'c3', name: 'Tab Auto-Refresh Pro', riskLevel: 'high', version: '2.9.1', manifestVersion: 2, permissionsCount: 8, backgroundMode: 'persistent_page', diskBytes: 3_100_000, estimatedRamMb: 46, memoryTier: 'heavy', flaggedPermissions: ['proxy', 'cookies', '<all_urls>'] }
         ],
+        extensionSummary: { total: 3, enabledCount: 3, highRiskCount: 2, mediumRiskCount: 0, heavyMemoryCount: 2, persistentBackgroundCount: 2, broadHostAccessCount: 2, totalDiskBytes: 12_400_000, totalEstimatedRamMb: 116 },
         managedEntries: []
       },
       {
@@ -360,8 +361,9 @@ export function buildBrowserPreviewSnapshot() {
         ],
         health: { totalFaults: 0, criticalCount: 0, warningCount: 0, infoCount: 1, reclaimableBytes: 210e6, autoFixableCount: 1, status: 'healthy' },
         extensions: [
-          { id: 'e1', name: 'Bitwarden Password Manager', riskLevel: 'low', version: '2025.1', permissionsCount: 3 }
+          { id: 'e1', name: 'Bitwarden Password Manager', riskLevel: 'low', version: '2025.1', manifestVersion: 3, permissionsCount: 3, backgroundMode: 'service_worker', diskBytes: 4_100_000, estimatedRamMb: 22, memoryTier: 'moderate', flaggedPermissions: [] }
         ],
+        extensionSummary: { total: 1, enabledCount: 1, highRiskCount: 0, mediumRiskCount: 0, heavyMemoryCount: 0, persistentBackgroundCount: 0, broadHostAccessCount: 0, totalDiskBytes: 4_100_000, totalEstimatedRamMb: 22 },
         managedEntries: [
           { id: 'browser:edge:edge_sleeping_tabs', label: 'Microsoft Edge — Sleeping Tabs Enabled' },
           { id: 'browser:edge:edge_startup_boost_off', label: 'Microsoft Edge — Disable Startup Boost' }

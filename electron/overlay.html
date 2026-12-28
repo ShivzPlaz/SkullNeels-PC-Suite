@@ -333,6 +333,56 @@
   .hud-graph-line {
     transition: stroke 260ms ease;
   }
+  .hud-graph-path {
+    transition: stroke 260ms ease;
+  }
+  .hud-graph-area-path {
+    transition: opacity 260ms ease;
+  }
+  .hud-fg-pulse {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 18 82;
+    stroke-dashoffset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 240ms ease;
+  }
+  .deck-root[data-fg="active"] .hud-fg-pulse {
+    opacity: 0.94;
+    animation: hudFgFlow var(--fg-flow-duration, 1.65s) linear infinite;
+  }
+  @keyframes hudFgFlow {
+    0% { stroke-dashoffset: 100; }
+    100% { stroke-dashoffset: 0; }
+  }
+  @keyframes hudGraphSweep {
+    0% { transform: translateX(-100%); opacity: 0; }
+    25% { opacity: 0.55; }
+    75% { opacity: 0.55; }
+    100% { transform: translateX(100%); opacity: 0; }
+  }
+  .hud-graph-scan {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .deck-root[data-fg="active"] .hud-graph-scan {
+    animation: hudGraphSweep 2.6s ease-in-out infinite;
+  }
+  svg[data-smooth="on"] .hud-legacy-poly {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .deck-root[data-visual-mode="lite"] .hud-fg-pulse,
+  .deck-root[data-visual-mode="reduced_motion"] .hud-fg-pulse,
+  .deck-root[data-fullscreen="true"] .hud-fg-pulse,
+  .deck-root[data-visual-mode="lite"] .hud-graph-scan,
+  .deck-root[data-visual-mode="reduced_motion"] .hud-graph-scan,
+  .deck-root[data-fullscreen="true"] .hud-graph-scan {
+    animation: none !important;
+    opacity: 0 !important;
+  }
   .hud-graph-grid {
     stroke: rgba(255, 255, 255, 0.12);
     stroke-width: 0.75;
@@ -634,11 +684,26 @@
               <stop id="impGradTop" offset="0%" stop-color="#22d3ee" stop-opacity="0.48"></stop>
               <stop id="impGradBot" offset="100%" stop-color="#22d3ee" stop-opacity="0.03"></stop>
             </linearGradient>
+            <linearGradient id="impScanGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#fde047" stop-opacity="0"></stop>
+              <stop offset="50%" stop-color="#fde047" stop-opacity="0.18"></stop>
+              <stop offset="100%" stop-color="#fde047" stop-opacity="0"></stop>
+            </linearGradient>
+            <clipPath id="impGraphClip">
+              <rect x="0" y="0" width="274" height="26"></rect>
+            </clipPath>
           </defs>
           <line class="hud-graph-grid" x1="0" y1="13" x2="274" y2="13"></line>
-          <polygon id="impSparkArea" fill="url(#impAreaGrad)" points="0,26 274,26"></polygon>
-          <polyline id="impSparkGlow" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" points="0,22 274,22"></polyline>
-          <polyline class="hud-graph-line" id="impSparkLine" fill="none" stroke="#22d3ee" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" points="0,22 274,22"></polyline>
+          <g clip-path="url(#impGraphClip)">
+            <rect class="hud-graph-scan" id="impGraphScan" x="0" y="0" width="274" height="26" fill="url(#impScanGrad)"></rect>
+          </g>
+          <polygon class="hud-legacy-poly" id="impSparkArea" fill="url(#impAreaGrad)" points="0,26 274,26"></polygon>
+          <polyline class="hud-legacy-poly" id="impSparkGlow" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" points="0,22 274,22"></polyline>
+          <polyline class="hud-legacy-poly hud-graph-line" id="impSparkLine" fill="none" stroke="#22d3ee" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" points="0,22 274,22"></polyline>
+          <path class="hud-graph-area-path" id="impSparkAreaPath" fill="url(#impAreaGrad)" d="M0,26 L0,22 L274,22 L274,26 Z"></path>
+          <path class="hud-graph-path" id="impSparkGlowPath" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" d="M0,22 L274,22"></path>
+          <path class="hud-graph-path" id="impSparkPath" fill="none" stroke="#22d3ee" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M0,22 L274,22"></path>
+          <path class="hud-fg-pulse" id="impFgPulsePath" pathLength="100" stroke="#fde047" stroke-width="2.1" d="M0,22 L274,22"></path>
           <circle class="hud-beacon-ring is-hidden" id="impSparkBeacon" cx="274" cy="22" r="3.4" fill="rgba(34,211,238,0.45)"></circle>
           <circle class="is-hidden" id="impSparkDot" cx="274" cy="22" r="2.1" fill="#ffffff" stroke="#22d3ee" stroke-width="1.2"></circle>
         </svg>
@@ -684,13 +749,28 @@
                 <stop id="detGradTop" offset="0%" stop-color="#22d3ee" stop-opacity="0.48"></stop>
                 <stop id="detGradBot" offset="100%" stop-color="#22d3ee" stop-opacity="0.03"></stop>
               </linearGradient>
+              <linearGradient id="detScanGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#fde047" stop-opacity="0"></stop>
+                <stop offset="50%" stop-color="#fde047" stop-opacity="0.16"></stop>
+                <stop offset="100%" stop-color="#fde047" stop-opacity="0"></stop>
+              </linearGradient>
+              <clipPath id="detGraphClip">
+                <rect x="0" y="0" width="250" height="54"></rect>
+              </clipPath>
             </defs>
             <line class="hud-graph-grid" x1="0" y1="13.5" x2="250" y2="13.5"></line>
             <line class="hud-graph-grid" x1="0" y1="27" x2="250" y2="27"></line>
             <line class="hud-graph-grid" x1="0" y1="40.5" x2="250" y2="40.5"></line>
-            <polygon id="detSparkArea" fill="url(#detAreaGrad)" points="0,54 250,54"></polygon>
-            <polyline id="detSparkGlow" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" points="0,50 250,50"></polyline>
-            <polyline class="hud-graph-line" id="detSparkLine" fill="none" stroke="#22d3ee" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" points="0,50 250,50"></polyline>
+            <g clip-path="url(#detGraphClip)">
+              <rect class="hud-graph-scan" id="detGraphScan" x="0" y="0" width="250" height="54" fill="url(#detScanGrad)"></rect>
+            </g>
+            <polygon class="hud-legacy-poly" id="detSparkArea" fill="url(#detAreaGrad)" points="0,54 250,54"></polygon>
+            <polyline class="hud-legacy-poly" id="detSparkGlow" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" points="0,50 250,50"></polyline>
+            <polyline class="hud-legacy-poly hud-graph-line" id="detSparkLine" fill="none" stroke="#22d3ee" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" points="0,50 250,50"></polyline>
+            <path class="hud-graph-area-path" id="detSparkAreaPath" fill="url(#detAreaGrad)" d="M0,54 L0,50 L250,50 L250,54 Z"></path>
+            <path class="hud-graph-path" id="detSparkGlowPath" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" d="M0,50 L250,50"></path>
+            <path class="hud-graph-path" id="detSparkPath" fill="none" stroke="#22d3ee" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" d="M0,50 L250,50"></path>
+            <path class="hud-fg-pulse" id="detFgPulsePath" pathLength="100" stroke="#fde047" stroke-width="2.2" d="M0,50 L250,50"></path>
             <circle class="hud-beacon-ring is-hidden" id="detSparkBeacon" cx="250" cy="50" r="4.0" fill="rgba(34,211,238,0.45)"></circle>
             <circle class="is-hidden" id="detSparkDot" cx="250" cy="50" r="2.3" fill="#ffffff" stroke="#22d3ee" stroke-width="1.3"></circle>
           </svg>
