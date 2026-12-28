@@ -31,7 +31,7 @@
     color: #ffffff;
     transform-origin: top left;
     transition: opacity 150ms ease;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98), 0 0 3px rgba(0, 0, 0, 0.92), 0 0 1px rgba(0, 0, 0, 0.98);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 1), 0 0 4px rgba(0, 0, 0, 0.96), 0 0 1px rgba(0, 0, 0, 1);
   }
   .deck-root[data-mode="off"] {
     display: none;
@@ -69,7 +69,8 @@
   }
   .brand-ver {
     font-size: 10px;
-    color: #e2e8f0;
+    font-weight: 800;
+    color: #f8fafc;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     margin-left: auto;
     white-space: nowrap;
@@ -100,10 +101,10 @@
     gap: 9px;
     padding: 5px 12px 5px 8px;
     border-radius: 999px;
-    background: linear-gradient(90deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.56)) 0%, rgba(16, 22, 34, var(--hud-bg-alpha-alt, 0.46)) 100%);
+    background: linear-gradient(90deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.74)) 0%, rgba(16, 22, 34, var(--hud-bg-alpha-alt, 0.64)) 100%);
     backdrop-filter: blur(14px) saturate(140%);
     -webkit-backdrop-filter: blur(14px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, var(--hud-border-alpha, 0.28));
+    border: 1px solid rgba(255, 255, 255, var(--hud-border-alpha, 0.34));
     border-left: 2.5px solid var(--hud-rail, #22d3ee);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     white-space: nowrap;
@@ -125,7 +126,7 @@
   .deck-root[data-fullscreen="true"] .det-card {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background: linear-gradient(170deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.62)) 0%, rgba(14, 20, 30, var(--hud-bg-alpha-alt, 0.52)) 100%);
+    background: linear-gradient(170deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.84)) 0%, rgba(14, 20, 30, var(--hud-bg-alpha-alt, 0.74)) 100%);
   }
   .c-sep {
     width: 1px;
@@ -138,13 +139,14 @@
     gap: 3px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 900;
     color: #ffffff;
   }
   .c-lbl {
     font-size: 9.5px;
-    color: #f1f5f9;
-    font-weight: 800;
+    color: #ffffff;
+    font-weight: 900;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
   .c-fps {
@@ -154,10 +156,10 @@
     color: #ffffff;
   }
   .c-accent {
-    color: #fb923c;
+    color: #fdba74;
   }
   .c-ping {
-    color: #86efac;
+    color: #bbf7d0;
   }
 
   /* ── 2) IMPORTANT — LMB Tactical Carbon × Vodka Clean Glass ── */
@@ -167,10 +169,10 @@
     flex-direction: column;
     width: 274px;
     border-radius: 10px;
-    background: linear-gradient(165deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.56)) 0%, rgba(16, 22, 34, var(--hud-bg-alpha-alt, 0.46)) 100%);
+    background: linear-gradient(165deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.74)) 0%, rgba(16, 22, 34, var(--hud-bg-alpha-alt, 0.64)) 100%);
     backdrop-filter: blur(14px) saturate(140%);
     -webkit-backdrop-filter: blur(14px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, var(--hud-border-alpha, 0.28));
+    border: 1px solid rgba(255, 255, 255, var(--hud-border-alpha, 0.34));
     border-top: 2px solid var(--hud-rail, #22d3ee);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     overflow: hidden;
@@ -206,9 +208,9 @@
   }
   .hero-unit {
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 900;
     font-style: italic;
-    color: #f8fafc;
+    color: #ffffff;
   }
   .lmb-chips {
     display: flex;
@@ -219,21 +221,21 @@
     flex-direction: column;
     padding: 3px 6px;
     border-radius: 5px;
-    background: rgba(0, 0, 0, 0.28);
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(2, 6, 14, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.32);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     line-height: 1.15;
   }
   .lmb-chip-lbl {
     font-size: 8px;
-    color: #f1f5f9;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    color: #ffffff;
+    font-weight: 800;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
   .lmb-chip-val {
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 900;
     color: #ffffff;
   }
   .imp-bars {
@@ -241,7 +243,7 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
     padding: 5px 11px 7px;
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
   }
   .mini-bar-item {
     display: flex;
@@ -253,33 +255,87 @@
   .mini-bar-top {
     display: flex;
     justify-content: space-between;
-    color: #f1f5f9;
-    font-weight: 700;
+    color: #ffffff;
+    font-weight: 800;
   }
   .mini-bar-top strong {
     color: #ffffff;
+    font-weight: 900;
   }
   .mini-track {
-    height: 4px;
+    height: 5px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.22);
+    background: rgba(2, 6, 14, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     overflow: hidden;
   }
   .mini-fill {
+    position: relative;
     height: 100%;
     width: 100%;
     border-radius: 999px;
     background: #22d3ee;
     transform-origin: left center;
     transform: scaleX(0);
-    transition: transform 160ms ease;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease, box-shadow 260ms ease;
     will-change: transform;
+    overflow: hidden;
+  }
+  .mini-fill::after,
+  .det-bar-fill::after,
+  .det-vram-seg > span.v-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.32) 50%, rgba(255, 255, 255, 0) 100%);
+    transform: translate3d(-100%, 0, 0);
+    animation: hudBarSheen 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    pointer-events: none;
+  }
+  @keyframes hudBarSheen {
+    0% { transform: translate3d(-100%, 0, 0); opacity: 0; }
+    20% { opacity: 0.7; }
+    60% { opacity: 0.7; }
+    100% { transform: translate3d(100%, 0, 0); opacity: 0; }
+  }
+  @keyframes hudBeaconPulse {
+    0%, 100% { transform: scale(1); opacity: 0.95; }
+    50% { transform: scale(1.6); opacity: 0.32; }
+  }
+  .hud-beacon-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hudBeaconPulse 1.8s ease-in-out infinite;
+  }
+  .deck-root[data-visual-mode="lite"] .mini-fill::after,
+  .deck-root[data-visual-mode="lite"] .det-bar-fill::after,
+  .deck-root[data-visual-mode="lite"] .det-vram-seg > span.v-primary::after,
+  .deck-root[data-visual-mode="lite"] .hud-beacon-ring,
+  .deck-root[data-visual-mode="reduced_motion"] .mini-fill::after,
+  .deck-root[data-visual-mode="reduced_motion"] .det-bar-fill::after,
+  .deck-root[data-visual-mode="reduced_motion"] .det-vram-seg > span.v-primary::after,
+  .deck-root[data-visual-mode="reduced_motion"] .hud-beacon-ring,
+  .deck-root[data-fullscreen="true"] .mini-fill::after,
+  .deck-root[data-fullscreen="true"] .det-bar-fill::after,
+  .deck-root[data-fullscreen="true"] .det-vram-seg > span.v-primary::after,
+  .deck-root[data-fullscreen="true"] .hud-beacon-ring {
+    animation: none !important;
+    opacity: 0 !important;
   }
   .imp-spark {
     width: 100%;
-    height: 22px;
+    height: 26px;
     display: block;
-    background: rgba(4, 9, 14, 0.35);
+    background: linear-gradient(180deg, rgba(2, 6, 14, 0.48) 0%, rgba(2, 6, 14, 0.62) 100%);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .hud-graph-line {
+    transition: stroke 260ms ease;
+  }
+  .hud-graph-grid {
+    stroke: rgba(255, 255, 255, 0.12);
+    stroke-width: 0.75;
+    stroke-dasharray: 3 3;
   }
 
   /* ── 3) DETAILED — Vodka 0.9.2 Layout × LMB Stat Chips × Enigma Restraint ── */
@@ -289,10 +345,10 @@
     flex-direction: column;
     width: 300px;
     border-radius: 11px;
-    background: linear-gradient(175deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.58)) 0%, rgba(16, 22, 34, var(--hud-bg-alpha-alt, 0.48)) 100%);
+    background: linear-gradient(175deg, rgba(10, 14, 22, var(--hud-bg-alpha, 0.78)) 0%, rgba(16, 22, 34, var(--hud-bg-alpha-alt, 0.68)) 100%);
     backdrop-filter: blur(14px) saturate(140%);
     -webkit-backdrop-filter: blur(14px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, var(--hud-border-alpha, 0.28));
+    border: 1px solid rgba(255, 255, 255, var(--hud-border-alpha, 0.34));
     border-top: 2px solid var(--hud-rail, #22d3ee);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     padding: 10px 12px 11px;
@@ -323,29 +379,30 @@
   }
   .det-src-tag {
     font-size: 9.5px;
-    font-weight: 700;
-    color: #67e8f9;
-    letter-spacing: 0.05em;
+    font-weight: 900;
+    color: #a5f3fc;
+    letter-spacing: 0.06em;
   }
   .det-real-val {
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 900;
     color: #ffffff;
   }
   .det-divider {
     height: 1px;
-    background: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.22);
   }
   .det-graph-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 10.5px;
-    font-weight: 600;
-    color: #f1f5f9;
+    font-weight: 800;
+    color: #ffffff;
   }
   .det-graph-head strong {
     color: #ffffff;
+    font-weight: 900;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .det-graph-wrap {
@@ -360,8 +417,8 @@
     flex-direction: column;
     justify-content: space-between;
     font-size: 8.5px;
-    font-weight: 700;
-    color: #f1f5f9;
+    font-weight: 800;
+    color: #ffffff;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     line-height: 1;
     text-align: right;
@@ -370,9 +427,9 @@
     width: 100%;
     height: 54px;
     display: block;
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: linear-gradient(180deg, rgba(2, 6, 14, 0.48) 0%, rgba(2, 6, 14, 0.66) 100%);
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
   }
   .det-lows-grid {
     display: grid;
@@ -382,67 +439,75 @@
   .det-adv {
     padding: 5px 8px;
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.05);
-    border-left: 2px solid #94a3b8;
+    background: rgba(2, 6, 14, 0.54);
+    border-left: 3px solid #cbd5e1;
     display: flex;
     flex-direction: column;
     gap: 1px;
   }
-  .det-adv[data-tone="amber"] { border-left-color: #f59e0b; }
-  .det-adv[data-tone="danger"] { border-left-color: #ef4444; }
-  .det-adv[data-tone="good"] { border-left-color: #22c55e; }
+  .det-adv[data-tone="amber"] { border-left-color: #facc15; }
+  .det-adv[data-tone="danger"] { border-left-color: #f87171; }
+  .det-adv[data-tone="good"] { border-left-color: #34d399; }
   .det-adv-head {
     font-size: 11.5px;
-    font-weight: 800;
-    color: #f8fafc;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
   }
-  .det-adv-head[data-tone="amber"] { color: #fde68a; }
-  .det-adv-head[data-tone="danger"] { color: #fca5a5; }
-  .det-adv-head[data-tone="good"] { color: #86efac; }
+  .det-adv-head[data-tone="amber"] { color: #fef08a; }
+  .det-adv-head[data-tone="danger"] { color: #fecaca; }
+  .det-adv-head[data-tone="good"] { color: #a7f3d0; }
   .det-adv-hint {
     font-size: 10px;
-    color: #f1f5f9;
+    font-weight: 600;
+    color: #f8fafc;
     line-height: 1.25;
   }
   .det-bars {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
   }
   .det-bar-row {
     display: grid;
-    grid-template-columns: 78px 1fr 50px;
+    grid-template-columns: 78px 1fr 54px;
     align-items: center;
     gap: 8px;
     font-size: 10.5px;
   }
   .det-bar-lbl {
-    color: #f8fafc;
-    font-weight: 600;
+    color: #ffffff;
+    font-weight: 800;
     white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
   }
   .det-bar-track {
-    height: 5px;
+    height: 6px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.22);
+    background: rgba(2, 6, 14, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     overflow: hidden;
   }
   .det-bar-fill {
+    position: relative;
     height: 100%;
     width: 100%;
     border-radius: 999px;
-    background: #fafafa;
+    background: #22d3ee;
     transform-origin: left center;
     transform: scaleX(0);
-    transition: transform 160ms ease;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease, box-shadow 260ms ease;
     will-change: transform;
+    overflow: hidden;
   }
   .det-bar-val {
     text-align: right;
-    font-weight: 700;
-    color: #f8fafc;
+    font-weight: 900;
+    color: #ffffff;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96);
+    transition: color 260ms ease;
   }
   .det-kv {
     display: flex;
@@ -451,43 +516,49 @@
     font-size: 10.5px;
   }
   .det-kv-lbl {
-    color: #f8fafc;
-    font-weight: 600;
+    color: #ffffff;
+    font-weight: 800;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
   }
   .det-kv-val {
     color: #ffffff;
-    font-weight: 800;
+    font-weight: 900;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96);
+    transition: color 260ms ease;
   }
   .det-vram-seg {
     position: relative;
     display: flex;
-    height: 6px;
+    height: 7px;
     gap: 2px;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 3px;
+    background: rgba(2, 6, 14, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
     overflow: hidden;
     padding: 1px;
   }
   .det-vram-seg > span {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 2px;
+    border-radius: 999px;
     transform-origin: left center;
     transform: scaleX(0);
-    transition: transform 160ms ease;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease, box-shadow 260ms ease;
     will-change: transform;
+    overflow: hidden;
   }
-  .det-vram-seg > span.v-primary { background: #fafafa; }
+  .det-vram-seg > span.v-primary { background: #22d3ee; }
   .det-vram-seg > span.v-mid { position: absolute; inset: 1px; width: auto; background: #94a3b8; }
   .det-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 9.5px;
-    font-weight: 600;
-    color: #e2e8f0;
+    font-weight: 700;
+    color: #f8fafc;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
 </style>
@@ -528,21 +599,31 @@
         </div>
         <div class="imp-bars">
           <div class="mini-bar-item">
-            <div class="mini-bar-top"><span>GPU</span><strong id="iGpu">--%</strong></div>
-            <div class="mini-track"><div class="mini-fill" id="iGpuBar"></div></div>
-          </div>
-          <div class="mini-bar-item">
             <div class="mini-bar-top"><span>CPU</span><strong id="iCpu">--%</strong></div>
             <div class="mini-track"><div class="mini-fill" id="iCpuBar"></div></div>
+          </div>
+          <div class="mini-bar-item">
+            <div class="mini-bar-top"><span>GPU</span><strong id="iGpu">--%</strong></div>
+            <div class="mini-track"><div class="mini-fill" id="iGpuBar"></div></div>
           </div>
           <div class="mini-bar-item">
             <div class="mini-bar-top"><span>RAM</span><strong id="iRam">--%</strong></div>
             <div class="mini-track"><div class="mini-fill" id="iRamBar"></div></div>
           </div>
         </div>
-        <svg class="imp-spark" id="impSparkSvg" viewBox="0 0 274 22" preserveAspectRatio="none">
-          <polygon id="impSparkArea" fill="rgba(34,211,238,0.22)" points="0,22 274,22"></polygon>
-          <polyline id="impSparkLine" fill="none" stroke="#22d3ee" stroke-width="1.6" points="0,20 274,20"></polyline>
+        <svg class="imp-spark" id="impSparkSvg" viewBox="0 0 274 26" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="impAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop id="impGradTop" offset="0%" stop-color="#22d3ee" stop-opacity="0.48"></stop>
+              <stop id="impGradBot" offset="100%" stop-color="#22d3ee" stop-opacity="0.03"></stop>
+            </linearGradient>
+          </defs>
+          <line class="hud-graph-grid" x1="0" y1="13" x2="274" y2="13"></line>
+          <polygon id="impSparkArea" fill="url(#impAreaGrad)" points="0,26 274,26"></polygon>
+          <polyline id="impSparkGlow" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" points="0,22 274,22"></polyline>
+          <polyline class="hud-graph-line" id="impSparkLine" fill="none" stroke="#22d3ee" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" points="0,22 274,22"></polyline>
+          <circle class="hud-beacon-ring is-hidden" id="impSparkBeacon" cx="274" cy="22" r="3.4" fill="rgba(34,211,238,0.45)"></circle>
+          <circle class="is-hidden" id="impSparkDot" cx="274" cy="22" r="2.1" fill="#ffffff" stroke="#22d3ee" stroke-width="1.2"></circle>
         </svg>
       </div>
     </div>
@@ -577,8 +658,20 @@
             <span>ms</span>
           </div>
           <svg class="det-graph-svg" id="detSparkSvg" viewBox="0 0 250 54" preserveAspectRatio="none">
-            <polygon id="detSparkArea" fill="rgba(249,115,22,0.28)" points="0,54 250,54"></polygon>
-            <polyline id="detSparkLine" fill="none" stroke="#ff8a1f" stroke-width="1.8" points="0,50 250,50"></polyline>
+            <defs>
+              <linearGradient id="detAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop id="detGradTop" offset="0%" stop-color="#22d3ee" stop-opacity="0.48"></stop>
+                <stop id="detGradBot" offset="100%" stop-color="#22d3ee" stop-opacity="0.03"></stop>
+              </linearGradient>
+            </defs>
+            <line class="hud-graph-grid" x1="0" y1="13.5" x2="250" y2="13.5"></line>
+            <line class="hud-graph-grid" x1="0" y1="27" x2="250" y2="27"></line>
+            <line class="hud-graph-grid" x1="0" y1="40.5" x2="250" y2="40.5"></line>
+            <polygon id="detSparkArea" fill="url(#detAreaGrad)" points="0,54 250,54"></polygon>
+            <polyline id="detSparkGlow" fill="none" stroke="rgba(34,211,238,0.34)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" points="0,50 250,50"></polyline>
+            <polyline class="hud-graph-line" id="detSparkLine" fill="none" stroke="#22d3ee" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" points="0,50 250,50"></polyline>
+            <circle class="hud-beacon-ring is-hidden" id="detSparkBeacon" cx="250" cy="50" r="4.0" fill="rgba(34,211,238,0.45)"></circle>
+            <circle class="is-hidden" id="detSparkDot" cx="250" cy="50" r="2.3" fill="#ffffff" stroke="#22d3ee" stroke-width="1.3"></circle>
           </svg>
         </div>
         <div class="det-lows-grid">
@@ -592,14 +685,19 @@
         </div>
         <div class="det-bars">
           <div class="det-bar-row">
+            <span class="det-bar-lbl">CPU</span>
+            <div class="det-bar-track"><div class="det-bar-fill" id="dCpuBar"></div></div>
+            <span class="det-bar-val" id="dCpuVal">--%</span>
+          </div>
+          <div class="det-bar-row">
             <span class="det-bar-lbl">GPU</span>
             <div class="det-bar-track"><div class="det-bar-fill" id="dGpuBar"></div></div>
             <span class="det-bar-val" id="dGpuVal">--%</span>
           </div>
           <div class="det-bar-row">
-            <span class="det-bar-lbl">CPU</span>
-            <div class="det-bar-track"><div class="det-bar-fill" id="dCpuBar"></div></div>
-            <span class="det-bar-val" id="dCpuVal">--%</span>
+            <span class="det-bar-lbl">RAM</span>
+            <div class="det-bar-track"><div class="det-bar-fill" id="dRamBar"></div></div>
+            <span class="det-bar-val" id="dRamVal">-- GB</span>
           </div>
           <div class="det-bar-row">
             <span class="det-bar-lbl">Whole PC</span>
@@ -611,28 +709,23 @@
             <div class="det-bar-track"><div class="det-bar-fill" id="dBusiestBar"></div></div>
             <span class="det-bar-val" id="dBusiestVal">--%</span>
           </div>
-          <div class="det-bar-row">
-            <span class="det-bar-lbl">RAM</span>
-            <div class="det-bar-track"><div class="det-bar-fill" id="dRamBar"></div></div>
-            <span class="det-bar-val" id="dRamVal">-- GB</span>
-          </div>
         </div>
         <div class="det-divider"></div>
         <div class="det-kv">
           <span class="det-kv-lbl">VRAM</span>
-          <span class="det-kv-val" id="dVramText">Driver-managed</span>
+          <span class="det-kv-val" id="dVramText">Reading...</span>
         </div>
         <div class="det-vram-seg is-hidden" id="dVramSeg">
           <span class="v-primary" id="dVramUsed"></span>
           <span class="v-mid" id="dVramOther"></span>
         </div>
         <div class="det-kv">
-          <span class="det-kv-lbl">Temps (CPU / GPU)</span>
-          <span class="det-kv-val"><span id="dCpuTemp">--</span> / <span id="dGpuTemp">--</span></span>
-        </div>
-        <div class="det-kv">
           <span class="det-kv-lbl">RAM Pool</span>
           <span class="det-kv-val" id="dRamPool">-- / -- GB</span>
+        </div>
+        <div class="det-kv">
+          <span class="det-kv-lbl">Temps (CPU / GPU)</span>
+          <span class="det-kv-val"><span id="dCpuTemp">--</span> / <span id="dGpuTemp">--</span></span>
         </div>
         <div class="det-kv is-hidden" id="dPingRow">
           <span class="det-kv-lbl">Game Server Ping</span>

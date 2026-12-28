@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Icon3D from '../Icon3D';
 import LaunchpadReactor3D from './LaunchpadReactor3D';
+import LiveVramReadout from '../LiveVramReadout';
 import { useTheme } from '../../context/ThemeContext';
 import { useActionModal } from '../../context/ActionModalContext';
 
@@ -289,6 +290,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                     {activeSession?.gameActiveDetected ? 'Guarded Mode Active' : 'Rig Ready'}
                   </span>
                 )}
+                <LiveVramReadout variant="chip" isLight={isLight} />
               </div>
               <p className={`text-xs sm:text-[13px] leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                 One-click pre-flight sequence that checks anti-cheat safety, trims idle RAM &amp; background browsers strictly before launch, engages Gaming Ultra Mode, probes DNS latency, and saves every reversible setting for instant rollback.
@@ -536,7 +538,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
               Live Pre-Flight Step Tracker ({displaySteps.length})
             </h4>
           </div>
-          <span className={`text-[10.5px] font-mono px-2.5 py-0.5 rounded-lg ${isLight ? 'bg-white/75 text-slate-700 font-semibold border border-slate-900/10' : 'text-slate-400'}`}>
+          <span className={`text-[10.5px] font-mono px-2.5 py-0.5 rounded-lg border ${isLight ? 'bg-white/85 text-slate-700 font-semibold border-slate-900/12' : 'bg-black/60 text-slate-200 border-white/15 backdrop-blur-sm'}`}>
             Toggle individual steps before running
           </span>
         </div>
@@ -571,7 +573,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className={`text-[10px] font-mono font-bold opacity-55 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+                          <span className={`text-[10px] font-mono font-bold ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                             0{idx + 1}
                           </span>
                           <h5 className={`text-[13px] font-extrabold tracking-tight truncate ${isLight ? 'text-slate-900' : 'text-white'}`}>

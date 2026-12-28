@@ -61,14 +61,23 @@ function getLevelTextColor(value, kind, isLight) {
   const n = Number(value);
   const high = n >= 80;
   const moderate = kind === 'temp' ? n >= 65 : n >= 50;
-  if (high) return isLight ? '#dc2626' : '#ff123d';
-  if (moderate) return isLight ? '#d97706' : '#ffaa00';
-  return isLight ? '#059669' : '#39ff14';
+  if (high) return isLight ? '#991b1b' : '#ff6b81';
+  if (moderate) return isLight ? '#78350f' : '#fbbf24';
+  return isLight ? '#065f46' : '#4ade80';
 }
 
 // Isolated telemetry leaf so 1Hz hardware samples never re-render Navigation or workstation tabs
 const SidebarHardwareSensors = React.memo(function SidebarHardwareSensors({ isLight }) {
-  const [hwStats, setHwStats] = useState({ cpuUsage: 0, cpuTemp: null, gpuUsage: 0, gpuTemp: null, cpuTempAdvisory: '' });
+  const [hwStats, setHwStats] = useState({
+    cpuUsage: 0,
+    cpuTemp: null,
+    gpuUsage: 0,
+    gpuTemp: null,
+    vramUsedGB: null,
+    vramTotalGB: null,
+    vramPercent: null,
+    cpuTempAdvisory: ''
+  });
 
   useEffect(() => {
     let active = true;
@@ -79,11 +88,32 @@ const SidebarHardwareSensors = React.memo(function SidebarHardwareSensors({ isLi
         const cpuT = hw.cpuTemp ?? null;
         const gpuU = hw.gpuUsage ?? 0;
         const gpuT = hw.gpuTemp ?? null;
+        const vUsed = hw.vramUsedGB ?? null;
+        const vTotal = hw.vramTotalGB ?? null;
+        const vPct = hw.vramPercent ?? null;
         const adv = hw.cpuTempAdvisory || '';
-        if (prev.cpuUsage === cpuU && prev.cpuTemp === cpuT && prev.gpuUsage === gpuU && prev.gpuTemp === gpuT && prev.cpuTempAdvisory === adv) {
+        if (
+          prev.cpuUsage === cpuU &&
+          prev.cpuTemp === cpuT &&
+          prev.gpuUsage === gpuU &&
+          prev.gpuTemp === gpuT &&
+          prev.vramUsedGB === vUsed &&
+          prev.vramTotalGB === vTotal &&
+          prev.vramPercent === vPct &&
+          prev.cpuTempAdvisory === adv
+        ) {
           return prev;
         }
-        return { cpuUsage: cpuU, cpuTemp: cpuT, gpuUsage: gpuU, gpuTemp: gpuT, cpuTempAdvisory: adv };
+        return {
+          cpuUsage: cpuU,
+          cpuTemp: cpuT,
+          gpuUsage: gpuU,
+          gpuTemp: gpuT,
+          vramUsedGB: vUsed,
+          vramTotalGB: vTotal,
+          vramPercent: vPct,
+          cpuTempAdvisory: adv
+        };
       });
     };
 
@@ -112,13 +142,13 @@ const SidebarHardwareSensors = React.memo(function SidebarHardwareSensors({ isLi
       >
         <div className="flex items-center justify-between gap-1">
           <div className="flex items-baseline gap-1 leading-tight">
-            <span className="text-[9px] text-slate-400 font-bold">CPU</span>
-            <span className="font-extrabold text-[11px]" style={{ color: cpuColor }}>
+            <span className="text-[9.5px] text-slate-200 font-extrabold">CPU</span>
+            <span className="font-black text-[11.5px]" style={{ color: cpuColor }}>
               {cpuPct}%
             </span>
           </div>
           <span
-            className="font-bold text-[10px] text-slate-300"
+            className="font-extrabold text-[10.5px] text-slate-100"
             style={{ color: hwStats.cpuTemp != null ? getLevelTextColor(hwStats.cpuTemp, 'temp', isLight) : undefined }}
           >
             {hwStats.cpuTemp !== null && hwStats.cpuTemp !== undefined ? `${hwStats.cpuTemp}°C` : '--°C'}
@@ -149,13 +179,13 @@ const SidebarHardwareSensors = React.memo(function SidebarHardwareSensors({ isLi
       >
         <div className="flex items-center justify-between gap-1">
           <div className="flex items-baseline gap-1 leading-tight">
-            <span className="text-[9px] text-slate-400 font-bold">GPU</span>
-            <span className="font-extrabold text-[11px]" style={{ color: gpuColor }}>
+            <span className="text-[9.5px] text-slate-200 font-extrabold">GPU</span>
+            <span className="font-black text-[11.5px]" style={{ color: gpuColor }}>
               {gpuPct}%
             </span>
           </div>
           <span
-            className="font-bold text-[10px] text-slate-300"
+            className="font-extrabold text-[10.5px] text-slate-100"
             style={{ color: hwStats.gpuTemp != null ? getLevelTextColor(hwStats.gpuTemp, 'temp', isLight) : undefined }}
           >
             {hwStats.gpuTemp !== null && hwStats.gpuTemp !== undefined ? `${hwStats.gpuTemp}°C` : '--°C'}
@@ -179,6 +209,30 @@ const SidebarHardwareSensors = React.memo(function SidebarHardwareSensors({ isLi
           />
         </div>
       </div>
+      {hwStats.vramTotalGB > 0 && hwStats.vramUsedGB !== null && (
+        <div
+          className="col-span-2 bg-black/45 border border-white/[0.07] rounded-lg px-2 py-1 flex items-center justify-between gap-2"
+          data-testid="sidebar-vram-row"
+          title={`Dedicated VRAM ${Number(hwStats.vramUsedGB).toFixed(1)} / ${Number(hwStats.vramTotalGB).toFixed(1)} GB`}
+        >
+          <span className="text-[9.5px] text-slate-200 font-extrabold shrink-0">VRAM</span>
+          <div className="flex-1 h-1.5 rounded-full border border-white/20 sn-track overflow-hidden">
+            <div
+              className="h-full transition-[width,background-color] duration-200"
+              style={{
+                width: `${Math.max(0, Math.min(100, Math.round(hwStats.vramPercent ?? (hwStats.vramUsedGB / hwStats.vramTotalGB) * 100)))}%`,
+                backgroundColor: getLevelTextColor(hwStats.vramPercent ?? (hwStats.vramUsedGB / hwStats.vramTotalGB) * 100, 'usage', isLight)
+              }}
+            />
+          </div>
+          <span
+            className="text-[10px] font-black shrink-0"
+            style={{ color: getLevelTextColor(hwStats.vramPercent ?? (hwStats.vramUsedGB / hwStats.vramTotalGB) * 100, 'usage', isLight) }}
+          >
+            {Number(hwStats.vramUsedGB).toFixed(1)}/{Number(hwStats.vramTotalGB).toFixed(0)} GB
+          </span>
+        </div>
+      )}
     </div>
   );
 });

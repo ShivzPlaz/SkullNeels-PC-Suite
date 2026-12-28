@@ -141,3 +141,112 @@ test('glass-smoked-satin theme tokens remain WCAG AA/AAA readable over dark and 
   assert.ok(relativeLuminance(textSecondary) > relativeLuminance(textMuted));
   assert.ok(relativeLuminance(textMuted) > relativeLuminance(textPlaceholder));
 });
+
+test('all 18 themes declare explicit --th-btn-text and pass WCAG AA >= 4.5:1 on every --surface-btn-primary stop', () => {
+  const themes = [
+    'forged-carbon', 'white-ruby', 'gold-bronze', 'gold-sovereign',
+    'glass-clear-milk', 'glass-smoked-satin', 'glass-mica-milk',
+    'doomsday-latveria', 'doomsday-volcanic', 'doomsday-bunker',
+    'matrix', 'cyberpunk', 'spiderman-classic', 'spiderman-symbiote',
+    'spiderman-spiderverse', 'ironman-mark85', 'ironman-jarvis', 'ironman-stark'
+  ];
+
+  const rootBlock = extractBlock(/:root\s*\{([\s\S]*?)\n\}/);
+  for (const tid of themes) {
+    const block = tid === 'forged-carbon'
+      ? rootBlock
+      : extractBlock(new RegExp(`:root\\[data-theme="${tid}"\\]\\s*\\{([\\s\\S]*?)\\n\\}`));
+
+    const btnTextHex = getVar(block, '--th-btn-text');
+    const btnText = parseHex(btnTextHex);
+
+    let bgStops = [];
+    const btnGradMatch = block.match(/--surface-btn-primary\s*:\s*([^;]+);/);
+    const hexStops = btnGradMatch ? (btnGradMatch[1].match(/#[0-9a-fA-F]{3,6}/g) || []) : [];
+    if (hexStops.length > 0) {
+      bgStops = hexStops.map(parseHex);
+    } else if (tid === 'forged-carbon') {
+      // Forged Carbon uses var(--th-accent-soft) -> var(--th-accent)
+      bgStops = [parseHex('#ff8a47'), parseHex('#ff5500')];
+    }
+
+    assert.ok(bgStops.length >= 2, `${tid} must define at least 2 primary button gradient stops`);
+    for (const stop of bgStops) {
+      const r = contrastRatio(btnText, stop);
+      assert.ok(
+        r >= 4.5,
+        `${tid} primary button contrast failed: ${btnTextHex} vs stop rgb(${stop.slice(0, 3).join(',')}) = ${r.toFixed(2)}:1 (< 4.5:1)`
+      );
+    }
+  }
+});
+
+test('all 18 themes pass WCAG AA >= 4.5:1 for primary, secondary, muted, placeholder, and accent badge text', () => {
+  const themes = [
+    'forged-carbon', 'white-ruby', 'gold-bronze', 'gold-sovereign',
+    'glass-clear-milk', 'glass-smoked-satin', 'glass-mica-milk',
+    'doomsday-latveria', 'doomsday-volcanic', 'doomsday-bunker',
+    'matrix', 'cyberpunk', 'spiderman-classic', 'spiderman-symbiote',
+    'spiderman-spiderverse', 'ironman-mark85', 'ironman-jarvis', 'ironman-stark'
+  ];
+  const lightSet = new Set(['white-ruby', 'glass-clear-milk', 'glass-mica-milk']);
+  const rootBlock = extractBlock(/:root\s*\{([\s\S]*?)\n\}/);
+  const lightSharedBlock = extractBlock(
+    /:root:is\(\[data-theme="white-ruby"\], \[data-theme="glass-clear-milk"\], \[data-theme="glass-mica-milk"\]\)\s*\{([\s\S]*?)\n\}/
+  );
+
+  const readOpt = (block, name) => {
+    const m = block.match(new RegExp(`${name}\\s*:\\s*([^;]+);`));
+    return m ? m[1].trim() : null;
+  };
+  const parseColor = (raw) => {
+    const clean = raw.replace('var(--th-accent-rgb)', '255, 85, 0').trim();
+    return clean.startsWith('#') ? parseHex(clean) : parseRgba(clean);
+  };
+
+  for (const tid of themes) {
+    const isLight = lightSet.has(tid);
+    const block = tid === 'forged-carbon'
+      ? rootBlock
+      : extractBlock(new RegExp(`:root\\[data-theme="${tid}"\\]\\s*\\{([\\s\\S]*?)\\n\\}`));
+
+    const base = isLight ? parseHex('#d4e3f2') : parseHex('#07090d');
+    const worstBase = isLight ? parseHex('#9fb6cf') : parseHex('#1f2937');
+    const cardRaw = readOpt(block, '--surface-card') || getVar(rootBlock, '--surface-card');
+    const wellRaw = readOpt(block, '--surface-well') || getVar(rootBlock, '--surface-well');
+    const cardTop = cardRaw.includes('rgba') ? compositeOver(parseColor(cardRaw), base) : parseColor(cardRaw);
+    const cardWorst = cardRaw.includes('rgba') ? compositeOver(parseColor(cardRaw), worstBase) : parseColor(cardRaw);
+    const wellBg = wellRaw.includes('rgba') ? compositeOver(parseColor(wellRaw), base) : parseColor(wellRaw);
+
+    const textPrimary = parseHex(readOpt(block, '--text-primary') || (isLight ? getVar(lightSharedBlock, '--text-primary') : getVar(rootBlock, '--text-primary')));
+    const textSecondary = parseHex(readOpt(block, '--text-secondary') || (isLight ? getVar(lightSharedBlock, '--text-secondary') : getVar(rootBlock, '--text-secondary')));
+    const textMuted = parseHex(readOpt(block, '--text-muted') || (isLight ? getVar(lightSharedBlock, '--text-muted') : getVar(rootBlock, '--text-muted')));
+    const textPlaceholder = parseHex(readOpt(block, '--text-placeholder') || (isLight ? getVar(lightSharedBlock, '--text-placeholder') : getVar(rootBlock, '--text-placeholder')));
+    const accentText = parseHex(readOpt(block, '--accent-text') || getVar(rootBlock, '--accent-text'));
+    const accentSoftBgRaw = readOpt(block, '--accent-soft-bg') || getVar(rootBlock, '--accent-soft-bg');
+    const accentBadgeWorst = compositeOver(parseColor(accentSoftBgRaw), cardWorst);
+
+    assert.ok(contrastRatio(textPrimary, cardTop) >= 7.0, `${tid} primary text < 7.0:1`);
+    assert.ok(contrastRatio(textSecondary, cardTop) >= 7.0, `${tid} secondary text < 7.0:1`);
+    assert.ok(contrastRatio(textMuted, cardTop) >= 4.5, `${tid} muted text < 4.5:1`);
+    assert.ok(contrastRatio(textPlaceholder, wellBg) >= 4.5, `${tid} placeholder text < 4.5:1`);
+    assert.ok(contrastRatio(accentText, cardTop) >= 4.5, `${tid} accent text on card < 4.5:1`);
+    assert.ok(
+      contrastRatio(accentText, accentBadgeWorst) >= 4.5,
+      `${tid} accent badge worst-case contrast = ${contrastRatio(accentText, accentBadgeWorst).toFixed(2)}:1 (< 4.5:1)`
+    );
+  }
+});
+
+test('automated 18-theme CSS + real-time HUD contrast audit reports zero failing tokens', async () => {
+  const { pathToFileURL } = require('node:url');
+  const scriptUrl = pathToFileURL(path.join(__dirname, '..', 'scripts', 'check-theme-contrast.mjs')).href;
+  const { runContrastAudit } = await import(scriptUrl);
+  const result = runContrastAudit();
+  assert.equal(result.themesChecked, 18, 'Expected all 18 themes to be checked');
+  assert.equal(
+    result.failures.length,
+    0,
+    `Failing contrast tokens found:\n${result.failures.map((f) => `  - [${f.theme}] ${f.token}: ${f.detail || `${f.ratio}:1 (< ${f.min}:1) fg=${f.fg}`}`).join('\n')}`
+  );
+});

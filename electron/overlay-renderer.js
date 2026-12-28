@@ -75,58 +75,60 @@
 
   function loadColor(pct) {
     var n = Number(pct);
-    if (!Number.isFinite(n) || n < 0) return '#94a3b8';
-    if (n >= 85) return '#ef4444';
-    if (n >= 60) return '#f59e0b';
-    return '#22c55e';
+    if (!Number.isFinite(n) || n < 0) return '#e2e8f0';
+    if (n >= 85) return '#f87171';
+    if (n >= 70) return '#fb923c';
+    if (n >= 50) return '#facc15';
+    return '#34d399';
   }
 
   function fpsColor(fps) {
     var n = Number(fps);
-    if (!Number.isFinite(n) || n <= 0) return '#cbd5e1';
+    if (!Number.isFinite(n) || n <= 0) return '#f1f5f9';
     if (n < 30) return '#f87171';
-    if (n < 60) return '#fbbf24';
-    if (n >= 120) return '#4ade80';
-    return '#f8fafc';
+    if (n < 60) return '#facc15';
+    if (n >= 120) return '#34d399';
+    return '#ffffff';
   }
 
   function ftColor(ms) {
     var n = Number(ms);
-    if (!Number.isFinite(n) || n <= 0) return '#cbd5e1';
+    if (!Number.isFinite(n) || n <= 0) return '#f1f5f9';
     if (n > 33.4) return '#f87171';
-    if (n > 16.8) return '#fbbf24';
-    if (n <= 8.5) return '#4ade80';
-    return '#f8fafc';
+    if (n > 16.8) return '#fb923c';
+    if (n <= 8.5) return '#34d399';
+    return '#22d3ee';
   }
 
   function tempColor(t) {
     var n = Number(t);
-    if (!Number.isFinite(n) || n <= 0) return '#cbd5e1';
-    if (n >= 85) return '#fca5a5';
-    if (n >= 70) return '#fde68a';
-    return '#86efac';
+    if (!Number.isFinite(n) || n <= 0) return '#f1f5f9';
+    if (n >= 85) return '#f87171';
+    if (n >= 75) return '#fb923c';
+    if (n >= 65) return '#facc15';
+    return '#34d399';
   }
 
   function pingColor(ms) {
     var n = Number(ms);
-    if (!Number.isFinite(n) || n <= 0) return '#cbd5e1';
-    if (n >= 80) return '#fca5a5';
-    if (n >= 40) return '#fde68a';
-    return '#86efac';
+    if (!Number.isFinite(n) || n <= 0) return '#f1f5f9';
+    if (n >= 80) return '#f87171';
+    if (n >= 40) return '#facc15';
+    return '#34d399';
   }
 
   function railColorForHealth(advTone, ftVal) {
-    if (advTone === 'danger' || (ftVal !== null && ftVal > 33.4)) return '#ef4444';
-    if (advTone === 'amber' || (ftVal !== null && ftVal > 16.8)) return '#f59e0b';
-    if (advTone === 'good') return '#22c55e';
+    if (advTone === 'danger' || (ftVal !== null && ftVal > 33.4)) return '#f87171';
+    if (advTone === 'amber' || (ftVal !== null && ftVal > 16.8)) return '#fb923c';
+    if (advTone === 'good') return '#34d399';
     return '#22d3ee';
   }
 
   function graphColors(ftVal) {
-    if (ftVal !== null && ftVal > 33.4) return { stroke: '#f87171', fill: 'rgba(248,113,113,0.24)' };
-    if (ftVal !== null && ftVal > 16.8) return { stroke: '#fb923c', fill: 'rgba(249,115,22,0.26)' };
-    if (ftVal !== null && ftVal <= 8.5) return { stroke: '#4ade80', fill: 'rgba(74,222,128,0.22)' };
-    return { stroke: '#22d3ee', fill: 'rgba(34,211,238,0.22)' };
+    if (ftVal !== null && ftVal > 33.4) return { stroke: '#f87171', glow: 'rgba(248,113,113,0.40)', fill: 'rgba(248,113,113,0.30)' };
+    if (ftVal !== null && ftVal > 16.8) return { stroke: '#fb923c', glow: 'rgba(251,146,60,0.42)', fill: 'rgba(251,146,60,0.30)' };
+    if (ftVal !== null && ftVal <= 8.5) return { stroke: '#34d399', glow: 'rgba(52,211,153,0.40)', fill: 'rgba(52,211,153,0.28)' };
+    return { stroke: '#22d3ee', glow: 'rgba(34,211,238,0.40)', fill: 'rgba(34,211,238,0.28)' };
   }
 
   function setBar(id, pct, colorOverride) {
@@ -144,6 +146,9 @@
     if (cChanged) {
       _prevBarBg[id] = colorOverride;
       el.style.background = colorOverride;
+      el.style.boxShadow = safe > 0.01 ? ('0 0 8px ' + colorOverride + '66') : 'none';
+    } else if (tChanged) {
+      el.style.boxShadow = (safe > 0.01 && _prevBarBg[id]) ? ('0 0 8px ' + _prevBarBg[id] + '66') : 'none';
     }
   }
 
@@ -156,7 +161,9 @@
         line: flatLine,
         area: '0,' + h + ' ' + flatLine + ' ' + w + ',' + h,
         yMax: 33,
-        yMid: 17
+        yMid: 17,
+        lastX: w,
+        lastY: yBase
       };
     }
     var maxVal = 16.6;
@@ -166,9 +173,12 @@
     var ceiling = Math.max(16, Math.ceil(maxVal * 1.15));
     var invCeil = 1 / ceiling;
     var usableH = h - 6;
+    var usableW = Math.max(10, w - 6);
     var yBottom = h - 3;
-    var step = w / (len - 1);
+    var step = usableW / (len - 1);
     var lineStr = '';
+    var lastX = usableW;
+    var lastY = yBottom;
     for (var j = 0; j < len; j++) {
       var x = Math.round(j * step * 10) / 10;
       var norm = samples[j] * invCeil;
@@ -177,12 +187,16 @@
       var y = Math.round((yBottom - norm * usableH) * 10) / 10;
       if (j > 0) lineStr += ' ';
       lineStr += x + ',' + y;
+      lastX = x;
+      lastY = y;
     }
     return {
       line: lineStr,
-      area: '0,' + h + ' ' + lineStr + ' ' + w + ',' + h,
+      area: '0,' + h + ' ' + lineStr + ' ' + lastX + ',' + h,
       yMax: ceiling,
-      yMid: Math.round(ceiling / 2)
+      yMid: Math.round(ceiling / 2),
+      lastX: lastX,
+      lastY: lastY
     };
   }
 
@@ -502,16 +516,40 @@
       if (_impGraphVer !== _graphVer || _lastImpStroke !== gColors.stroke) {
         _impGraphVer = _graphVer;
         _lastImpStroke = gColors.stroke;
-        var impGraph = buildAreaGraph(_ftSamples, 274, 22);
+        var impGraph = buildAreaGraph(_ftSamples, 274, 26);
         var impLine = $('impSparkLine');
+        var impGlow = $('impSparkGlow');
         var impArea = $('impSparkArea');
+        var impGradTop = $('impGradTop');
+        var impGradBot = $('impGradBot');
+        var impBeacon = $('impSparkBeacon');
+        var impDot = $('impSparkDot');
+        if (impGradTop) setAttr(impGradTop, 'impGradTop', 'stop-color', gColors.stroke);
+        if (impGradBot) setAttr(impGradBot, 'impGradBot', 'stop-color', gColors.stroke);
+        if (impGlow) {
+          setAttr(impGlow, 'impSparkGlow', 'points', impGraph.line);
+          setAttr(impGlow, 'impSparkGlow', 'stroke', gColors.glow);
+        }
         if (impLine) {
           setAttr(impLine, 'impSparkLine', 'points', impGraph.line);
           setAttr(impLine, 'impSparkLine', 'stroke', gColors.stroke);
         }
         if (impArea) {
           setAttr(impArea, 'impSparkArea', 'points', impGraph.area);
-          setAttr(impArea, 'impSparkArea', 'fill', gColors.fill);
+          setAttr(impArea, 'impSparkArea', 'fill', impGradTop ? 'url(#impAreaGrad)' : gColors.fill);
+        }
+        var showImpDot = hasFps && _ftSamples.length >= 2;
+        setHidden('impSparkBeacon', !showImpDot);
+        setHidden('impSparkDot', !showImpDot);
+        if (showImpDot && impBeacon) {
+          setAttr(impBeacon, 'impSparkBeacon', 'cx', impGraph.lastX);
+          setAttr(impBeacon, 'impSparkBeacon', 'cy', impGraph.lastY);
+          setAttr(impBeacon, 'impSparkBeacon', 'fill', gColors.glow);
+        }
+        if (showImpDot && impDot) {
+          setAttr(impDot, 'impSparkDot', 'cx', impGraph.lastX);
+          setAttr(impDot, 'impSparkDot', 'cy', impGraph.lastY);
+          setAttr(impDot, 'impSparkDot', 'stroke', gColors.stroke);
         }
       }
       if (modeChanged || scaleChanged || layoutKey !== _lastLayoutKey) {
@@ -554,14 +592,38 @@
       _lastDetStroke = gColors.stroke;
       var detGraph = buildAreaGraph(_ftSamples, 250, 54);
       var detLine = $('detSparkLine');
+      var detGlow = $('detSparkGlow');
       var detArea = $('detSparkArea');
+      var detGradTop = $('detGradTop');
+      var detGradBot = $('detGradBot');
+      var detBeacon = $('detSparkBeacon');
+      var detDot = $('detSparkDot');
+      if (detGradTop) setAttr(detGradTop, 'detGradTop', 'stop-color', gColors.stroke);
+      if (detGradBot) setAttr(detGradBot, 'detGradBot', 'stop-color', gColors.stroke);
+      if (detGlow) {
+        setAttr(detGlow, 'detSparkGlow', 'points', detGraph.line);
+        setAttr(detGlow, 'detSparkGlow', 'stroke', gColors.glow);
+      }
       if (detLine) {
         setAttr(detLine, 'detSparkLine', 'points', detGraph.line);
         setAttr(detLine, 'detSparkLine', 'stroke', gColors.stroke);
       }
       if (detArea) {
         setAttr(detArea, 'detSparkArea', 'points', detGraph.area);
-        setAttr(detArea, 'detSparkArea', 'fill', gColors.fill);
+        setAttr(detArea, 'detSparkArea', 'fill', detGradTop ? 'url(#detAreaGrad)' : gColors.fill);
+      }
+      var showDetDot = hasFps && _ftSamples.length >= 2;
+      setHidden('detSparkBeacon', !showDetDot);
+      setHidden('detSparkDot', !showDetDot);
+      if (showDetDot && detBeacon) {
+        setAttr(detBeacon, 'detSparkBeacon', 'cx', detGraph.lastX);
+        setAttr(detBeacon, 'detSparkBeacon', 'cy', detGraph.lastY);
+        setAttr(detBeacon, 'detSparkBeacon', 'fill', gColors.glow);
+      }
+      if (showDetDot && detDot) {
+        setAttr(detDot, 'detSparkDot', 'cx', detGraph.lastX);
+        setAttr(detDot, 'detSparkDot', 'cy', detGraph.lastY);
+        setAttr(detDot, 'detSparkDot', 'stroke', gColors.stroke);
       }
       setText('dYMax', detGraph.yMax);
       setText('dYMid', detGraph.yMid);
@@ -578,39 +640,47 @@
     setText('dAdvTitle', adv.headline || '');
     setText('dAdvHint', adv.hint || '');
 
-    setBar('dGpuBar', gpu || 0, gpu !== null ? loadColor(gpu) : '#94a3b8');
-    setText('dGpuVal', gpu !== null ? (gpu + '%') : '--%');
-    setColor('dGpuVal', gpu !== null ? loadColor(gpu) : '#cbd5e1');
     setBar('dCpuBar', cpu || 0, cpu !== null ? loadColor(cpu) : '#94a3b8');
     setText('dCpuVal', cpu !== null ? (cpu + '%') : '--%');
-    setColor('dCpuVal', cpu !== null ? loadColor(cpu) : '#cbd5e1');
+    setColor('dCpuVal', cpu !== null ? loadColor(cpu) : '#f1f5f9');
+    setBar('dGpuBar', gpu || 0, gpu !== null ? loadColor(gpu) : '#94a3b8');
+    setText('dGpuVal', gpu !== null ? (gpu + '%') : '--%');
+    setColor('dGpuVal', gpu !== null ? loadColor(gpu) : '#f1f5f9');
+    setBar('dRamBar', ramPct || 0, ramPct !== null ? loadColor(ramPct) : '#94a3b8');
+    setText('dRamVal', hasRamGb ? (usedMemGB.toFixed(1) + ' GB') : (ramPct !== null ? (ramPct + '%') : '--'));
+    setColor('dRamVal', ramPct !== null ? loadColor(ramPct) : '#f1f5f9');
     setBar('dWholeBar', wholePc || 0, wholePc !== null ? loadColor(wholePc) : '#94a3b8');
     setText('dWholeVal', wholePc !== null ? (wholePc + '%') : '--%');
-    setColor('dWholeVal', wholePc !== null ? loadColor(wholePc) : '#cbd5e1');
+    setColor('dWholeVal', wholePc !== null ? loadColor(wholePc) : '#f1f5f9');
     setHidden('dBusiestRow', busiest === null);
     if (busiest !== null) {
       setBar('dBusiestBar', busiest, loadColor(busiest));
       setText('dBusiestVal', busiest + '%');
       setColor('dBusiestVal', loadColor(busiest));
     }
-    setBar('dRamBar', ramPct || 0, ramPct !== null ? loadColor(ramPct) : '#94a3b8');
-    setText('dRamVal', hasRamGb ? (usedMemGB.toFixed(1) + ' GB') : (ramPct !== null ? (ramPct + '%') : '--'));
-    setColor('dRamVal', ramPct !== null ? loadColor(ramPct) : '#cbd5e1');
 
     var vramUsed = Number(stats.vramUsedGB);
     var vramTotal = Number(stats.vramTotalGB);
-    var hasVram = Number.isFinite(vramUsed) && vramUsed >= 0 && vramTotal > 0 && Number.isFinite(vramTotal);
+    var hasVramTotal = Number.isFinite(vramTotal) && vramTotal > 0;
+    var hasVramUsed = Number.isFinite(vramUsed) && vramUsed >= 0 && stats.vramUsedGB !== null && stats.vramUsedGB !== undefined;
+    var hasVram = hasVramUsed && hasVramTotal;
     if (hasVram) {
-      var vPct = Math.max(0, Math.min(100, (vramUsed / vramTotal) * 100));
-      setText('dVramText', vramUsed.toFixed(1) + ' of ' + vramTotal.toFixed(1) + ' GB');
-      setColor('dVramText', loadColor(vPct));
+      var vPct = Math.max(0, Math.min(100, Math.round((vramUsed / vramTotal) * 100)));
+      var vColor = loadColor(vPct);
+      setText('dVramText', vramUsed.toFixed(1) + ' / ' + vramTotal.toFixed(1) + ' GB · ' + vPct + '%');
+      setColor('dVramText', vColor);
       setHidden('dVramSeg', false);
-      setBar('dVramUsed', vPct, loadColor(vPct));
+      setBar('dVramUsed', vPct, vColor);
       setBar('dVramOther', 0, '#94a3b8');
-    } else {
-      setText('dVramText', 'Driver-managed');
-      setColor('dVramText', '#cbd5e1');
+    } else if (hasVramUsed && vramUsed > 0) {
+      setText('dVramText', vramUsed.toFixed(1) + ' GB used');
+      setColor('dVramText', '#67e8f9');
       setHidden('dVramSeg', true);
+    } else {
+      setText('dVramText', hasVramTotal ? ('0.0 / ' + vramTotal.toFixed(1) + ' GB') : 'Reading...');
+      setColor('dVramText', '#f1f5f9');
+      setHidden('dVramSeg', !hasVramTotal);
+      if (hasVramTotal) setBar('dVramUsed', 0, '#34d399');
     }
 
     setText('dCpuTemp', cpuTempNum !== null ? (cpuTempNum + '°C') : '--');
@@ -631,11 +701,11 @@
       ? 'Active'
       : (/^partial$/i.test(ultraRaw) ? 'Partial' : (/^off$|^false$/i.test(ultraRaw) ? 'Off' : '--'));
     setText('dPowerPlan', planText);
-    setColor('dPowerPlan', /ultimate/i.test(planText) ? '#4ade80' : (/high/i.test(planText) ? '#fde68a' : '#e2e8f0'));
+    setColor('dPowerPlan', /ultimate/i.test(planText) ? '#4ade80' : (/high/i.test(planText) ? '#fde68a' : '#f8fafc'));
     setText('dPriority', priText);
-    setColor('dPriority', /high/i.test(priText) ? '#4ade80' : '#e2e8f0');
+    setColor('dPriority', /high/i.test(priText) ? '#4ade80' : '#f8fafc');
     setText('dUltraStatus', ultraText);
-    setColor('dUltraStatus', ultraText === 'Active' ? '#4ade80' : (ultraText === 'Partial' ? '#fbbf24' : '#94a3b8'));
+    setColor('dUltraStatus', ultraText === 'Active' ? '#4ade80' : (ultraText === 'Partial' ? '#fde047' : '#e2e8f0'));
 
     setText('dPipe', hasFps ? 'Live' : 'Standby');
 

@@ -108,7 +108,7 @@ export default function RevoReviewStage({
               <label
                 key={item.id}
                 className={`p-3 rounded-xl border flex items-start space-x-3 cursor-pointer transition ${
-                  item.checked ? 'bg-[rgba(var(--th-accent-rgb),0.1)] border-[rgba(var(--th-accent-rgb),0.45)]' : 'chrono-well opacity-70'
+                  item.checked ? 'bg-[rgba(var(--th-accent-rgb),0.1)] border-[rgba(var(--th-accent-rgb),0.45)]' : 'chrono-well hover:border-white/20'
                 }`}
               >
                 <input
@@ -153,7 +153,7 @@ export default function RevoReviewStage({
               <div
                 key={item.id}
                 className={`p-3 rounded-xl border flex items-start justify-between gap-2 transition ${
-                  item.checked ? 'bg-[rgba(var(--th-accent-rgb),0.1)] border-[rgba(var(--th-accent-rgb),0.45)]' : 'chrono-well opacity-70'
+                  item.checked ? 'bg-[rgba(var(--th-accent-rgb),0.1)] border-[rgba(var(--th-accent-rgb),0.45)]' : 'chrono-well hover:border-white/20'
                 }`}
               >
                 <label className="flex items-start space-x-3 min-w-0 flex-1 cursor-pointer">

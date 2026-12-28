@@ -109,7 +109,7 @@ export const APP_THEMES = [
     swatches: ['#c4e4ff', '#ffffff', '#0369a1'],
     isLight: true,
     accentHex: '#0369a1',
-    accentSoft: '#0284c7',
+    accentSoft: '#0369a1',
     accentRgb: '3, 105, 161',
     secondaryHex: '#e0f2fe',
     btnText: '#ffffff',

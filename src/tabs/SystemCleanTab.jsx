@@ -578,7 +578,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
               className={`chrono-list-row p-3.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                 isSelected
                   ? 'chrono-plate border-t-[rgba(var(--th-accent-rgb),0.6)]'
-                  : 'chrono-well border-white/[0.07] opacity-80 hover:opacity-100'
+                  : 'chrono-well border-white/[0.07] hover:border-white/20'
               }`}
             >
               <div className="flex items-start space-x-3 min-w-0 flex-1">

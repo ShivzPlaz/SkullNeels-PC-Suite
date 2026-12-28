@@ -73,7 +73,7 @@ export default function StickyActionBar({
             type="button"
             onClick={onClear}
             disabled={countNum === 0}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl chrono-btn-subtle text-[11px] font-mono font-bold text-slate-300 hover:text-white transition cursor-pointer disabled:opacity-45 whitespace-nowrap"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl chrono-btn-subtle text-[11px] font-mono font-bold text-slate-300 hover:text-white transition cursor-pointer disabled:opacity-68 whitespace-nowrap"
           >
             <XCircle className="w-3 h-3" aria-hidden="true" />
             <span>{clearLabel}</span>

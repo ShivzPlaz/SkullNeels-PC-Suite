@@ -154,15 +154,17 @@ test('scheduler.js defaults to RunLevel Limited, skips RAM trim during protected
   assert.match(psBody, /vgc|easyanticheat|battleye/i);
   assert.match(psBody, /steamapps\[\\\\\/\]common/i);
 
-  // Validate PowerShell AST syntax of generated silent_maintenance.ps1
+  // Validate PowerShell AST syntax of generated silent_maintenance.ps1 on Windows
   const systemInfo = require(path.join(ROOT, 'electron', 'engines', 'system-info.js'));
-  const psEscapedBody = psBody.replace(/'/g, "''");
-  const parseRes = await systemInfo.runPowerShellFile(
-    `$errs = $null; $null = [System.Management.Automation.Language.Parser]::ParseInput('${psEscapedBody}', [ref]$null, [ref]$errs); Write-Output $errs.Count`,
-    10000
-  );
-  assert.equal(parseRes.code, 0);
-  assert.equal(parseRes.stdout.trim(), '0', 'Generated silent_maintenance.ps1 must have zero PowerShell syntax errors');
+  if (process.platform === 'win32') {
+    const psEscapedBody = psBody.replace(/'/g, "''");
+    const parseRes = await systemInfo.runPowerShellFile(
+      `$errs = $null; $null = [System.Management.Automation.Language.Parser]::ParseInput('${psEscapedBody}', [ref]$null, [ref]$errs); Write-Output $errs.Count`,
+      10000
+    );
+    assert.equal(parseRes.code, 0);
+    assert.equal(parseRes.stdout.trim(), '0', 'Generated silent_maintenance.ps1 must have zero PowerShell syntax errors');
+  }
 
   // Verify verifyProtectedAcl rejects an ordinary temp dir with inherited/user-writable ACLs
   const looseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-stage1-loose-'));
@@ -214,9 +216,13 @@ test('Electron mainWindow enables sandbox: true, preload uses only electron IPC,
   }
 });
 
-test('runPowerShellFile uses -EncodedCommand for <=6000 chars and private owner-scoped temp dir with unconditional cleanup for >6000 chars', async () => {
+test('runPowerShellFile uses -EncodedCommand for <=6000 chars and private owner-scoped temp dir with unconditional cleanup for >6000 chars', async (t) => {
   const systemInfo = require(path.join(ROOT, 'electron', 'engines', 'system-info.js'));
   assert.equal(systemInfo.PS_ENCODED_COMMAND_MAX_CHARS, 6000);
+  if (process.platform !== 'win32') {
+    t.skip('Live powershell.exe execution requires Windows');
+    return;
+  }
 
   const beforeDirs = new Set(
     fs.readdirSync(os.tmpdir()).filter(name => name.startsWith('sn-ps-'))

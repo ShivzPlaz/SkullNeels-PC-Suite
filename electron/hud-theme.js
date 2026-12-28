@@ -2,30 +2,30 @@
   // Upgraded Boxless Halo OSD palette across all 18 themes.
   // Each theme pairs a distinct primary metric accent with crisp high-contrast secondary/sparkline/badge tones.
   var THEME_HUD = {
-    'forged-carbon':         { dl: '#22f3c4', ul: '#ff7029', fps: '#22f3c4', spark: '#38f8d2', ram: '#a5f3fc', badge: '#ff9654', unit: '#e2e8f0', label: '#f8fafc' },
-    'white-ruby':            { dl: '#38bdf8', ul: '#ff2e55', fps: '#00f5d4', spark: '#ff4d6d', ram: '#f8fafc', badge: '#ff4d6d', unit: '#f1f5f9', label: '#ffffff' },
-    'gold-bronze':           { dl: '#ffd89b', ul: '#ff8a4c', fps: '#ffe4b5', spark: '#ffb36b', ram: '#f5e1c8', badge: '#ffd166', unit: '#f5ebe0', label: '#fffaf3' },
+    'forged-carbon':         { dl: '#22f3c4', ul: '#ff9865', fps: '#22f3c4', spark: '#38f8d2', ram: '#a5f3fc', badge: '#ff9857', unit: '#f1f5f9', label: '#ffffff' },
+    'white-ruby':            { dl: '#38bdf8', ul: '#ff92a7', fps: '#00f5d4', spark: '#ff91a4', ram: '#f8fafc', badge: '#ff91a4', unit: '#f1f5f9', label: '#ffffff' },
+    'gold-bronze':           { dl: '#ffd89b', ul: '#ff9861', fps: '#ffe4b5', spark: '#ffb36b', ram: '#f5e1c8', badge: '#ffd166', unit: '#f5ebe0', label: '#fffaf3' },
     'gold-sovereign':        { dl: '#ffe680', ul: '#f59e0b', fps: '#fff1a8', spark: '#fbbf24', ram: '#fef3c7', badge: '#fde047', unit: '#f5e6c4', label: '#fffdf7' },
-    'glass-clear-milk':      { dl: '#38bdf8', ul: '#a78bfa', fps: '#38bdf8', spark: '#7dd3fc', ram: '#e0f2fe', badge: '#67e8f9', unit: '#f1f5f9', label: '#ffffff' },
-    'glass-smoked-satin':    { dl: '#7dd3fc', ul: '#f472b6', fps: '#bae6fd', spark: '#38bdf8', ram: '#e2e8f0', badge: '#93c5fd', unit: '#f1f5f9', label: '#ffffff' },
-    'glass-mica-milk':       { dl: '#60a5fa', ul: '#34d399', fps: '#60a5fa', spark: '#93c5fd', ram: '#dbeafe', badge: '#38bdf8', unit: '#f8fafc', label: '#ffffff' },
-    'doomsday-latveria':     { dl: '#34d399', ul: '#fbbf24', fps: '#4ade80', spark: '#10b981', ram: '#d1fae5', badge: '#6ee7b7', unit: '#e2e8f0', label: '#f8fafc' },
-    'doomsday-volcanic':     { dl: '#fdba74', ul: '#ff3b30', fps: '#fb923c', spark: '#ff5722', ram: '#fed7aa', badge: '#ff6b4a', unit: '#f5f5f4', label: '#fafaf9' },
-    'doomsday-bunker':       { dl: '#c084fc', ul: '#fbbf24', fps: '#d8b4fe', spark: '#a855f7', ram: '#f3e8ff', badge: '#facc15', unit: '#e2e8f0', label: '#f8fafc' },
+    'glass-clear-milk':      { dl: '#38bdf8', ul: '#baa5fb', fps: '#38bdf8', spark: '#7dd3fc', ram: '#e0f2fe', badge: '#67e8f9', unit: '#f1f5f9', label: '#ffffff' },
+    'glass-smoked-satin':    { dl: '#7dd3fc', ul: '#f691c6', fps: '#bae6fd', spark: '#38bdf8', ram: '#e2e8f0', badge: '#93c5fd', unit: '#f1f5f9', label: '#ffffff' },
+    'glass-mica-milk':       { dl: '#7db5fb', ul: '#34d399', fps: '#7db5fb', spark: '#93c5fd', ram: '#dbeafe', badge: '#38bdf8', unit: '#f8fafc', label: '#ffffff' },
+    'doomsday-latveria':     { dl: '#34d399', ul: '#fbbf24', fps: '#4ade80', spark: '#40c79a', ram: '#d1fae5', badge: '#6ee7b7', unit: '#f1f5f9', label: '#ffffff' },
+    'doomsday-volcanic':     { dl: '#fdba74', ul: '#ff958f', fps: '#fb9b4c', spark: '#ff9776', ram: '#fed7aa', badge: '#ff947d', unit: '#f5f5f4', label: '#fafaf9' },
+    'doomsday-bunker':       { dl: '#cd9dfd', ul: '#fbbf24', fps: '#d8b4fe', spark: '#cea0fb', ram: '#f3e8ff', badge: '#facc15', unit: '#f1f5f9', label: '#ffffff' },
     'matrix':                { dl: '#22ff66', ul: '#a3e635', fps: '#22ff66', spark: '#4ade80', ram: '#bbf7d0', badge: '#86efac', unit: '#bbf7d0', label: '#ecfdf5' },
-    'cyberpunk':             { dl: '#00f0ff', ul: '#ff2a85', fps: '#00f0ff', spark: '#f472b6', ram: '#fde047', badge: '#ff2a85', unit: '#f5d0fe', label: '#fdf2f8' },
-    'spiderman-classic':     { dl: '#60a5fa', ul: '#ff2e38', fps: '#60a5fa', spark: '#ff3b47', ram: '#dbeafe', badge: '#ff4d57', unit: '#f8fafc', label: '#ffffff' },
-    'spiderman-symbiote':    { dl: '#f8fafc', ul: '#a78bfa', fps: '#ffffff', spark: '#e2e8f0', ram: '#cbd5e1', badge: '#c4b5fd', unit: '#e2e8f0', label: '#ffffff' },
-    'spiderman-spiderverse': { dl: '#00e5ff', ul: '#ff1744', fps: '#00e5ff', spark: '#ff4081', ram: '#ffea00', badge: '#ff1744', unit: '#f8fafc', label: '#ffffff' },
+    'cyberpunk':             { dl: '#00f0ff', ul: '#ff90c0', fps: '#00f0ff', spark: '#f691c6', ram: '#fde047', badge: '#ff90c0', unit: '#f5d0fe', label: '#fdf2f8' },
+    'spiderman-classic':     { dl: '#7db5fb', ul: '#ff9298', fps: '#7db5fb', spark: '#ff9198', ram: '#dbeafe', badge: '#ff949a', unit: '#f8fafc', label: '#ffffff' },
+    'spiderman-symbiote':    { dl: '#f8fafc', ul: '#baa5fb', fps: '#ffffff', spark: '#e2e8f0', ram: '#cbd5e1', badge: '#c4b5fd', unit: '#f1f5f9', label: '#ffffff' },
+    'spiderman-spiderverse': { dl: '#00e5ff', ul: '#ff94a9', fps: '#00e5ff', spark: '#ff90b6', ram: '#ffea00', badge: '#ff94a9', unit: '#f8fafc', label: '#ffffff' },
     'ironman-mark85':        { dl: '#7df9ff', ul: '#f59e0b', fps: '#7df9ff', spark: '#fbbf24', ram: '#fef3c7', badge: '#ffd166', unit: '#fef3c7', label: '#fffbeb' },
     'ironman-jarvis':        { dl: '#00e5ff', ul: '#ffb703', fps: '#00e5ff', spark: '#38bdf8', ram: '#cffafe', badge: '#ffb703', unit: '#e0f2fe', label: '#ecfeff' },
-    'ironman-stark':         { dl: '#38bdf8', ul: '#ff3b30', fps: '#fde68a', spark: '#60a5fa', ram: '#fee2e2', badge: '#fbbf24', unit: '#fef2f2', label: '#ffffff' }
+    'ironman-stark':         { dl: '#38bdf8', ul: '#ff958f', fps: '#fde68a', spark: '#7db5fb', ram: '#fee2e2', badge: '#fbbf24', unit: '#fef2f2', label: '#ffffff' }
   };
 
   var LEVEL_TONES = {
-    normal:   { color: '#39ff14', glow: 'rgba(57, 255, 20, 0.55)', tier: 'normal' },
-    moderate: { color: '#ffaa00', glow: 'rgba(255, 170, 0, 0.58)', tier: 'moderate' },
-    high:     { color: '#ff123d', glow: 'rgba(255, 18, 61, 0.68)', tier: 'high' }
+    normal:   { color: '#4ade80', glow: 'rgba(74, 222, 128, 0.52)', tier: 'normal' },
+    moderate: { color: '#fcd34d', glow: 'rgba(252, 211, 77, 0.56)', tier: 'moderate' },
+    high:     { color: '#ff909f', glow: 'rgba(255, 107, 129, 0.65)', tier: 'high' }
   };
 
   var HUD_FONT_PRESETS = {

@@ -464,6 +464,9 @@ export function createWebElectronAPI() {
     cpuTemp: 51,
     gpuUsage: 12,
     gpuTemp: 44,
+    vramUsedGB: 4.8,
+    vramTotalGB: 16.0,
+    vramPercent: 30,
     fps: 144,
     fps1Low: 129,
     fps01Low: 118,
@@ -791,7 +794,10 @@ export function createWebElectronAPI() {
         cpuUsage: Math.max(4, Math.min(95, Math.round(18 + Math.sin(t * 0.7) * 6))),
         cpuTemp: Math.max(38, Math.min(82, Math.round(51 + Math.sin(t * 0.3) * 3))),
         gpuUsage: Math.max(2, Math.min(95, Math.round(12 + Math.cos(t * 0.6) * 5))),
-        gpuTemp: Math.max(34, Math.min(78, Math.round(44 + Math.cos(t * 0.25) * 2)))
+        gpuTemp: Math.max(34, Math.min(78, Math.round(44 + Math.cos(t * 0.25) * 2))),
+        vramUsedGB: Number((4.8 + Math.sin(t * 0.22) * 0.4).toFixed(1)),
+        vramTotalGB: 16.0,
+        vramPercent: Math.round(((4.8 + Math.sin(t * 0.22) * 0.4) / 16.0) * 100)
       };
       hwEmitter.emit(hwStats);
 

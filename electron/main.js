@@ -55,6 +55,7 @@ const appstore = require('./engines/appstore');
 const speedtest = require('./engines/speedtest');
 const bandwidth = require('./engines/bandwidth');
 const hardware = require('./engines/hardware');
+const { createVramSampler } = require('./engines/vram-monitor');
 const rigProfile = require('./engines/rig-profile');
 const safetyMetadata = require('./engines/safety-metadata');
 const diagnosticsExport = require('./engines/diagnostics-export');
@@ -143,6 +144,7 @@ let cachedSystemTuneState = {
   updatedAt: 0,
   inFlight: false
 };
+const vramSampler = createVramSampler({ pollIntervalMs: 2500 });
 function refreshSystemTuneStateAsync(force = false) {
   if (cachedSystemTuneState.inFlight || isQuitting || isSystemIdle()) return;
   const now = Date.now();
@@ -662,8 +664,16 @@ function enrichStatsForOverlay(hw) {
     const ovState = overlay.getState?.();
     if (ovState?.activeMode === 'detailed') {
       refreshSystemTuneStateAsync(false);
+      if (!isQuitting && !isSystemIdle()) vramSampler.refreshAsync(false);
     }
   } catch {}
+  const vramSnap = vramSampler.getCached();
+  const hasBaseVram = Number.isFinite(Number(base.vramTotalGB)) && Number(base.vramTotalGB) > 0;
+  const vramUsedGB = hasBaseVram ? base.vramUsedGB : vramSnap.vramUsedGB;
+  const vramTotalGB = hasBaseVram ? base.vramTotalGB : vramSnap.vramTotalGB;
+  const vramFreeGB = hasBaseVram ? base.vramFreeGB : vramSnap.vramFreeGB;
+  const vramPercent = hasBaseVram ? base.vramPercent : vramSnap.vramPercent;
+  const vramSource = hasBaseVram ? (base.vramSource || '') : vramSnap.vramSource;
   const activePowerPlan = cachedSystemTuneState.activePowerPlan || formatPowerPlanLabel(activeProfileObj?.powerPlan || '');
   const activePriority = cachedSystemTuneState.activePriority || formatPriorityLabel(activeProfileObj?.priorityMode || '');
   const gamingUltraStatus = cachedSystemTuneState.gamingUltraStatus || (activeProfileObj?.gamingUltraMode ? 'Active' : '');
@@ -672,6 +682,11 @@ function enrichStatsForOverlay(hw) {
     ramUsage,
     usedMemGB,
     totalMemGB,
+    vramUsedGB,
+    vramTotalGB,
+    vramFreeGB,
+    vramPercent,
+    vramSource,
     activeGameProfile,
     activePowerPlan,
     activePriority,
@@ -955,19 +970,36 @@ app.whenReady().then(() => {
     }
     syncVisualSleep();
     if (!isMainWindowVisible()) return;
+    if (!isQuitting && !isSystemIdle()) {
+      vramSampler.refreshAsync(false);
+    }
+    const vramNow = vramSampler.getCached();
+    const hwOut = (
+      (hw?.vramUsedGB === null || hw?.vramUsedGB === undefined) &&
+      (vramNow.vramUsedGB !== null || vramNow.vramTotalGB !== null)
+    )
+      ? {
+          ...hw,
+          vramUsedGB: vramNow.vramUsedGB,
+          vramTotalGB: vramNow.vramTotalGB,
+          vramFreeGB: vramNow.vramFreeGB,
+          vramPercent: vramNow.vramPercent,
+          vramSource: vramNow.vramSource
+        }
+      : hw;
     const hwSig = [
-      hw?.cpuUsage, hw?.cpuTemp, hw?.gpuUsage, hw?.gpuTemp,
-      hw?.fps, hw?.fpsApp, hw?.fpsCap, hw?.renderedFps,
-      hw?.avgFrameTimeMs, hw?.fps1Low, hw?.fps01Low, hw?.fpsAdvisory,
-      hw?.ramUsage, hw?.usedMemGB, hw?.totalMemGB,
-      hw?.vramUsedGB, hw?.vramTotalGB,
-      hw?.frameGenActive ? 1 : 0, hw?.fgBadgeText, hw?.fgMultiplier,
-      hw?.pingMs, hw?.gamePingMs, hw?.d3dFullscreen ? 1 : 0
+      hwOut?.cpuUsage, hwOut?.cpuTemp, hwOut?.gpuUsage, hwOut?.gpuTemp,
+      hwOut?.fps, hwOut?.fpsApp, hwOut?.fpsCap, hwOut?.renderedFps,
+      hwOut?.avgFrameTimeMs, hwOut?.fps1Low, hwOut?.fps01Low, hwOut?.fpsAdvisory,
+      hwOut?.ramUsage, hwOut?.usedMemGB, hwOut?.totalMemGB,
+      hwOut?.vramUsedGB, hwOut?.vramTotalGB, hwOut?.vramPercent,
+      hwOut?.frameGenActive ? 1 : 0, hwOut?.fgBadgeText, hwOut?.fgMultiplier,
+      hwOut?.pingMs, hwOut?.gamePingMs, hwOut?.d3dFullscreen ? 1 : 0
     ].join('|');
     if (hwSig === lastSentHwSig) return;
     lastSentHwSig = hwSig;
     try {
-      mainWindow.webContents.send('system:hardwareStats', hw);
+      mainWindow.webContents.send('system:hardwareStats', hwOut);
     } catch {}
   });
 
@@ -980,6 +1012,7 @@ app.whenReady().then(() => {
         trayManager?.bumpHudTopmost?.();
         overlay.bumpTopmostIfVisible?.();
         refreshSystemTuneStateAsync(true);
+        vramSampler.refreshAsync(true);
       }
       try {
         const targetKey = trayModule.loadSettings().hudToggleHotkey;

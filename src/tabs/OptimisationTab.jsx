@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { 
   Cpu, 
   Trash2, 
@@ -110,9 +110,11 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
     }
   };
 
+  const optMountLoadersRef = useRef(null);
+
   useEffect(() => {
-    loadOptData(false);
-    loadStartupWatchdog();
+    optMountLoadersRef.current?.loadOptData(false);
+    optMountLoadersRef.current?.loadStartupWatchdog();
   }, []);
 
   const loadOptData = async (force = true) => {
@@ -149,6 +151,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
       setIsLoading(false);
     }
   };
+  optMountLoadersRef.current = { loadOptData, loadStartupWatchdog };
 
   const handleToggleService = async (service, { quiet = false } = {}) => {
     const newMode = service.isOptimized ? 'Automatic' : 'Disabled';

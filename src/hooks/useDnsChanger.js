@@ -307,9 +307,12 @@ export function useDnsChanger({ onLog }) {
     }
   };
 
+  const initDnsDataRef = useRef(initDnsData);
+  initDnsDataRef.current = initDnsData;
+
   useEffect(() => {
     mountedRef.current = true;
-    initDnsData();
+    initDnsDataRef.current();
     return () => {
       mountedRef.current = false;
     };

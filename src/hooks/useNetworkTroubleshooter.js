@@ -3,15 +3,16 @@ import { useActionModal } from '../context/ActionModalContext';
 import { getTabCache, patchTabCache } from '../utils/tabDataCache';
 import { safeText, normalizeConnClassification } from '../utils/networkHelpers';
 
+const VALID_NET_TABS = ['sockets', 'dns', 'lan', 'repair', 'route', 'wifi'];
+
 export function useNetworkTroubleshooter({ onLog, isAdmin, initialSubTab = 'sockets', subTabKey = 0 }) {
   const { runActionModal, showToast, hasLastReport, reopenLastReport } = useActionModal();
-  const validTabs = ['sockets', 'dns', 'lan', 'repair', 'route', 'wifi'];
   const [subTab, setSubTab] = useState(
-    validTabs.includes(initialSubTab) ? initialSubTab : 'sockets'
+    VALID_NET_TABS.includes(initialSubTab) ? initialSubTab : 'sockets'
   );
 
   useEffect(() => {
-    if (validTabs.includes(initialSubTab)) {
+    if (VALID_NET_TABS.includes(initialSubTab)) {
       setSubTab(initialSubTab);
     }
   }, [initialSubTab, subTabKey]);
@@ -58,12 +59,13 @@ export function useNetworkTroubleshooter({ onLog, isAdmin, initialSubTab = 'sock
 
   useEffect(() => {
     mountedRef.current = true;
+    const timers = pendingTimersRef.current;
     return () => {
       mountedRef.current = false;
-      for (const id of pendingTimersRef.current) {
+      for (const id of timers) {
         clearTimeout(id);
       }
-      pendingTimersRef.current.clear();
+      timers.clear();
     };
   }, []);
 
@@ -184,6 +186,9 @@ export function useNetworkTroubleshooter({ onLog, isAdmin, initialSubTab = 'sock
     loadActiveConnections(false);
   }, [includeListening]);
 
+  const guardHandlerRef = useRef(null);
+  guardHandlerRef.current = { onLog, loadActiveConnections, loadSecurityPolicy };
+
   useEffect(() => {
     if (!window.electronAPI?.onNetworkGuardBlocked) return;
     const unsub = window.electronAPI.onNetworkGuardBlocked((caught) => {
@@ -194,13 +199,14 @@ export function useNetworkTroubleshooter({ onLog, isAdmin, initialSubTab = 'sock
         { id: Date.now(), text: `Active Guard auto-stopped blocked executable: ${names}`, items: caught },
         ...prev.slice(0, 4)
       ]);
-      onLog?.({
+      const latest = guardHandlerRef.current;
+      latest?.onLog?.({
         title: 'Active Guard Blocked Process Launch',
         type: 'warning',
         message: `Blocked process attempt stopped (${names}). If this is a false positive, click RE-ENABLE (FALSE POSITIVE) in Quarantine Policy.`
       });
-      loadActiveConnections(true);
-      loadSecurityPolicy();
+      latest?.loadActiveConnections?.(true);
+      latest?.loadSecurityPolicy?.();
     });
     return () => {
       if (typeof unsub === 'function') unsub();

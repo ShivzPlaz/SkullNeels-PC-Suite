@@ -942,7 +942,7 @@ export default function AppGuideModal({ isOpen, onClose, onNavigate }) {
             <button
               type="button"
               onClick={handleNext}
-              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap chrono-btn"
+              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap chrono-btn"
             >
               <span>{isLast ? 'Done' : isFirst ? 'Start Tour' : 'Next'}</span>
               {!isLast && <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />}

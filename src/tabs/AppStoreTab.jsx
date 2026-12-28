@@ -205,12 +205,15 @@ export default function AppStoreTab({
     }
   }, []);
 
+  const wingetAvailableRef = useRef(wingetStatus.available);
+  wingetAvailableRef.current = wingetStatus.available;
+
   useEffect(() => {
     window.electronAPI?.getAppStoreCatalog?.().then((data) => {
       if (data && Array.isArray(data.apps)) setCatalog(data);
     }).catch(() => {});
     loadApps(false);
-    if (wingetStatus.available === null) {
+    if (wingetAvailableRef.current === null) {
       window.electronAPI?.checkWingetAvailable?.().then((status) => {
         if (status && typeof status === 'object') setWingetStatus(status);
       }).catch(() => {});

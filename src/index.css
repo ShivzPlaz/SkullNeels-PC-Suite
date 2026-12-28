@@ -412,14 +412,28 @@ dialog.sn-modal-dialog::backdrop {
 }
 
 /* Semantic secondary & muted-text contrast across ALL 15 dark themes */
-:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) :is(.text-slate-400, .text-slate-400\/90, .text-slate-400\/80, .text-slate-300\/80, .text-slate-300\/90) {
+:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) :is(.text-slate-400, .text-slate-400\/90, .text-slate-400\/80, .text-slate-400\/70, .text-slate-300\/80, .text-slate-300\/90, .text-slate-300\/70, .text-white\/70, .text-white\/60, .text-zinc-400, .text-gray-400, .text-neutral-400):not(:where(.chrono-btn, .chrono-btn *)) {
   color: var(--text-secondary, #cbd5e1);
 }
-:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) :is(.text-slate-500, .text-slate-500\/90, .text-slate-600) {
-  color: var(--text-muted, #94a3b8);
+:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) :is(.text-slate-500, .text-slate-500\/90, .text-slate-500\/80, .text-slate-500\/70, .text-slate-600, .text-slate-700, .text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40, .text-zinc-500, .text-zinc-600, .text-gray-500, .text-gray-600, .text-neutral-500):not(:where(.chrono-btn, .chrono-btn *, .bg-white, .bg-white *)) {
+  color: var(--text-muted, #a3b3c6);
 }
 :root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) :is(input, textarea)::placeholder {
   color: var(--text-placeholder, #94a3b8);
+}
+:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) main :is(h1, h2, h3, h4, p):not(:where(.chrono-plate, .chrono-plate *, .glass-action-tile, .glass-action-tile *, .glass-dock, .glass-dock *, .chrono-well, .chrono-well *, .chrono-btn, .chrono-btn *, .chrono-btn-subtle, .chrono-btn-subtle *, .chrono-popover, .chrono-popover *, .chrono-badge, .fixed, .fixed *, button, input, select)) {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 12px rgba(0, 0, 0, 0.72);
+}
+:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) .chrono-badge:is(.bg-\[rgba\(var\(--th-accent-rgb\)\,0\.15\)\]) {
+  background-color: color-mix(in srgb, rgba(var(--th-accent-rgb), 0.22) 55%, #060910 45%);
+  text-shadow: none;
+}
+:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) .chrono-badge:is(.bg-emerald-500\/15, .bg-cyan-500\/15, .bg-amber-500\/15, .bg-rose-500\/15) {
+  background-color: rgba(8, 12, 20, 0.82);
+  text-shadow: none;
+}
+:root:not([data-theme="white-ruby"]):not([data-theme="glass-clear-milk"]):not([data-theme="glass-mica-milk"]) .chrono-btn-subtle:disabled {
+  opacity: 0.65;
 }
 
 /* =========================================================================
@@ -452,6 +466,8 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #b8a38e;
   --text-placeholder: #9d8975;
   --accent-text: #f0b87d;
+  --th-btn-text: #0a0704;
+  --surface-btn-primary: linear-gradient(180deg, #f0b87d 0%, #c98a4b 62%, #a86c32 100%);
   --accent-soft-bg: rgba(201, 138, 75, 0.18);
   --accent-soft-border: rgba(240, 184, 125, 0.58);
   --surface-option: #120d09;
@@ -495,6 +511,8 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #bcb092;
   --text-placeholder: #9b9075;
   --accent-text: #f5d469;
+  --th-btn-text: #040300;
+  --surface-btn-primary: linear-gradient(180deg, #f5d469 0%, #c8a23c 62%, #a58020 100%);
   --accent-soft-bg: rgba(200, 162, 60, 0.18);
   --accent-soft-border: rgba(245, 212, 105, 0.62);
   --surface-option: #09090c;
@@ -534,9 +552,11 @@ dialog.sn-modal-dialog::backdrop {
   --surface-nav-pill-active: linear-gradient(90deg, rgba(2, 132, 199, 0.16) 0%, #ffffff 100%);
   --border-nav-pill-active: #0284c7;
   --shadow-nav-pill-active: 0 6px 18px rgba(2, 132, 199, 0.22);
-  --accent-text: #0369a1;
-  --accent-soft-bg: rgba(3, 105, 161, 0.14);
-  --accent-soft-border: rgba(2, 132, 199, 0.48);
+  --accent-text: #075985;
+  --th-btn-text: #ffffff;
+  --surface-btn-primary: linear-gradient(180deg, #0369a1 0%, #075985 62%, #0c4a6e 100%);
+  --accent-soft-bg: rgba(3, 105, 161, 0.12);
+  --accent-soft-border: rgba(2, 132, 199, 0.52);
 }
 :root[data-theme="glass-clear-milk"] .chrono-bg {
   background-color: #d9ecff;
@@ -577,6 +597,8 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #cbd8ea;
   --text-placeholder: #b8c9e0;
   --accent-text: #93ddff;
+  --th-btn-text: #0c2744;
+  --surface-btn-primary: linear-gradient(180deg, #bae6fd 0%, #7dd3fc 62%, #38bdf8 100%);
   --accent-soft-bg: rgba(125, 211, 252, 0.22);
   --accent-soft-border: rgba(186, 230, 253, 0.68);
   --surface-option: #0d1728;
@@ -635,6 +657,8 @@ dialog.sn-modal-dialog::backdrop {
   --border-nav-pill-active: #1d4ed8;
   --shadow-nav-pill-active: 0 6px 18px rgba(29, 78, 216, 0.2);
   --accent-text: #1d4ed8;
+  --th-btn-text: #ffffff;
+  --surface-btn-primary: linear-gradient(180deg, #2563eb 0%, #1d4ed8 62%, #1e40af 100%);
   --accent-soft-bg: rgba(29, 78, 216, 0.13);
   --accent-soft-border: rgba(37, 99, 235, 0.45);
 }
@@ -670,9 +694,11 @@ dialog.sn-modal-dialog::backdrop {
   --surface-nav-pill-active: linear-gradient(90deg, rgba(212, 22, 64, 0.14) 0%, rgba(255, 255, 255, 0.98) 100%);
   --border-nav-pill-active: #d41640;
   --shadow-nav-pill-active: 0 6px 18px rgba(212, 22, 64, 0.18), inset 0 1px 0 #ffffff;
-  --accent-text: #be123c;
-  --accent-soft-bg: rgba(212, 22, 64, 0.12);
-  --accent-soft-border: rgba(212, 22, 64, 0.46);
+  --accent-text: #9f1239;
+  --th-btn-text: #ffffff;
+  --surface-btn-primary: linear-gradient(180deg, #e11d48 0%, #be123c 62%, #9f1239 100%);
+  --accent-soft-bg: rgba(212, 22, 64, 0.11);
+  --accent-soft-border: rgba(212, 22, 64, 0.48);
 }
 :root[data-theme="white-ruby"] .chrono-bg {
   background-color: #f3f5f9;
@@ -738,14 +764,17 @@ dialog.sn-modal-dialog::backdrop {
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .chrono-dial-face .text-\[\#22f3c4\] {
   color: #5eead4;
 }
-:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-slate-300\/90, .text-slate-300\/80, .text-slate-400, .text-slate-400\/90, .text-slate-400\/80, .text-white\/70, .text-white\/60):not(:where(.chrono-dial-face, .chrono-dial-face *, .chrono-dial-pill, .chrono-dial-pill *, .chrono-btn, .chrono-btn *)) {
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-slate-300\/90, .text-slate-300\/80, .text-slate-300\/70, .text-slate-400, .text-slate-400\/90, .text-slate-400\/80, .text-slate-400\/70, .text-white\/70, .text-white\/60, .text-zinc-400, .text-gray-400, .text-neutral-400):not(:where(.chrono-dial-face, .chrono-dial-face *, .chrono-dial-pill, .chrono-dial-pill *, .chrono-btn, .chrono-btn *)) {
   color: var(--text-secondary);
 }
-:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-slate-500, .text-slate-500\/90, .text-slate-600, .text-slate-700):not(:where(.chrono-dial-face, .chrono-dial-face *, .chrono-dial-pill, .chrono-dial-pill *, .chrono-btn, .chrono-btn *)) {
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-slate-500, .text-slate-500\/90, .text-slate-500\/80, .text-slate-500\/70, .text-slate-600, .text-slate-700, .text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40, .text-zinc-500, .text-zinc-600, .text-gray-500, .text-gray-600, .text-neutral-500):not(:where(.chrono-dial-face, .chrono-dial-face *, .chrono-dial-pill, .chrono-dial-pill *, .chrono-btn, .chrono-btn *)) {
   color: var(--text-muted);
 }
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .chrono-btn-subtle:disabled {
+  opacity: 0.68;
+}
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .glass-nav-pill-active :is(.text-orange-200\/80, .text-slate-400, .text-slate-500) {
-  color: var(--th-accent);
+  color: var(--accent-text);
 }
 
 /* Native form controls & dark utility surfaces on Light Themes */
@@ -765,6 +794,10 @@ dialog.sn-modal-dialog::backdrop {
 }
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .chrono-well:is(.bg-black\/60, .bg-black\/45) {
   background-color: rgba(241, 245, 249, 0.92);
+}
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .chrono-well :is(.bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/45, .bg-black\/50) {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.14);
 }
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.bg-black\/82, .bg-black\/85).fixed {
   background-color: rgba(15, 23, 42, 0.56);
@@ -788,7 +821,7 @@ dialog.sn-modal-dialog::backdrop {
   color: #065f46;
 }
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-emerald-200, .text-emerald-300, .text-emerald-300\/80, .text-emerald-400, .text-emerald-400\/90, .text-\[\#22f3c4\], .text-\[\#22f3c4\]\/90):not(:where(.chrono-dial-face, .chrono-dial-face *)) {
-  color: #047857;
+  color: #065f46;
 }
 
 /* Crisp dark sapphire ink over light frosted sapphire & mica glass backgrounds */
@@ -800,13 +833,17 @@ dialog.sn-modal-dialog::backdrop {
   color: #274469;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
 }
-:root[data-theme]:is([data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) main .chrono-badge:is(.bg-\[\#ff5500\]\/10, .bg-\[\#ff5500\]\/15, .bg-\[\#ff5500\]\/20, [class*="bg-"]) {
-  background-color: rgba(255, 255, 255, 0.94);
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .chrono-badge:is(.bg-\[\#ff5500\]\/10, .bg-\[\#ff5500\]\/15, .bg-\[\#ff5500\]\/20, [class*="bg-"]) {
+  background-color: rgba(255, 255, 255, 0.96);
   border-color: rgba(15, 23, 42, 0.22);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+  text-shadow: none;
 }
-:root[data-theme="glass-clear-milk"] main .chrono-badge:is(.text-\[\#ff5500\], .text-\[\#ff661a\], .text-\[\#ff6e26\], .text-\[\#ff7029\]) {
-  color: #0369a1;
+:root[data-theme="glass-clear-milk"] .chrono-badge:is(.text-\[\#ff5500\], .text-\[\#ff661a\], .text-\[\#ff6e26\], .text-\[\#ff7029\], .text-\[var\(--accent-text\)\]) {
+  color: #075985;
+}
+:root[data-theme="white-ruby"] .chrono-badge:is(.text-\[\#ff5500\], .text-\[\#ff661a\], .text-\[\#ff6e26\], .text-\[\#ff7029\], .text-\[var\(--accent-text\)\]) {
+  color: #9f1239;
 }
 
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.bg-\[\#141d2c\], .bg-\[\#15202d\], .bg-\[\#09111b\], .bg-\[\#0f1926\], .bg-\[\#0c1420\]\/95, .bg-cyan-500\/15, .bg-cyan-950\/20, .bg-cyan-950\/25, .bg-cyan-950\/35, .bg-cyan-950\/40, .bg-cyan-950\/60, .bg-cyan-950\/70, .bg-cyan-950\/75, .bg-cyan-950\/80, .bg-sky-950\/60) {
@@ -815,7 +852,7 @@ dialog.sn-modal-dialog::backdrop {
   color: #075985;
 }
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-cyan-100, .text-cyan-200, .text-cyan-300, .text-cyan-300\/80, .text-cyan-300\/90, .text-cyan-400, .text-cyan-400\/70, .text-cyan-400\/80, .text-sky-300):not(:where(.chrono-dial-face, .chrono-dial-face *)) {
-  color: #0369a1;
+  color: #075985;
 }
 
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .bg-blue-950\/80 {
@@ -841,8 +878,8 @@ dialog.sn-modal-dialog::backdrop {
   border-color: rgba(217, 119, 6, 0.45);
   color: #92400e;
 }
-:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-amber-200, .text-amber-200\/80, .text-amber-300, .text-amber-300\/80, .text-amber-300\/90, .text-amber-400, .text-orange-200, .text-orange-300, .text-orange-400) {
-  color: #b45309;
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-amber-200, .text-amber-200\/80, .text-amber-300, .text-amber-300\/80, .text-amber-300\/90, .text-amber-400, .text-amber-500, .text-yellow-300, .text-yellow-400, .text-yellow-500, .text-orange-200, .text-orange-300, .text-orange-400, .text-orange-500) {
+  color: #92400e;
 }
 
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.bg-\[\#181113\], .bg-\[\#190a10\], .bg-rose-900\/70, .bg-rose-950\/20, .bg-rose-950\/30, .bg-rose-950\/40, .bg-rose-950\/45, .bg-rose-950\/50, .bg-rose-950\/60, .bg-rose-950\/70, .bg-rose-950\/80, .bg-rose-950\/90) {
@@ -850,8 +887,17 @@ dialog.sn-modal-dialog::backdrop {
   border-color: rgba(225, 29, 72, 0.45);
   color: #9f1239;
 }
-:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-rose-100, .text-rose-200, .text-rose-200\/80, .text-rose-300, .text-rose-300\/80, .text-rose-400):not(:where(.bg-rose-600, .bg-rose-600 *)) {
-  color: #be123c;
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-rose-100, .text-rose-200, .text-rose-200\/80, .text-rose-300, .text-rose-300\/80, .text-rose-400, .text-rose-500, .text-red-300, .text-red-400, .text-red-500):not(:where(.bg-rose-600, .bg-rose-600 *)) {
+  color: #9f1239;
+}
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-emerald-500, .text-green-400, .text-green-500, .text-teal-300, .text-teal-400):not(:where(.chrono-dial-face, .chrono-dial-face *)) {
+  color: #065f46;
+}
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-cyan-500, .text-sky-400, .text-sky-500):not(:where(.chrono-dial-face, .chrono-dial-face *)) {
+  color: #075985;
+}
+:root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.text-blue-500, .text-indigo-300, .text-indigo-400, .text-violet-300, .text-violet-400, .text-purple-500) {
+  color: #3730a3;
 }
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) :is(.bg-slate-900\/60, .bg-slate-900\/80, .bg-slate-800\/60, .bg-slate-800\/80) {
   background-color: rgba(226, 232, 240, 0.88);
@@ -992,6 +1038,8 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #a6b7c2;
   --text-placeholder: #90a2ae;
   --accent-text: #34d399;
+  --th-btn-text: #03150d;
+  --surface-btn-primary: linear-gradient(180deg, #34d399 0%, #10b981 62%, #059669 100%);
   --accent-soft-bg: rgba(16, 185, 129, 0.18);
   --accent-soft-border: rgba(52, 211, 153, 0.56);
   --surface-option: #121815;
@@ -1031,6 +1079,7 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #b6aaa4;
   --text-placeholder: #9d908a;
   --accent-text: #ff7a6b;
+  --th-btn-text: #ffffff;
   --accent-soft-bg: rgba(220, 38, 38, 0.22);
   --accent-soft-border: rgba(255, 122, 107, 0.58);
   --surface-option: #160f0f;
@@ -1069,6 +1118,7 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #a6aec9;
   --text-placeholder: #8e97b4;
   --accent-text: #d49eff;
+  --th-btn-text: #ffffff;
   --accent-soft-bg: rgba(147, 51, 234, 0.22);
   --accent-soft-border: rgba(212, 158, 255, 0.58);
   --surface-option: #131522;
@@ -1114,6 +1164,8 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #86efac;
   --text-placeholder: #4ade80;
   --accent-text: #4ade80;
+  --th-btn-text: #001206;
+  --surface-btn-primary: linear-gradient(180deg, #4ade80 0%, #22c55e 62%, #16a34a 100%);
   --accent-soft-bg: rgba(34, 255, 102, 0.16);
   --accent-soft-border: rgba(34, 255, 102, 0.56);
   --surface-option: #020c05;
@@ -1141,7 +1193,8 @@ dialog.sn-modal-dialog::backdrop {
   --surface-nav-pill-active: linear-gradient(105deg, rgba(224, 24, 111, 0.34) 0%, rgba(0, 240, 255, 0.10) 58%, rgba(16, 7, 34, 0.92) 100%);
   --border-nav-pill-active: rgba(255, 106, 173, 0.78);
   --shadow-nav-pill-active: 0 10px 24px -8px rgba(0, 0, 0, 0.9), 0 0 18px -4px rgba(255, 42, 133, 0.40), inset 0 1px 0 rgba(0, 240, 255, 0.28);
-  --surface-btn-primary: linear-gradient(180deg, #f4257f 0%, #e0186f 62%, #b81159 100%);
+  --surface-btn-primary: linear-gradient(180deg, #d91469 0%, #be125a 62%, #9d174d 100%);
+  --th-btn-text: #ffffff;
   --surface-btn-subtle: linear-gradient(180deg, rgba(36, 16, 72, 0.92) 0%, rgba(16, 7, 36, 0.96) 100%);
   --surface-btn-subtle-hover: linear-gradient(180deg, rgba(48, 22, 92, 0.95) 0%, rgba(22, 10, 48, 0.98) 100%);
   --border-subtle: rgba(0, 240, 255, 0.32);
@@ -1187,7 +1240,8 @@ dialog.sn-modal-dialog::backdrop {
   --surface-nav-pill-active: linear-gradient(105deg, rgba(220, 38, 38, 0.36) 0%, rgba(220, 38, 38, 0.14) 55%, rgba(14, 34, 82, 0.92) 100%);
   --border-nav-pill-active: rgba(255, 255, 255, 0.72);
   --shadow-nav-pill-active: 0 10px 24px -8px rgba(0, 0, 0, 0.85), 0 0 18px -4px rgba(220, 38, 38, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32);
-  --surface-btn-primary: linear-gradient(180deg, #ef233c 0%, #dc2626 62%, #b91c1c 100%);
+  --surface-btn-primary: linear-gradient(180deg, #dc2626 0%, #b91c1c 62%, #991b1b 100%);
+  --th-btn-text: #ffffff;
   --surface-btn-subtle: linear-gradient(180deg, rgba(28, 62, 138, 0.92) 0%, rgba(14, 30, 72, 0.96) 100%);
   --surface-btn-subtle-hover: linear-gradient(180deg, rgba(38, 78, 165, 0.95) 0%, rgba(18, 40, 92, 0.98) 100%);
   --border-subtle: rgba(147, 197, 253, 0.32);
@@ -1200,9 +1254,9 @@ dialog.sn-modal-dialog::backdrop {
   --text-secondary: #dbeafe;
   --text-muted: #b0c9f0;
   --text-placeholder: #93b4e5;
-  --accent-text: #ff7077;
+  --accent-text: #ff999e;
   --accent-soft-bg: rgba(220, 38, 38, 0.24);
-  --accent-soft-border: rgba(255, 112, 119, 0.62);
+  --accent-soft-border: rgba(255, 153, 158, 0.62);
   --surface-option: #0d1e46;
   --text-option: #f8fafc;
   --scrollbar-thumb: rgba(248, 113, 113, 0.42);
@@ -1249,6 +1303,7 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #b0bac9;
   --text-placeholder: #94a3b8;
   --accent-text: #ffffff;
+  --th-btn-text: #050507;
   --accent-soft-bg: rgba(255, 255, 255, 0.14);
   --accent-soft-border: rgba(255, 255, 255, 0.56);
   --surface-option: #0a0a0f;
@@ -1277,7 +1332,8 @@ dialog.sn-modal-dialog::backdrop {
   --surface-nav-pill-active: linear-gradient(105deg, rgba(224, 18, 61, 0.34) 0%, rgba(0, 229, 255, 0.10) 56%, rgba(12, 12, 22, 0.94) 100%);
   --border-nav-pill-active: rgba(255, 92, 124, 0.80);
   --shadow-nav-pill-active: -1px -1px 0 rgba(0, 229, 255, 0.45), 1px 1px 0 rgba(255, 23, 68, 0.55), 0 10px 24px -8px rgba(0, 0, 0, 0.92);
-  --surface-btn-primary: linear-gradient(180deg, #f41946 0%, #e0123d 62%, #b80d31 100%);
+  --surface-btn-primary: linear-gradient(180deg, #d4113b 0%, #be123c 62%, #9f1239 100%);
+  --th-btn-text: #ffffff;
   --surface-btn-subtle: linear-gradient(180deg, rgba(34, 18, 36, 0.92) 0%, rgba(14, 14, 24, 0.96) 100%);
   --surface-btn-subtle-hover: linear-gradient(180deg, rgba(48, 24, 48, 0.95) 0%, rgba(20, 20, 34, 0.98) 100%);
   --border-subtle: rgba(0, 229, 255, 0.30);
@@ -1339,6 +1395,7 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #d1b6a2;
   --text-placeholder: #b69a87;
   --accent-text: #f7d56b;
+  --th-btn-text: #140505;
   --accent-soft-bg: rgba(212, 175, 55, 0.22);
   --accent-soft-border: rgba(247, 213, 107, 0.64);
   --surface-option: #26080b;
@@ -1381,6 +1438,8 @@ dialog.sn-modal-dialog::backdrop {
   --text-muted: #93c8e6;
   --text-placeholder: #7bb4d4;
   --accent-text: #5ceeff;
+  --th-btn-text: #021220;
+  --surface-btn-primary: linear-gradient(180deg, #5ceeff 0%, #00e5ff 62%, #00b8d4 100%);
   --accent-soft-bg: rgba(0, 229, 255, 0.18);
   --accent-soft-border: rgba(92, 238, 255, 0.60);
   --surface-option: #041626;
@@ -1409,7 +1468,8 @@ dialog.sn-modal-dialog::backdrop {
   --surface-nav-pill-active: linear-gradient(105deg, rgba(220, 38, 38, 0.30) 0%, rgba(56, 189, 248, 0.12) 56%, rgba(24, 18, 22, 0.92) 100%);
   --border-nav-pill-active: rgba(255, 138, 138, 0.72);
   --shadow-nav-pill-active: 0 10px 24px -8px rgba(0, 0, 0, 0.9), 0 0 18px -4px rgba(56, 189, 248, 0.32), inset 0 1px 0 rgba(229, 190, 101, 0.30);
-  --surface-btn-primary: linear-gradient(180deg, #ef4444 0%, #dc2626 62%, #b91c1c 100%);
+  --surface-btn-primary: linear-gradient(180deg, #dc2626 0%, #b91c1c 62%, #991b1b 100%);
+  --th-btn-text: #ffffff;
   --surface-btn-subtle: linear-gradient(180deg, rgba(48, 32, 34, 0.92) 0%, rgba(22, 18, 22, 0.96) 100%);
   --surface-btn-subtle-hover: linear-gradient(180deg, rgba(64, 42, 44, 0.95) 0%, rgba(28, 22, 28, 0.98) 100%);
   --border-subtle: rgba(212, 175, 55, 0.38);
@@ -1688,9 +1748,9 @@ dialog.sn-modal-dialog::backdrop {
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .safety-chip-inline[data-chip-tone="keep"] { color: #1e40af; }
 
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .safety-restore-btn {
-  background-color: #fff1f2;
-  border-color: rgba(var(--th-accent-rgb), 0.65);
-  color: var(--th-accent);
+  background-color: #ffffff;
+  border-color: var(--accent-soft-border);
+  color: var(--accent-text);
 }
 :root:is([data-theme="white-ruby"], [data-theme="glass-clear-milk"], [data-theme="glass-mica-milk"]) .safety-restore-btn:hover:not(:disabled) {
   background-color: var(--th-accent);

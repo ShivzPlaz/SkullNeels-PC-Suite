@@ -308,13 +308,14 @@ test('Phase 2 Diagnostics: redacts IPv4/IPv6, userinfo, tokens, emails, hostname
     'Auth Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig',
     'CLI --token=tok_abc123456 apiKey=key_987654 password=MyPassword!1',
     'Mail user.test@example.org',
-    `Host ${host}`,
+    `Host ${host} and RIG-DIAG-99`,
     'Private DoH https://my-doh.private.example/secret-tok-999/dns-query',
     'Public DoH https://cloudflare-dns.com/dns-query'
   ].join('\n');
 
   const out = diagnosticsExport.sanitizeDiagnosticText(sample, {
-    knownPublicIps: ['203.0.113.42', '2001:db8::dead:beef']
+    knownPublicIps: ['203.0.113.42', '2001:db8::dead:beef'],
+    extraHostnames: ['RIG-DIAG-99']
   });
   assert.doesNotMatch(out, /203\.0\.113\.42/);
   assert.doesNotMatch(out, /2001:db8::dead:beef/i);
@@ -324,7 +325,8 @@ test('Phase 2 Diagnostics: redacts IPv4/IPv6, userinfo, tokens, emails, hostname
   assert.doesNotMatch(out, /key_987654/);
   assert.doesNotMatch(out, /MyPassword!1/);
   assert.doesNotMatch(out, /user\.test@example\.org/);
-  if (host && host.length >= 3) {
+  assert.doesNotMatch(out, /RIG-DIAG-99/i);
+  if (host && host.length >= 3 && host.toLowerCase() !== 'localhost') {
     assert.ok(!out.toLowerCase().includes(host.toLowerCase()), 'hostname must be redacted');
   }
   assert.doesNotMatch(out, /secret-tok-999/);

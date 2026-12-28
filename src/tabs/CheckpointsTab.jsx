@@ -104,10 +104,12 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
     loadCrashLog();
   }, []);
 
+  const revertAllHandlerRef = useRef(null);
+
   useEffect(() => {
     if (autoPromptRevertAllSeq > 0 && autoPromptRevertAllSeq !== lastHandledRevertSeqRef.current) {
       lastHandledRevertSeqRef.current = autoPromptRevertAllSeq;
-      handleRequestRevertAll();
+      revertAllHandlerRef.current?.();
     }
   }, [autoPromptRevertAllSeq]);
 
@@ -260,6 +262,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
       setIsPreparingRollback(false);
     }
   };
+  revertAllHandlerRef.current = handleRequestRevertAll;
 
   const handleConfirmRevertAll = async () => {
     if (!revertPlan || !Array.isArray(revertPlan.plan) || revertPlan.plan.length === 0) return;

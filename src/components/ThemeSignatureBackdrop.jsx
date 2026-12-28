@@ -250,13 +250,13 @@ export default React.memo(function ThemeSignatureBackdrop() {
         ) : null}
       </div>
 
-      {/* Layer 2b: Ultra-subtle edge AO vignette (keeps all 4 corners bright & alive) */}
+      {/* Layer 2b: Gentle top-header legibility scrim + subtle edge AO vignette */}
       <div
         className="sn-optical-ao-vignette absolute inset-0"
         style={{
           background: collectorCfg.isLight
-            ? 'radial-gradient(ellipse 92% 90% at 50% 50%, transparent 66%, rgba(15, 23, 42, 0.08) 100%)'
-            : 'radial-gradient(ellipse 92% 90% at 50% 50%, transparent 64%, rgba(2, 4, 10, 0.24) 100%)'
+            ? 'linear-gradient(180deg, rgba(248, 251, 255, 0.34) 0%, transparent 24%), radial-gradient(ellipse 92% 90% at 50% 50%, transparent 66%, rgba(15, 23, 42, 0.08) 100%)'
+            : 'linear-gradient(180deg, rgba(4, 6, 12, 0.44) 0%, rgba(4, 6, 12, 0.14) 20%, transparent 34%), radial-gradient(ellipse 92% 90% at 50% 50%, transparent 64%, rgba(2, 4, 10, 0.24) 100%)'
         }}
       />
 

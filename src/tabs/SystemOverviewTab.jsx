@@ -15,6 +15,7 @@ import { useSafetyAndRig } from '../hooks/useSafetyAndRig';
 import { getTabCache, patchTabCache } from '../utils/tabDataCache';
 import HealthWizardCard from '../components/overview/HealthWizardCard';
 import FirstRunWizardModal from '../components/FirstRunWizardModal';
+import LiveVramReadout from '../components/LiveVramReadout';
 
 const HardwareHealthCards = lazy(() => import('../components/overview/HardwareHealthCards'));
 const DecisionsTriagePanel = lazy(() => import('../components/overview/DecisionsTriagePanel'));
@@ -849,6 +850,7 @@ export default function SystemOverviewTab({
                     ? `${primaryGpu.vendor}${primaryGpu.isDiscrete ? ' (Discrete)' : primaryGpu.isIntegrated ? ' (Integrated)' : ''}${primaryGpu.driverVersion ? ` • Drv ${primaryGpu.driverVersion}` : ''}${secondaryGpu ? ` + ${secondaryGpu.name}` : ''}`
                     : 'Querying WMI VideoController...'}
                 </div>
+                <LiveVramReadout variant="line" />
               </div>
 
               <div className="chrono-well rounded-xl p-4 space-y-1.5">

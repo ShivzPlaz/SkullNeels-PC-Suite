@@ -24,6 +24,19 @@ const SECTION_DEFAULT_SUBTAB = {
   all: 'wifi'
 };
 
+const ALLOWED_BY_MODE = {
+  storage: ['visualizer', 'captures', 'largefiles', 'duplicates', 'shortcuts'],
+  apps: ['automation', 'scheduler'],
+  wifi: ['wifi'],
+  all: ['wifi', 'visualizer', 'captures', 'shortcuts', 'largefiles', 'duplicates', 'automation', 'scheduler']
+};
+
+function resolveValidSubTab(sectionMode, candidate) {
+  const allowed = ALLOWED_BY_MODE[sectionMode] || ALLOWED_BY_MODE.all;
+  if (candidate && allowed.includes(candidate)) return candidate;
+  return SECTION_DEFAULT_SUBTAB[sectionMode] || 'wifi';
+}
+
 export default function AdvancedToolsTab({
   onLog,
   isAdmin,
@@ -34,21 +47,10 @@ export default function AdvancedToolsTab({
 }) {
   const { runActionModal, showToast } = useActionModal();
   const { resolveSafety } = useSafetyAndRig();
-  const resolveValidSubTab = (candidate) => {
-    const allowedByMode = {
-      storage: ['visualizer', 'captures', 'largefiles', 'duplicates', 'shortcuts'],
-      apps: ['automation', 'scheduler'],
-      wifi: ['wifi'],
-      all: ['wifi', 'visualizer', 'captures', 'shortcuts', 'largefiles', 'duplicates', 'automation', 'scheduler']
-    };
-    const allowed = allowedByMode[sectionMode] || allowedByMode.all;
-    if (candidate && allowed.includes(candidate)) return candidate;
-    return SECTION_DEFAULT_SUBTAB[sectionMode] || 'wifi';
-  };
-  const [activeSubTab, setActiveSubTab] = useState(() => resolveValidSubTab(initialSubTab));
+  const [activeSubTab, setActiveSubTab] = useState(() => resolveValidSubTab(sectionMode, initialSubTab));
 
   useEffect(() => {
-    setActiveSubTab(resolveValidSubTab(initialSubTab));
+    setActiveSubTab(resolveValidSubTab(sectionMode, initialSubTab));
   }, [sectionMode, initialSubTab, subTabKey]);
 
   // Wi-Fi state (keys are never fetched in bulk; only on explicit user click per SSID)
@@ -69,10 +71,13 @@ export default function AdvancedToolsTab({
   const storage = useStorageTools({ sectionMode, onLog, isAdmin, runActionModal, showToast });
   const scheduler = useSchedulerTool({ onLog, isAdmin, showToast });
 
+  const schedulerLoadRef = useRef(scheduler.loadScheduler);
+  schedulerLoadRef.current = scheduler.loadScheduler;
+
   useEffect(() => {
     if (sectionMode === 'all' || sectionMode === 'wifi') loadWifi(false);
     if (sectionMode === 'all' || sectionMode === 'apps') {
-      scheduler.loadScheduler();
+      schedulerLoadRef.current?.();
     }
   }, [sectionMode]);
 
