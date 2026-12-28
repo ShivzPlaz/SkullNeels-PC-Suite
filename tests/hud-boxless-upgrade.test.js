@@ -711,6 +711,7 @@ test('HUD Stale Helper Notice & Live Trend Charts: fgUnavailable, missing stamp,
   // 2. LiveHardwareMonitor.getLatest() exposes binary status even BEFORE first HW| line arrives
   const mon = new hardware.LiveHardwareMonitor();
   const initialLatest = mon.getLatest();
+  assert.equal(initialLatest.fgUnavailable, true);
   assert.equal(initialLatest.telemetryBinaryStale, true);
   assert.equal(initialLatest.telemetryBinaryReason, 'source_hash_mismatch');
   assert.equal(initialLatest.telemetryBinaryValid, true);
@@ -792,12 +793,23 @@ test('HUD Stale Helper Notice & Live Trend Charts: fgUnavailable, missing stamp,
   assert.equal(sb.map.get('dFgStatus').textContent, 'FG: Unavailable (helper missing)');
   assert.equal(sb.map.get('dAdvTitle').textContent, 'Telemetry helper unavailable');
 
-  // 7. HudStyleGallery subscribes to live onHardwareStats and handles all fallback notices
+  // 7. Shared TelemetryFallbackNotice handles all fallback states and is wired into HudStyleGallery and FrameTimeAnalyticsCard
+  const noticeSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'gaming', 'TelemetryFallbackNotice.jsx'), 'utf8');
+  assert.match(noticeSrc, /stale-telemetry-notice/);
+  assert.match(noticeSrc, /telemetryBinaryValid === false/);
+  assert.match(noticeSrc, /missing_source_stamp/);
+
   const gallerySrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'gaming', 'HudStyleGallery.jsx'), 'utf8');
-  assert.match(gallerySrc, /stale-telemetry-notice/);
-  assert.match(gallerySrc, /telemetryBinaryValid === false/);
-  assert.match(gallerySrc, /missing_source_stamp/);
+  assert.match(gallerySrc, /<TelemetryFallbackNotice/);
   assert.match(gallerySrc, /onHardwareStats/);
   assert.match(gallerySrc, /<LiveTelemetryTrendCharts/);
+
+  const ftSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'optimizer', 'FrameTimeAnalyticsCard.jsx'), 'utf8');
+  assert.match(ftSrc, /<TelemetryFallbackNotice/);
+  assert.match(ftSrc, /onHardwareStats/);
+
+  const routesSrc = fs.readFileSync(path.join(ROOT, 'electron', 'ipc-extended-routes.js'), 'utf8');
+  assert.match(routesSrc, /telemetryBinaryValid:/);
+  assert.match(routesSrc, /missing_source_stamp/);
 });
 

@@ -442,16 +442,21 @@ function registerExtendedIpcRoutes({
             warnings.push('Windows Update has a pending reboot that may interrupt background drivers.');
           }
         }
-        let binStatus = { stale: false };
+        let binStatus = { valid: true, stale: false, reason: 'ok' };
         if (typeof telemetryService?.getBinaryStatus === 'function') {
-          binStatus = telemetryService.getBinaryStatus();
-          if (binStatus?.stale) {
+          binStatus = telemetryService.getBinaryStatus() || binStatus;
+          if (binStatus.valid === false) {
+            warnings.push('Native telemetry helper missing or failed SHA-256 verification (run npm run build:native on Windows x64).');
+          } else if (binStatus.reason === 'missing_source_stamp') {
+            warnings.push('Telemetry helper source stamp missing (run npm run build:native on Windows x64) for live Frame Gen.');
+          } else if (binStatus.stale) {
             warnings.push('Telemetry helper needs rebuild (npm run build:native on Windows x64) for live Frame Gen.');
           }
         }
+        const helperIssue = binStatus.valid === false || Boolean(binStatus.stale);
         const gpuDriverLabel = hw.gpuName
-          ? (binStatus?.stale ? `${hw.gpuName} (Helper stale)` : hw.gpuName)
-          : (binStatus?.stale ? 'Helper stale' : 'User-Mode OK');
+          ? (helperIssue ? `${hw.gpuName} (${binStatus.valid === false ? 'Helper missing' : 'Helper stale'})` : hw.gpuName)
+          : (binStatus.valid === false ? 'Helper missing' : (binStatus.stale ? 'Helper stale' : 'User-Mode OK'));
         return {
           ok: true,
           status: warnings.length > 0 ? 'warning' : 'ok',
@@ -459,7 +464,9 @@ function registerExtendedIpcRoutes({
           totalRamGb,
           gpuDriverLabel,
           rebootPending: Boolean(wuLock?.rebootPending),
-          telemetryBinaryStale: Boolean(binStatus?.stale),
+          telemetryBinaryValid: binStatus.valid !== false,
+          telemetryBinaryStale: Boolean(binStatus.stale),
+          telemetryBinaryReason: helperIssue ? String(binStatus.reason || '') : '',
           warnings,
           summary: warnings.length === 0
             ? `${freeRamGb.toFixed(1)} GB RAM free, thermals nominal, no pending reboot flags.`

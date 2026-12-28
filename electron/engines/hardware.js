@@ -267,8 +267,8 @@ class LiveHardwareMonitor extends EventEmitter {
 
     const hasPlaceholderRendered = (fps !== null && (!Number.isFinite(rawRenderedFps) || rawRenderedFps <= 0) && !frameGenActive);
     const fgUnavailable = Boolean(
-      (fps !== null && (telemetryBinaryStale || !telemetryBinaryValid) && hasPlaceholderRendered) ||
-      (!telemetryBinaryValid && fps === null)
+      (telemetryBinaryStale || !telemetryBinaryValid) &&
+      (hasPlaceholderRendered || fps === null)
     );
 
     this.current = {
@@ -397,8 +397,7 @@ class LiveHardwareMonitor extends EventEmitter {
     const hasPlaceholderRendered = (this.current.fps !== null && this.current.renderedFps === null && !this.current.frameGenActive);
     const fgUnavailable = Boolean(
       this.current.fgUnavailable ||
-      (this.current.fps !== null && (telemetryBinaryStale || !telemetryBinaryValid) && hasPlaceholderRendered) ||
-      (!telemetryBinaryValid && this.current.fps === null)
+      ((telemetryBinaryStale || !telemetryBinaryValid) && (hasPlaceholderRendered || this.current.fps === null))
     );
     return {
       ...this.current,

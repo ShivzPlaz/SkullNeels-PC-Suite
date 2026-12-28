@@ -10,6 +10,7 @@ import {
 import Icon3D from '../Icon3D';
 import { useActionModal } from '../../context/ActionModalContext';
 import { useTheme } from '../../context/ThemeContext';
+import TelemetryFallbackNotice from '../gaming/TelemetryFallbackNotice';
 
 function getSmoothnessTone(grade) {
   if (!grade) return 'info';
@@ -28,6 +29,7 @@ export default function FrameTimeAnalyticsCard({ onLog }) {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [showThermal, setShowThermal] = useState(true);
+  const [hwStats, setHwStats] = useState(null);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -42,6 +44,20 @@ export default function FrameTimeAnalyticsCard({ onLog }) {
   useEffect(() => {
     loadSession();
   }, [loadSession]);
+
+  useEffect(() => {
+    let active = true;
+    window.electronAPI?.getHardwareStats?.().then((hw) => {
+      if (active && hw) setHwStats(hw);
+    }).catch(() => {});
+    const unsub = window.electronAPI?.onHardwareStats?.((hw) => {
+      if (active && hw) setHwStats(hw);
+    });
+    return () => {
+      active = false;
+      if (typeof unsub === 'function') unsub();
+    };
+  }, []);
 
   const handleReset = async () => {
     await window.electronAPI?.resetFrameTimeSession?.();
@@ -197,6 +213,8 @@ export default function FrameTimeAnalyticsCard({ onLog }) {
           </button>
         </div>
       </div>
+
+      <TelemetryFallbackNotice hwStats={hwStats} />
 
       {/* KPI Strip (Frame Pacing + Thermal Throttling) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-7 gap-2.5 font-mono">
