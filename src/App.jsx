@@ -210,7 +210,7 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
       cleaner: ['cleaner', 'general'],
       general: ['cleaner', 'general'],
       system: ['cleaner', 'system'],
-      browser: ['cleaner', 'browser'],
+      browser: ['browsers', 'cache'],
       storage: ['storage', 'visualizer'],
       visualizer: ['storage', 'visualizer'],
       captures: ['storage', 'captures'],
@@ -223,16 +223,20 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
       services: ['optimizer', 'services'],
       debloaters: ['optimizer', 'debloaters'],
       debloat: ['optimizer', 'debloaters'],
-      browsers: ['browsers', null],
-      'browser-optimizer': ['browsers', null],
-      gaming: ['gaming', 'ultra'],
-      'gaming-hub': ['gaming', 'ultra'],
-      ultra: ['gaming', 'ultra'],
+      browsers: ['browsers', 'optimizer'],
+      'browser-optimizer': ['browsers', 'optimizer'],
+      gaming: ['gaming', 'launchpad'],
+      'gaming-hub': ['gaming', 'launchpad'],
+      launchpad: ['gaming', 'launchpad'],
+      ultra: ['gaming', 'launchpad'],
       hudstyles: ['gaming', 'hudstyles'],
       hud: ['gaming', 'hudstyles'],
       profiles: ['gaming', 'profiles'],
-      framepacing: ['gaming', 'framepacing'],
-      benchmark: ['gaming', 'benchmark'],
+      workprofiles: ['gaming', 'profiles'],
+      framepacing: ['gaming', 'diagnostics'],
+      latency: ['gaming', 'diagnostics'],
+      history: ['gaming', 'history'],
+      benchmark: ['gaming', 'history'],
       appstore: ['appstore', 'browse'],
       browse: ['appstore', 'browse'],
       installed: ['appstore', 'uninstall'],
@@ -242,8 +246,9 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
       tools: ['appstore', 'uninstall'],
       updates: ['appstore', 'updates'],
       winget: ['appstore', 'updates'],
-      apps: ['apps', 'extensions'],
-      extensions: ['apps', 'extensions'],
+      apps: ['apps', 'automation'],
+      automation: ['apps', 'automation'],
+      extensions: ['browsers', 'extensions'],
       scheduler: ['apps', 'scheduler'],
       'tools:scheduler': ['apps', 'scheduler'],
       network: ['network', 'sockets'],
@@ -270,8 +275,12 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
     } else {
       resolvedTab = tabOrAlias || 'overview';
     }
+    let nextSub = explicitSubTab ?? defaultSub;
+    if (resolvedTab === 'cleaner' && nextSub === 'browser') {
+      resolvedTab = 'browsers';
+      nextSub = 'cache';
+    }
     setActiveTab(resolvedTab);
-    const nextSub = explicitSubTab ?? defaultSub;
     if (nextSub !== null && nextSub !== undefined) {
       setSubTabNav((prev) => ({ target: nextSub, seq: prev.seq + 1 }));
     }
@@ -1211,6 +1220,8 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
                 {activeTab === 'browsers' && (
                   <BrowsersTab
                     onLog={addLog}
+                    isAdmin={isAdmin}
+                    onRestartAdmin={handleRestartAdmin}
                     initialSubTab={subTabNav.target || 'optimizer'}
                     subTabKey={subTabNav.seq}
                   />

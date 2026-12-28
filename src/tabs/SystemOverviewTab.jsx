@@ -76,8 +76,6 @@ export default function SystemOverviewTab({
   const [isQuickCleaning, setIsQuickCleaning] = useState(false);
   const [quickCleanBadge, setQuickCleanBadge] = useState(null);
   const [isTogglingGaming, setIsTogglingGaming] = useState(false);
-  const [isRevertingDns, setIsRevertingDns] = useState(false);
-  const [dnsBadge, setDnsBadge] = useState(null);
   const [isRefreshingRig, setIsRefreshingRig] = useState(false);
   const [includePublicIpInDiag, setIncludePublicIpInDiag] = useState(false);
   const [isExportingDiag, setIsExportingDiag] = useState(false);
@@ -307,45 +305,6 @@ export default function SystemOverviewTab({
     }
   };
 
-  const handleQuickRevertDns = async () => {
-    if (isRevertingDns) return;
-    const activeAdp = adapters.length > 0 ? adapters[0].Name : 'Ethernet';
-    setIsRevertingDns(true);
-    setQuickStage({
-      actionType: 'dns',
-      metricValue: 100,
-      metricUnit: '%',
-      metricLabel: 'DNS Revert',
-      metricDecimals: 0,
-      statusLabel: `Restoring DHCP DNS on ${activeAdp}...`
-    });
-    onLog?.({
-      title: 'Reverting DNS to DHCP',
-      type: 'info',
-      message: `Resetting adapter "${activeAdp}" back to router automatic DHCP DNS...`
-    });
-
-    try {
-      const res = await window.electronAPI?.revertToDefaultDns?.(activeAdp);
-      if (res?.success) {
-        setDnsBadge('DHCP RESTORED');
-        const msg = `Restored automatic router DHCP DNS on "${activeAdp}" and flushed resolver cache.`;
-        showToast?.({ title: 'DNS Reverted to DHCP', message: msg, type: 'success', statusLabel: 'REVERTED' });
-        onLog?.({ title: 'DNS Reverted to DHCP', type: 'success', message: msg });
-        setTimeout(() => setDnsBadge(null), 3500);
-      } else {
-        const err = res?.error || 'Administrator privileges required to reset network adapter DNS.';
-        showToast?.({ title: 'DNS Reset Failed', message: err, type: 'error', requiresAdmin: true, statusLabel: 'ADMIN REQUIRED' });
-        onLog?.({ title: 'DNS Reset Failed', type: 'error', message: err });
-      }
-    } catch (e) {
-      showToast?.({ title: 'DNS Reset Error', message: e.message, type: 'error', requiresAdmin: true, statusLabel: 'FAILED' });
-      onLog?.({ title: 'DNS Reset Error', type: 'error', message: e.message });
-    } finally {
-      setIsRevertingDns(false);
-    }
-  };
-
   const handleRefreshRig = async () => {
     if (isRefreshingRig) return;
     setIsRefreshingRig(true);
@@ -487,9 +446,9 @@ export default function SystemOverviewTab({
 
           {/* Live 3D Action Stage (Mounted only during active quick actions + settle) */}
           <ActionStageHost
-            active={isFlushingRam || isQuickCleaning || isTogglingGaming || isRevertingDns}
+            active={isFlushingRam || isQuickCleaning || isTogglingGaming}
             actionType={quickStage.actionType}
-            progressPct={(isFlushingRam || isQuickCleaning || isTogglingGaming || isRevertingDns) ? 68 : 100}
+            progressPct={(isFlushingRam || isQuickCleaning || isTogglingGaming) ? 68 : 100}
             metricValue={quickStage.metricValue}
             metricUnit={quickStage.metricUnit}
             metricLabel={quickStage.metricLabel}
@@ -498,8 +457,8 @@ export default function SystemOverviewTab({
             compact
           />
 
-          {/* 4 Studio Quick Action Pads */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+          {/* 3 Top Quick Action Shortcuts */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-5">
             <button
               type="button"
               onClick={handleQuickCleanCache}
@@ -551,30 +510,6 @@ export default function SystemOverviewTab({
                 </div>
               </div>
               <div className={`absolute bottom-0 inset-x-4 h-[2px] bg-gradient-to-r from-transparent ${gamingStatus.active ? 'via-[var(--th-accent)]' : 'via-[rgba(var(--th-accent-rgb),0.75)]'} to-transparent`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleQuickRevertDns}
-              disabled={isRevertingDns}
-              className="glass-action-tile glass-action-cyan rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-center text-center space-y-3 cursor-pointer group overflow-hidden"
-            >
-              <div className="w-11 h-11 flex items-center justify-center">
-                {isRevertingDns ? (
-                  <Loader2 className="w-7 h-7 animate-spin text-cyan-300" />
-                ) : (
-                  <Icon3D name="dns" size={34} className="group-hover:scale-110 transition-transform" />
-                )}
-              </div>
-              <div className="space-y-0.5 w-full min-w-0">
-                <div className="text-[13px] font-extrabold tracking-[0.11em] text-white uppercase leading-snug">
-                  {isRevertingDns ? 'RESETTING...' : dnsBadge ? dnsBadge : 'REVERT DNS'}
-                </div>
-                <div className="text-[11px] font-mono text-slate-300/90 leading-snug truncate w-full">
-                  {adapters[0]?.Name || 'Adapter'} DHCP Reset
-                </div>
-              </div>
-              <div className="absolute bottom-0 inset-x-4 h-[2px] bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
             </button>
 
             <button

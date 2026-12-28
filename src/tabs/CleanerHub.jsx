@@ -3,12 +3,10 @@ import SubTabBar from '../components/SubTabBar';
 import Icon3D from '../components/Icon3D';
 import GeneralCleanTab from './GeneralCleanTab';
 import SystemCleanTab from './SystemCleanTab';
-import BrowserCleanTab from './BrowserCleanTab';
 
 const CLEANER_TABS = [
   { id: 'general', label: 'Quick & Temp Clean', icon: 'general' },
-  { id: 'system', label: 'Windows System Clean', icon: 'system' },
-  { id: 'browser', label: 'Browser Cache Purge', icon: 'browser' }
+  { id: 'system', label: 'Windows System Clean', icon: 'system' }
 ];
 
 const VALID_CLEANER_TABS = new Set(CLEANER_TABS.map((t) => t.id));
@@ -32,14 +30,14 @@ export default function CleanerHub({ onLog, isAdmin, onRestartAdmin, initialSubT
           <div>
             <div className="flex items-center space-x-2">
               <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
-                System & Browser Cleanup
+                System Cleanup
               </h2>
               <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
                 PRECISION PURGE
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Unified lock-safe junk sweeper, deep Windows OS update/WinSxS cleaner, and browser cache purge.
+              Unified lock-safe junk sweeper and deep Windows OS update/WinSxS cleaner. Browser Cache Purge now lives inside Browsers.
             </p>
           </div>
         </div>
@@ -49,12 +47,11 @@ export default function CleanerHub({ onLog, isAdmin, onRestartAdmin, initialSubT
         tabs={CLEANER_TABS}
         activeId={subTab}
         onChange={setSubTab}
-        ariaLabel="System and browser cleanup views"
+        ariaLabel="System cleanup views"
       />
 
       {subTab === 'general' && <GeneralCleanTab embedded onLog={onLog} isAdmin={isAdmin} onRestartAdmin={onRestartAdmin} />}
       {subTab === 'system' && <SystemCleanTab embedded onLog={onLog} isAdmin={isAdmin} onRestartAdmin={onRestartAdmin} />}
-      {subTab === 'browser' && <BrowserCleanTab embedded onLog={onLog} isAdmin={isAdmin} onRestartAdmin={onRestartAdmin} />}
     </div>
   );
 }

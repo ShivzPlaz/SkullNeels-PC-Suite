@@ -13,18 +13,27 @@ const SessionHistoryCard = lazy(() => import('../components/gaming/SessionHistor
 const WorkProfilesPanel = lazy(() => import('../components/profiles/WorkProfilesPanel'));
 
 const GAMING_SUBTABS = [
-  { id: 'launchpad', label: 'Pre-Game Launchpad', icon: 'launchpad', badge: 'FLAGSHIP' },
-  { id: 'ultra', label: 'Gaming Ultra Mode', icon: 'ultra_bolt', badge: 'BOOST' },
-  { id: 'hudstyles', label: 'In-Game HUD & Overlay', icon: 'rig_studio_3d', badge: 'STUDIO' },
-  { id: 'framepacing', label: 'Frame Pacing & Lows', icon: 'frame_pacing', badge: '1% LOW' },
-  { id: 'profiles', label: 'Game Profiles & Auto-Switch', icon: 'game_profiles', badge: 'EXE' },
-  { id: 'latency', label: 'Latency Checklist', icon: 'latency_gauge', badge: 'READ-ONLY' },
-  { id: 'history', label: 'Session History', icon: 'session_history', badge: 'DIGESTS' },
-  { id: 'workprofiles', label: 'Work Profiles', icon: 'work_focus', badge: 'FOCUS' },
-  { id: 'benchmark', label: 'Rig Benchmark', icon: 'rig_benchmark', badge: 'BEFORE/AFTER' }
+  { id: 'launchpad', label: 'Launchpad & Boost', icon: 'launchpad', badge: 'FLAGSHIP' },
+  { id: 'hudstyles', label: 'HUD & Overlay', icon: 'rig_studio_3d', badge: 'STUDIO' },
+  { id: 'profiles', label: 'Profiles & Focus', icon: 'game_profiles', badge: 'AUTO' },
+  { id: 'diagnostics', label: 'Frame Pacing & Latency', icon: 'frame_pacing', badge: '1% LOW' },
+  { id: 'history', label: 'History & Benchmark', icon: 'session_history', badge: 'COMPARE' }
 ];
 
+const GAMING_SUBTAB_ALIASES = {
+  ultra: 'launchpad',
+  workprofiles: 'profiles',
+  framepacing: 'diagnostics',
+  latency: 'diagnostics',
+  benchmark: 'history'
+};
+
 const VALID_GAMING_SUBTABS = new Set(GAMING_SUBTABS.map((t) => t.id));
+
+function resolveGamingSubTab(raw) {
+  const mapped = GAMING_SUBTAB_ALIASES[raw] || raw;
+  return VALID_GAMING_SUBTABS.has(mapped) ? mapped : 'launchpad';
+}
 
 function GamingPanelFallback() {
   return (
@@ -41,7 +50,7 @@ function GamingPanelFallback() {
 export default function GamingHubTab({
   onLog,
   isAdmin,
-  initialSubTab = 'ultra',
+  initialSubTab = 'launchpad',
   subTabKey = 0,
   traySettings,
   onUpdateTraySetting,
@@ -50,12 +59,10 @@ export default function GamingHubTab({
   isNetOverlayEnabled = true,
   onToggleNetOverlay
 }) {
-  const [subTab, setSubTab] = useState(VALID_GAMING_SUBTABS.has(initialSubTab) ? initialSubTab : 'launchpad');
+  const [subTab, setSubTab] = useState(() => resolveGamingSubTab(initialSubTab));
 
   useEffect(() => {
-    if (VALID_GAMING_SUBTABS.has(initialSubTab)) {
-      setSubTab(initialSubTab);
-    }
+    setSubTab(resolveGamingSubTab(initialSubTab));
   }, [initialSubTab, subTabKey]);
 
   return (
@@ -69,11 +76,11 @@ export default function GamingHubTab({
                 Gaming Hub, Launchpad &amp; Rig Benchmark
               </h2>
               <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
-                ALL GAMING CONFIGS
+                5 FOCUSED TABS
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Flagship Pre-Game Launchpad with one-click auto-restore, Gaming Ultra Mode, HUD previews, per-game profiles, frame pacing, and rig benchmarks.
+              Pre-Game Launchpad &amp; Gaming Ultra boost, HUD Studio, game &amp; focus profiles, frame pacing &amp; latency checklist, session history &amp; benchmarks.
             </p>
           </div>
         </div>
@@ -86,8 +93,12 @@ export default function GamingHubTab({
         ariaLabel="Gaming Hub sections"
       />
 
-      {subTab === 'launchpad' && <PreGameLaunchpadPanel onLog={onLog} />}
-      {subTab === 'ultra' && <GamingUltraModePanel onLog={onLog} isAdmin={isAdmin} />}
+      {subTab === 'launchpad' && (
+        <div className="space-y-5">
+          <PreGameLaunchpadPanel onLog={onLog} />
+          <GamingUltraModePanel onLog={onLog} isAdmin={isAdmin} />
+        </div>
+      )}
       {subTab === 'hudstyles' && (
         <HudStyleGallery
           onLog={onLog}
@@ -100,24 +111,30 @@ export default function GamingHubTab({
           onToggleNetOverlay={onToggleNetOverlay}
         />
       )}
-      {subTab === 'profiles' && <GameProfilesPanel onLog={onLog} />}
-      {subTab === 'framepacing' && <FrameTimeAnalyticsCard onLog={onLog} />}
-      {subTab === 'latency' && (
-        <Suspense fallback={<GamingPanelFallback />}>
-          <LatencyStackChecklist />
-        </Suspense>
+      {subTab === 'profiles' && (
+        <div className="space-y-5">
+          <GameProfilesPanel onLog={onLog} />
+          <Suspense fallback={<GamingPanelFallback />}>
+            <WorkProfilesPanel onLog={onLog} />
+          </Suspense>
+        </div>
+      )}
+      {subTab === 'diagnostics' && (
+        <div className="space-y-5">
+          <FrameTimeAnalyticsCard onLog={onLog} />
+          <Suspense fallback={<GamingPanelFallback />}>
+            <LatencyStackChecklist />
+          </Suspense>
+        </div>
       )}
       {subTab === 'history' && (
-        <Suspense fallback={<GamingPanelFallback />}>
-          <SessionHistoryCard onLog={onLog} />
-        </Suspense>
+        <div className="space-y-5">
+          <Suspense fallback={<GamingPanelFallback />}>
+            <SessionHistoryCard onLog={onLog} />
+          </Suspense>
+          <RigBenchmarkPanel onLog={onLog} />
+        </div>
       )}
-      {subTab === 'workprofiles' && (
-        <Suspense fallback={<GamingPanelFallback />}>
-          <WorkProfilesPanel onLog={onLog} />
-        </Suspense>
-      )}
-      {subTab === 'benchmark' && <RigBenchmarkPanel onLog={onLog} />}
     </div>
   );
 }

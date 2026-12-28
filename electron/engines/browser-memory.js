@@ -9,18 +9,22 @@ const {
 } = require('./anticheat-guard');
 const { resolveSystemBinary, parseLastJsonPayload } = require('./engine-utils');
 
-function summarizePowerShellError(stderr = '', code = null) {
-  const clean = String(stderr || '')
-    .replace(/\r?\n+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (clean) {
-    const firstSentence = clean.length > 260 ? `${clean.slice(0, 260)}…` : clean;
-    return `Browser memory trim failed: ${firstSentence}`;
+function sanitizeTrimErrorMessage(rawMessage = '', _code = null) {
+  const lower = String(rawMessage || '').toLowerCase();
+  if (lower.includes('timeout') || lower.includes('timed out') || lower.includes('took too long')) {
+    return 'Browser memory trim took too long. Close heavy tabs and try again.';
   }
-  return code !== null && code !== undefined
-    ? `Browser memory trim exited with code ${code}.`
-    : 'Browser memory trim command failed.';
+  if (lower.includes('access is denied') || lower.includes('unauthorized') || lower.includes('privilege') || lower.includes('elevation')) {
+    return 'Permission required to trim this browser window. Close elevated tabs or restart as Administrator.';
+  }
+  if (lower.includes('add-type') || lower.includes('csc') || lower.includes('compiler') || lower.includes('blocked')) {
+    return 'Windows blocked the temporary memory helper. Close protected browser windows and try again.';
+  }
+  return 'Could not free browser memory right now. Close protected or elevated browser windows and try again.';
+}
+
+function summarizePowerShellError(stderr = '', code = null) {
+  return sanitizeTrimErrorMessage(stderr, code);
 }
 
 function runPowerShellStdin(psBin, script, timeoutMs = 15000) {
@@ -41,7 +45,7 @@ function runPowerShellStdin(psBin, script, timeoutMs = 15000) {
     };
     const timer = setTimeout(() => {
       try { child.kill(); } catch {}
-      finish(new Error('Browser memory trim timed out.'));
+      finish(new Error('Browser memory trim took too long. Close heavy tabs and try again.'));
     }, timeoutMs);
     if (child.stdout) {
       child.stdout.on('data', (chunk) => {
@@ -53,7 +57,7 @@ function runPowerShellStdin(psBin, script, timeoutMs = 15000) {
         if (stderr.length < 64 * 1024) stderr += chunk.toString('utf8');
       });
     }
-    child.on('error', (err) => finish(new Error(err?.message || 'Failed to launch PowerShell.')));
+    child.on('error', () => finish(new Error('Could not start the Windows memory helper. Please try again.')));
     child.on('close', (code) => {
       if (code !== 0 && !stdout.trim()) {
         finish(new Error(summarizePowerShellError(stderr, code)));
@@ -63,10 +67,10 @@ function runPowerShellStdin(psBin, script, timeoutMs = 15000) {
     });
     try {
       const normalized = String(script || '').replace(/\r?\n/g, '\r\n');
-      child.stdin.write(`${normalized}\r\n`);
+      child.stdin.write(`${normalized}\r\n\r\n`);
       child.stdin.end();
-    } catch (err) {
-      finish(new Error(err?.message || 'Failed to send browser memory trim script to PowerShell.'));
+    } catch {
+      finish(new Error('Could not send the memory trim request. Please try again.'));
     }
   });
 }
@@ -269,29 +273,33 @@ public static class SnBrowserMemTrim {
 
   return [
     "$ErrorActionPreference = 'SilentlyContinue'",
-    `$targetPids = @(${pidLiteral})`,
-    `$protectFg = $${protectFg ? 'true' : 'false'}`,
-    `$selfPid = ${selfPid}`,
-    `$acProcPat = '${procPatLiteral}'`,
-    `$acPathPat = '${pathPatLiteral}'`,
-    "$allowedExePat = '^(?:chrome|msedge|brave|vivaldi|opera|arc|firefox|waterfox|librewolf|zen)$'",
-    `$src = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${csB64}'))`,
-    'if (-not ([System.Management.Automation.PSTypeName]"SnBrowserMemTrim").Type) { Add-Type -TypeDefinition $src -ErrorAction Stop | Out-Null }',
-    '$fgPid = if ($protectFg) { [SnBrowserMemTrim]::GetForegroundPid() } else { 0 }',
-    '$trimmedPids = New-Object System.Collections.Generic.List[int]',
-    '$skipped = New-Object System.Collections.Generic.List[object]',
-    'foreach ($pidVal in $targetPids) {',
-    '  $pidInt = [int]$pidVal',
-    "  if ($pidInt -le 4 -or $pidInt -eq $selfPid -or $pidInt -eq $PID) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'system_or_self' }); continue }",
-    "  if ($protectFg -and $fgPid -ne 0 -and $pidInt -eq [int]$fgPid) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'foreground_active' }); continue }",
-    '  $exePath = [SnBrowserMemTrim]::QueryExePath($pidInt)',
-    "  if ([string]::IsNullOrWhiteSpace($exePath)) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'access_denied_or_exited' }); continue }",
-    '  $token = [System.IO.Path]::GetFileNameWithoutExtension($exePath).ToLowerInvariant()',
-    "  if ($token -match $acProcPat -or $exePath -match $acPathPat) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'protected_guard' }); continue }",
-    "  if ($token -notmatch $allowedExePat) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'non_browser_exe' }); continue }",
-    '  if ([SnBrowserMemTrim]::TrimPid($pidInt)) { $trimmedPids.Add($pidInt) } else { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = \'trim_failed\' }) }',
+    'try {',
+    `  $targetPids = @(${pidLiteral})`,
+    `  $protectFg = $${protectFg ? 'true' : 'false'}`,
+    `  $selfPid = ${selfPid}`,
+    `  $acProcPat = '${procPatLiteral}'`,
+    `  $acPathPat = '${pathPatLiteral}'`,
+    "  $allowedExePat = '^(?:chrome|msedge|brave|vivaldi|opera|arc|firefox|waterfox|librewolf|zen)$'",
+    `  $src = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${csB64}'))`,
+    '  if (-not ([System.Management.Automation.PSTypeName]"SnBrowserMemTrim").Type) { Add-Type -TypeDefinition $src -ErrorAction Stop | Out-Null }',
+    '  $fgPid = if ($protectFg) { [SnBrowserMemTrim]::GetForegroundPid() } else { 0 }',
+    '  $trimmedPids = New-Object System.Collections.Generic.List[int]',
+    '  $skipped = New-Object System.Collections.Generic.List[object]',
+    '  foreach ($pidVal in $targetPids) {',
+    '    $pidInt = [int]$pidVal',
+    "    if ($pidInt -le 4 -or $pidInt -eq $selfPid -or $pidInt -eq $PID) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'system_or_self' }); continue }",
+    "    if ($protectFg -and $fgPid -ne 0 -and $pidInt -eq [int]$fgPid) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'foreground_active' }); continue }",
+    '    $exePath = [SnBrowserMemTrim]::QueryExePath($pidInt)',
+    "    if ([string]::IsNullOrWhiteSpace($exePath)) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'access_denied_or_exited' }); continue }",
+    '    $token = [System.IO.Path]::GetFileNameWithoutExtension($exePath).ToLowerInvariant()',
+    "    if ($token -match $acProcPat -or $exePath -match $acPathPat) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'protected_guard' }); continue }",
+    "    if ($token -notmatch $allowedExePat) { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'non_browser_exe' }); continue }",
+    "    if ([SnBrowserMemTrim]::TrimPid($pidInt)) { $trimmedPids.Add($pidInt) } else { $skipped.Add([pscustomobject]@{ pid = $pidInt; reason = 'trim_failed' }) }",
+    '  }',
+    '  [pscustomobject]@{ ok = $true; foregroundPid = [int]$fgPid; trimmedPids = @($trimmedPids); skipped = @($skipped) } | ConvertTo-Json -Compress -Depth 4',
+    '} catch {',
+    '  [pscustomobject]@{ ok = $false; foregroundPid = 0; trimmedPids = @(); skipped = @(); error = [string]$_.Exception.Message } | ConvertTo-Json -Compress -Depth 3',
     '}',
-    '[pscustomobject]@{ foregroundPid = [int]$fgPid; trimmedPids = @($trimmedPids); skipped = @($skipped) } | ConvertTo-Json -Compress -Depth 4',
     ''
   ].join('\r\n');
 }
@@ -305,7 +313,10 @@ async function defaultTrimPidsWin32(pids = [], options = {}) {
   const { stdout, stderr } = await runPowerShellStdin(psBin, script, 15000);
   const parsed = parseLastJsonPayload(stdout, null);
   if (!parsed || typeof parsed !== 'object') {
-    throw new Error(summarizePowerShellError(stderr || 'Could not parse browser memory trim response.'));
+    throw new Error(summarizePowerShellError(stderr));
+  }
+  if (parsed.ok === false) {
+    throw new Error(sanitizeTrimErrorMessage(parsed.error || stderr));
   }
   return {
     foregroundPid: Number(parsed.foregroundPid || 0),
@@ -567,7 +578,7 @@ async function freeSelectedBrowserMemory(browserIds = [], options = {}) {
     return {
       ok: false,
       selectedBrowserIds: selectedIds,
-      error: err?.message || 'Failed to trim browser memory.'
+      error: sanitizeTrimErrorMessage(err?.message || '')
     };
   } finally {
     memoryTrimInFlight = false;

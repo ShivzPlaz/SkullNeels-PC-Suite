@@ -896,7 +896,6 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
       {subTab === 'debloaters' && (
         <WindowsDebloaterTab
           embedded
-          hideGamingBanner
           onLog={onLog}
           isAdmin={isAdmin}
           onRestartAdmin={onRestartAdmin}

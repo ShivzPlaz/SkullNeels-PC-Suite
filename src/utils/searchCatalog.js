@@ -192,10 +192,10 @@ export const SEARCH_CATALOG = [
   {
     id: 'feat:browser-cache',
     kind: 'navigate',
-    tab: 'cleaner',
-    subTab: 'browser',
+    tab: 'browsers',
+    subTab: 'cache',
     focusTargetId: 'cleaner-browser-targets',
-    breadcrumb: 'Cleaner -> Browser Cache -> Cache, History & Cookies',
+    breadcrumb: 'Browsers -> Cache Purge -> Cache, History & Cookies',
     title: 'Browser Cache, History & Cookies',
     subtitle: 'Clean Chrome, Edge, Brave, and Firefox caches with open-browser detection',
     icon: 'browser',

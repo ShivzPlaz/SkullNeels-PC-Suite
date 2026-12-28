@@ -2069,7 +2069,7 @@ async function cleanTarget(target, options = {}) {
           : `DISM /StartComponentCleanup completed successfully (${deletedCount} staging items purged).`;
       } else {
         status = 'error';
-        message = `DISM cleanup exited with code ${dismOutcome.code}. Ensure no Windows Update restart is pending.`;
+        message = 'DISM cleanup could not finish. Ensure no Windows Update restart is pending and try again.';
       }
     } else if (target.browserMeta) {
       const b = target.browserMeta;

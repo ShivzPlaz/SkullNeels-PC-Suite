@@ -196,9 +196,9 @@ export const PALETTE_STATIC_ENTRIES = [
   {
     id: 'nav:cleaner-browser',
     kind: 'navigate',
-    tab: 'cleaner',
-    subTab: 'browser',
-    category: 'System & Clean',
+    tab: 'browsers',
+    subTab: 'cache',
+    category: 'Browsers',
     title: 'Browser Cache Purge',
     subtitle: 'Chrome, Edge, Brave, Firefox cache, history & cookies with open-app detection',
     priority: 64,

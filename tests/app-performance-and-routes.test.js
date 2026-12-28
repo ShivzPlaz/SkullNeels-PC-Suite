@@ -12,14 +12,14 @@ function readRepoFile(relPath) {
 
 const VALID_TABS_AND_SUBTABS = {
   overview: new Set(['cockpit', 'hardware', 'triage', null]),
-  cleaner: new Set(['general', 'system', 'browser', null]),
+  cleaner: new Set(['general', 'system', null]),
   storage: new Set(['visualizer', 'largefiles', 'duplicates', 'shortcuts', 'captures', null]),
   smart: new Set([null]),
   optimizer: new Set(['memory', 'startup', 'services', 'debloaters', null]),
-  browsers: new Set(['optimizer', 'extensions', null]),
-  gaming: new Set(['ultra', 'hudstyles', 'profiles', 'framepacing', 'benchmark', 'latency', 'history', 'workprofiles', null]),
+  browsers: new Set(['optimizer', 'cache', 'extensions', null]),
+  gaming: new Set(['launchpad', 'hudstyles', 'profiles', 'diagnostics', 'history', 'ultra', 'framepacing', 'benchmark', 'latency', 'workprofiles', null]),
   appstore: new Set(['browse', 'updates', 'uninstall', null]),
-  apps: new Set(['scheduler', null]),
+  apps: new Set(['automation', 'scheduler', null]),
   network: new Set(['sockets', 'dns', 'lan', 'route', 'repair', 'wifi', null]),
   speedtest: new Set([null]),
   security: new Set(['checkpoints', null])

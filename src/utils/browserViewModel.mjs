@@ -217,7 +217,13 @@ export function formatMemoryTrimStatus(status) {
 }
 
 export function formatMemoryTrimSummary(result) {
-  if (!result?.ok) return result?.error || 'Could not trim browser memory.';
+  if (!result?.ok) {
+    const raw = String(result?.error || '').trim();
+    if (!raw || /command failed:|powershell\.exe|exited with code|\b0x[0-9a-f]{4,}\b|add-type|sn_?browsermemtrim/i.test(raw)) {
+      return 'Could not trim browser memory right now. Close protected or elevated browser windows and try again.';
+    }
+    return raw;
+  }
   const freed = formatRamMb(result.totalFreedMb || 0);
   const pct = Number(result.reclaimPct || 0);
   const trimmed = Number(result.trimmedProcessCount || 0);

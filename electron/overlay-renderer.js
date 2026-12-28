@@ -391,9 +391,9 @@
         // Text, numbers, icons & bars stay 100% opaque always — opacity controls glass BG only
         root.style.opacity = '1';
         if (root.style.setProperty) {
-          var bgAlpha = (clampedOpacity * 0.72).toFixed(2);
-          var bgAlphaAlt = (clampedOpacity * 0.62).toFixed(2);
-          var borderAlpha = (clampedOpacity <= 0 ? 0 : Math.max(0.10, clampedOpacity * 0.34)).toFixed(2);
+          var bgAlpha = clampedOpacity <= 0 ? '0.00' : Math.min(0.96, 0.50 + clampedOpacity * 0.46).toFixed(2);
+          var bgAlphaAlt = clampedOpacity <= 0 ? '0.00' : Math.min(0.92, 0.44 + clampedOpacity * 0.48).toFixed(2);
+          var borderAlpha = (clampedOpacity <= 0 ? 0 : Math.max(0.24, Math.min(0.42, 0.16 + clampedOpacity * 0.24))).toFixed(2);
           root.style.setProperty('--hud-bg-alpha', bgAlpha);
           root.style.setProperty('--hud-bg-alpha-alt', bgAlphaAlt);
           root.style.setProperty('--hud-border-alpha', borderAlpha);
@@ -575,10 +575,19 @@
     var hasRamGb = usedMemGB > 0 && Number.isFinite(usedMemGB);
     var hasTotalGb = totalMemGB > 0 && Number.isFinite(totalMemGB);
 
+    setText('dHeroLabel', fg.active ? 'ACTUAL DISPLAYED' : 'ACTUAL FPS');
     setText('dFps', fpsVal !== null ? fpsVal : '--');
     setColor('dFps', fpsColor(fpsVal));
     setText('dSrc', hasFps ? 'LIVE' : 'STANDBY');
     setText('dRealSub', (fg.rendered !== null ? fg.rendered : '--') + ' rendered FPS');
+    if (fg.active) {
+      var fgStrength = fg.badge.replace(/^FG\s*/i, '').trim() || 'Active';
+      setText('dFgStatus', 'FG: ' + fgStrength + ' (2x–6x)');
+      setColor('dFgStatus', '#fde047');
+    } else {
+      setText('dFgStatus', hasFps ? 'FG: Off · 1x Native' : 'FG: Off · Standby');
+      setColor('dFgStatus', '#cbd5e1');
+    }
     setText('dFt', ftVal !== null ? (ftVal.toFixed(1) + ' ms') : '-- ms');
     setColor('dFt', ftColor(ftVal));
     setText('d1Low', low1 !== null ? low1 : '--');

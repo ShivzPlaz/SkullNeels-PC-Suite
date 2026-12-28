@@ -25,6 +25,7 @@ import BrowserGracefulRestartModal from '../components/browsers/BrowserGracefulR
 import BrowserProPreviewModal from '../components/browsers/BrowserProPreviewModal';
 import BrowserMemoryManagerPanel from '../components/browsers/BrowserMemoryManagerPanel';
 import BrowserExtensionsPanel from '../components/tools/BrowserExtensionsPanel';
+import BrowserCleanTab from './BrowserCleanTab';
 import { useTheme } from '../context/ThemeContext';
 import {
   formatBytes,
@@ -54,10 +55,23 @@ function hasElectronBrowserApi() {
   return typeof window !== 'undefined' && typeof window.electronAPI?.scanBrowsers === 'function';
 }
 
-export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTabKey = 0 }) {
+function sanitizeBrowserError(msg, fallback = 'Could not complete that browser action. Please try again.') {
+  const s = String(msg || '').trim();
+  if (!s) return fallback;
+  if (/command failed:|powershell\.exe|exited with code|\b0x[0-9a-f]{4,}\b|add-type|sn_?browsermemtrim/i.test(s)) {
+    return fallback;
+  }
+  return s.length > 220 ? `${s.slice(0, 220)}…` : s;
+}
+
+export default function BrowsersTab({ onLog, isAdmin, onRestartAdmin, initialSubTab = 'optimizer', subTabKey = 0 }) {
   const { theme } = useTheme();
   const isLight = Boolean(theme?.isLight);
-  const resolveSubTab = (val) => (val === 'extensions' ? 'extensions' : 'optimizer');
+  const resolveSubTab = (val) => {
+    if (val === 'extensions') return 'extensions';
+    if (val === 'cache' || val === 'browser') return 'cache';
+    return 'optimizer';
+  };
   const [activeSubTab, setActiveSubTab] = useState(() => resolveSubTab(initialSubTab));
 
   useEffect(() => {
@@ -181,13 +195,16 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
           error: 'Live browser working-set trimming requires the Windows desktop app.'
         };
       }
-      setMemoryTrimResult(res);
-      if (res?.ok) {
-        const summaryText = formatMemoryTrimSummary(res);
+      const safeRes = res && !res.ok
+        ? { ...res, error: sanitizeBrowserError(res.error, 'Could not trim browser memory right now. Please try again.') }
+        : res;
+      setMemoryTrimResult(safeRes);
+      if (safeRes?.ok) {
+        const summaryText = formatMemoryTrimSummary(safeRes);
         setStatusNotice({ type: 'success', text: summaryText });
         pushLog(`[Browser Memory] ${summaryText}`, 'success');
-        if (Array.isArray(res.perBrowser) && res.perBrowser.length > 0) {
-          const byId = new Map(res.perBrowser.map((entry) => [entry.browserId, entry]));
+        if (Array.isArray(safeRes.perBrowser) && safeRes.perBrowser.length > 0) {
+          const byId = new Map(safeRes.perBrowser.map((entry) => [entry.browserId, entry]));
           setBrowsers((prev) => prev.map((b) => {
             const entry = byId.get(b.id);
             if (!entry || entry.status !== 'trimmed') return b;
@@ -200,16 +217,16 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
             };
           }));
         }
-        if (hasElectronBrowserApi() && !res.isPreview) {
+        if (hasElectronBrowserApi() && !safeRes.isPreview) {
           await runScan();
         }
       } else {
-        const errText = res?.error || 'Could not trim browser memory.';
+        const errText = sanitizeBrowserError(safeRes?.error, 'Could not trim browser memory right now. Please try again.');
         setStatusNotice({ type: 'error', text: errText });
         pushLog(`[Browser Memory] ${errText}`, 'error');
       }
     } catch (err) {
-      const msg = err?.message || 'Unexpected error while freeing browser memory.';
+      const msg = sanitizeBrowserError(err?.message, 'Could not free browser memory right now. Please try again.');
       setMemoryTrimResult({ ok: false, error: msg });
       setStatusNotice({ type: 'error', text: msg });
       pushLog(`[Browser Memory] ${msg}`, 'error');
@@ -759,14 +776,14 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
         </div>
       </div>
 
-      {/* Sub-tab bar: Browser Optimizer | Browser Extensions */}
+      {/* Sub-tab bar: Browser Optimizer | Browser Cache Purge | Browser Extensions */}
       <div role="tablist" aria-label="Browser views" className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'optimizer'}
           onClick={() => setActiveSubTab('optimizer')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all border ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all border cursor-pointer ${
             activeSubTab === 'optimizer'
               ? 'chrono-btn border-transparent shadow-[0_6px_16px_rgba(var(--th-accent-rgb),0.28)]'
               : 'chrono-plate text-slate-300 border-white/[0.08] hover:border-white/20 hover:text-white'
@@ -778,9 +795,23 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
         <button
           type="button"
           role="tab"
+          aria-selected={activeSubTab === 'cache'}
+          onClick={() => setActiveSubTab('cache')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all border cursor-pointer ${
+            activeSubTab === 'cache'
+              ? 'chrono-btn border-transparent shadow-[0_6px_16px_rgba(var(--th-accent-rgb),0.28)]'
+              : 'chrono-plate text-slate-300 border-white/[0.08] hover:border-white/20 hover:text-white'
+          }`}
+        >
+          <Icon3D name="cleaner" size={16} active={activeSubTab === 'cache'} />
+          <span>Browser Cache Purge</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeSubTab === 'extensions'}
           onClick={() => setActiveSubTab('extensions')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all border ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all border cursor-pointer ${
             activeSubTab === 'extensions'
               ? 'chrono-btn border-transparent shadow-[0_6px_16px_rgba(var(--th-accent-rgb),0.28)]'
               : 'chrono-plate text-slate-300 border-white/[0.08] hover:border-white/20 hover:text-white'
@@ -793,6 +824,10 @@ export default function BrowsersTab({ onLog, initialSubTab = 'optimizer', subTab
           </span>
         </button>
       </div>
+
+      {activeSubTab === 'cache' && (
+        <BrowserCleanTab embedded onLog={onLog} isAdmin={isAdmin} onRestartAdmin={onRestartAdmin} />
+      )}
 
       {activeSubTab === 'extensions' && (
         <BrowserExtensionsPanel onLog={onLog} />

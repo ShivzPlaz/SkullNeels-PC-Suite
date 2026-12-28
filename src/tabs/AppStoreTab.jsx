@@ -838,44 +838,6 @@ export default function AppStoreTab({
               </button>
             )}
           </div>
-          {hasSearch && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-slate-400">
-              <span>Live filter across sections:</span>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('browse')}
-                className={`px-2 py-0.5 rounded-md border cursor-pointer transition ${
-                  activeSubTab === 'browse'
-                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-[var(--accent-text)]'
-                    : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
-                }`}
-              >
-                Browse ({browseMatchCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('updates')}
-                className={`px-2 py-0.5 rounded-md border cursor-pointer transition ${
-                  activeSubTab === 'updates'
-                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-[var(--accent-text)]'
-                    : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
-                }`}
-              >
-                Updates ({wingetHasScanned ? updatesQueryMatchCount : 'Scan'})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('uninstall')}
-                className={`px-2 py-0.5 rounded-md border cursor-pointer transition ${
-                  activeSubTab === 'uninstall'
-                    ? 'bg-[rgba(var(--th-accent-rgb),0.2)] border-[rgba(var(--th-accent-rgb),0.6)] text-[var(--accent-text)]'
-                    : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
-                }`}
-              >
-                Uninstall ({filteredApps.length})
-              </button>
-            </div>
-          )}
         </div>
       </div>
 

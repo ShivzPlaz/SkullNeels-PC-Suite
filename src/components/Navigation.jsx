@@ -14,18 +14,17 @@ import { useTheme } from '../context/ThemeContext';
 
 const NAV_SECTIONS = [
   {
-    code: 'COCKPIT & SAFETY',
+    code: 'COCKPIT',
     secIcon: 'sec_cockpit',
     items: [
-      { id: 'overview', icon: 'overview', label: 'Overview', desc: 'Cockpit, Hardware & Triage' },
-      { id: 'security', icon: 'checkpoints', label: 'Recovery & Backups', desc: 'Restore Points, Rollback & JSON' }
+      { id: 'overview', icon: 'overview', label: 'Overview', desc: 'Cockpit, Hardware & Triage' }
     ]
   },
   {
     code: 'CLEANUP & STORAGE',
     secIcon: 'sec_cleaner',
     items: [
-      { id: 'cleaner', icon: 'cleaner', label: 'System & Clean', desc: 'Temp, OS & Browser Purge' },
+      { id: 'cleaner', icon: 'cleaner', label: 'System & Clean', desc: 'Quick, Temp & Windows OS Purge' },
       { id: 'storage', icon: 'storage', label: 'Storage Analyzer', desc: 'Sunburst, Large Files & Dupes' },
       { id: 'smart', icon: 'smart_drive', label: 'SSD / NVMe SMART', desc: 'Health %, TBW Wear & Temp' }
     ]
@@ -35,8 +34,8 @@ const NAV_SECTIONS = [
     secIcon: 'sec_perf',
     items: [
       { id: 'optimizer', icon: 'optimizer', label: 'PC Optimization', desc: 'RAM, Startup, Services & Debloat' },
-      { id: 'browsers', icon: 'browser', label: 'Browsers', desc: 'Optimizer, Fault Doctor & Extensions' },
-      { id: 'gaming', icon: 'gaming', label: 'Gaming Hub', desc: 'Gaming Ultra, Profiles & Frame HUD' }
+      { id: 'browsers', icon: 'browser', label: 'Browsers', desc: 'Optimizer, Cache Purge & Extensions' },
+      { id: 'gaming', icon: 'gaming', label: 'Gaming Hub', desc: 'Launchpad, Profiles & Frame HUD' }
     ]
   },
   {
@@ -53,6 +52,13 @@ const NAV_SECTIONS = [
     items: [
       { id: 'network', icon: 'network', label: 'Network & DNS', desc: 'Sockets, DoH DNS, Repairs & Wi-Fi' },
       { id: 'speedtest', icon: 'speedtest', label: 'Speedtest', desc: 'Multi-Node Bench & Ping' }
+    ]
+  },
+  {
+    code: 'SAFETY & RECOVERY',
+    secIcon: 'sec_cockpit',
+    items: [
+      { id: 'security', icon: 'checkpoints', label: 'Recovery & Backups', desc: 'Restore Points, Rollback & JSON' }
     ]
   }
 ];

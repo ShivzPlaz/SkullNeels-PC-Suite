@@ -48,7 +48,7 @@ export const GUIDE_STEPS = [
   },
   {
     id: 'overview',
-    group: 'Cockpit & Safety',
+    group: 'Cockpit',
     icon: 'overview',
     selector: '[data-tour="overview"]',
     placement: 'right',
@@ -66,38 +66,20 @@ export const GUIDE_STEPS = [
     target: { tab: 'overview', subTab: 'cockpit', label: 'Open Overview' }
   },
   {
-    id: 'security',
-    group: 'Cockpit & Safety',
-    icon: 'checkpoints',
-    selector: '[data-tour="security"]',
-    placement: 'right',
-    title: 'Recovery & Backups',
-    kicker: 'Restore Points · Config Ledger · JSON',
-    summary:
-      'Every reversible suite tweak records its original Windows value first so you can undo any change or restore everything in one click.',
-    tip: 'Create a quick restore point here before running deep cleanup or debloat actions.',
-    keywords: 'recovery backup restore point rollback revert ledger json undo safety',
-    tools: [
-      { label: 'Restore Points & Ledger', tab: 'security', subTab: null }
-    ],
-    target: { tab: 'security', subTab: null, label: 'Open Recovery & Backups' }
-  },
-  {
     id: 'cleaner',
     group: 'Cleanup & Storage',
     icon: 'cleaner',
     selector: '[data-tour="cleaner"]',
     placement: 'right',
-    title: 'System & Browser Cleanup',
-    kicker: 'Quick Clean · Windows OS · Browsers',
+    title: 'System Cleanup',
+    kicker: 'Quick Clean · Windows OS',
     summary:
-      'Sweep daily temporary files safely, analyze Windows Update / WinSxS storage, and clear browser caches across Chrome, Edge, and Firefox.',
-    tip: 'Close open browsers before purging caches so locked files can be reclaimed.',
-    keywords: 'cleaner clean temp junk cache browser chrome edge firefox winsxs dism windows update logs',
+      'Sweep daily temporary files safely and analyze Windows Update / WinSxS storage. Browser Cache Purge now lives in the Browsers tab.',
+    tip: 'Use Browsers → Browser Cache Purge to clear caches, history, and cookies.',
+    keywords: 'cleaner clean temp junk cache winsxs dism windows update logs',
     tools: [
       { label: 'Quick & Temp', tab: 'cleaner', subTab: 'general' },
-      { label: 'Windows OS', tab: 'cleaner', subTab: 'system' },
-      { label: 'Browsers', tab: 'cleaner', subTab: 'browser' }
+      { label: 'Windows OS', tab: 'cleaner', subTab: 'system' }
     ],
     target: { tab: 'cleaner', subTab: 'general', label: 'Open Cleanup' }
   },
@@ -165,14 +147,15 @@ export const GUIDE_STEPS = [
     icon: 'browser',
     selector: '[data-tour="browsers"]',
     placement: 'right',
-    title: 'Browsers — Optimizer, Fault Doctor & Extensions',
-    kicker: '11 Browsers · Safe Balanced · Pro Mode · Extension Audit',
+    title: 'Browsers — Optimizer, Cache Purge & Extensions',
+    kicker: '11 Browsers · Memory Manager · Cache Purge · Extensions',
     summary:
-      'Detect installed Chromium and Gecko browsers, apply verified per-user memory and bloat policies with Config Ledger rollback, repair caches, locks, and SQLite databases safely, and audit browser extension permissions per browser.',
+      'Detect installed Chromium and Gecko browsers, apply verified per-user memory and bloat policies with Config Ledger rollback, purge browser caches safely, trim working-set RAM, and audit extension permissions.',
     tip: 'Running browsers never force-close silently — choose Live-Safe only or Graceful Close & Relaunch.',
-    keywords: 'browsers chrome edge brave vivaldi opera arc firefox waterfox librewolf zen memory saver sleeping tabs fault doctor vacuum extensions addons permissions audit',
+    keywords: 'browsers chrome edge brave vivaldi opera arc firefox waterfox librewolf zen memory saver sleeping tabs fault doctor vacuum cache purge cookies history extensions addons permissions audit',
     tools: [
       { label: 'Browser Optimizer', tab: 'browsers', subTab: 'optimizer' },
+      { label: 'Cache Purge', tab: 'browsers', subTab: 'cache' },
       { label: 'Browser Extensions', tab: 'browsers', subTab: 'extensions' }
     ],
     target: { tab: 'browsers', subTab: 'optimizer', label: 'Open Browsers' }
@@ -184,21 +167,17 @@ export const GUIDE_STEPS = [
     selector: '[data-tour="gaming"]',
     placement: 'right',
     title: 'Gaming Hub & Pre-Game Launchpad',
-    kicker: '9 Modules · Launchpad · Auto-Restore',
+    kicker: '5 Focused Tabs · Launchpad · HUD Studio',
     summary:
-      'Run the Pre-Game Launchpad with one-click auto-restore, engage Gaming Ultra Mode, auto-switch per-game profiles, customize the frosted HUD, and track 1% / 0.1% frame pacing.',
+      'Run the Pre-Game Launchpad & Gaming Ultra Mode, customize the high-contrast FPS HUD with FG 2x–6x tracking, manage Game & Work Profiles, inspect Frame Pacing & Latency, and review Session History & Benchmarks.',
     tip: 'Press Alt+Shift+P anytime to toggle your live in-game HUD.',
     keywords: 'gaming launchpad pre-game pregame auto restore rollback ultra mode hud overlay studio frame pacing 1% low profiles auto switch latency history work benchmark alt shift p fps',
     tools: [
-      { label: 'Launchpad', tab: 'gaming', subTab: 'launchpad' },
-      { label: 'Ultra Mode', tab: 'gaming', subTab: 'ultra' },
-      { label: 'HUD Studio', tab: 'gaming', subTab: 'hudstyles' },
-      { label: 'Frame Pacing', tab: 'gaming', subTab: 'framepacing' },
-      { label: 'Auto-Switch', tab: 'gaming', subTab: 'profiles' },
-      { label: 'Latency', tab: 'gaming', subTab: 'latency' },
-      { label: 'History', tab: 'gaming', subTab: 'history' },
-      { label: 'Work Focus', tab: 'gaming', subTab: 'workprofiles' },
-      { label: 'Benchmark', tab: 'gaming', subTab: 'benchmark' }
+      { label: 'Launchpad & Boost', tab: 'gaming', subTab: 'launchpad' },
+      { label: 'HUD & Overlay', tab: 'gaming', subTab: 'hudstyles' },
+      { label: 'Profiles & Focus', tab: 'gaming', subTab: 'profiles' },
+      { label: 'Frame Pacing & Latency', tab: 'gaming', subTab: 'diagnostics' },
+      { label: 'History & Benchmark', tab: 'gaming', subTab: 'history' }
     ],
     target: { tab: 'gaming', subTab: 'launchpad', label: 'Open Gaming Hub' }
   },
@@ -277,6 +256,23 @@ export const GUIDE_STEPS = [
       { label: 'Speedtest', tab: 'speedtest', subTab: null }
     ],
     target: { tab: 'speedtest', subTab: null, label: 'Open Speedtest' }
+  },
+  {
+    id: 'security',
+    group: 'Safety & Recovery',
+    icon: 'checkpoints',
+    selector: '[data-tour="security"]',
+    placement: 'right',
+    title: 'Recovery & Backups',
+    kicker: 'Restore Points · Config Ledger · JSON',
+    summary:
+      'Every reversible suite tweak records its original Windows value first so you can undo any change or restore everything in one click.',
+    tip: 'Create a quick restore point here before running deep cleanup or debloat actions.',
+    keywords: 'recovery backup restore point rollback revert ledger json undo safety',
+    tools: [
+      { label: 'Restore Points & Ledger', tab: 'security', subTab: null }
+    ],
+    target: { tab: 'security', subTab: null, label: 'Open Recovery & Backups' }
   }
 ];
 

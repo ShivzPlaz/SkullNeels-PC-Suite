@@ -3,10 +3,9 @@ import Icon3D from '../components/Icon3D';
 import SubTabBar from '../components/SubTabBar';
 import { useActionModal } from '../context/ActionModalContext';
 import { useSafetyAndRig } from '../hooks/useSafetyAndRig';
-import { getTabCache, patchTabCache } from '../utils/tabDataCache';
+import { patchTabCache } from '../utils/tabDataCache';
 import { useStorageTools } from '../hooks/useStorageTools';
 import { useSchedulerTool } from '../hooks/useSchedulerTool';
-import WifiKeysPanel from '../components/tools/WifiKeysPanel';
 import OrphanShortcutsPanel from '../components/tools/OrphanShortcutsPanel';
 import LargeFilesPanel from '../components/tools/LargeFilesPanel';
 import DuplicateHunterPanel from '../components/tools/DuplicateHunterPanel';
@@ -20,21 +19,19 @@ const DevCacheAndInstallersPanel = lazy(() => import('../components/tools/DevCac
 const SECTION_DEFAULT_SUBTAB = {
   storage: 'visualizer',
   apps: 'automation',
-  wifi: 'wifi',
-  all: 'wifi'
+  all: 'visualizer'
 };
 
 const ALLOWED_BY_MODE = {
   storage: ['visualizer', 'captures', 'largefiles', 'duplicates', 'shortcuts'],
   apps: ['automation', 'scheduler'],
-  wifi: ['wifi'],
-  all: ['wifi', 'visualizer', 'captures', 'shortcuts', 'largefiles', 'duplicates', 'automation', 'scheduler']
+  all: ['visualizer', 'captures', 'shortcuts', 'largefiles', 'duplicates', 'automation', 'scheduler']
 };
 
 function resolveValidSubTab(sectionMode, candidate) {
   const allowed = ALLOWED_BY_MODE[sectionMode] || ALLOWED_BY_MODE.all;
   if (candidate && allowed.includes(candidate)) return candidate;
-  return SECTION_DEFAULT_SUBTAB[sectionMode] || 'wifi';
+  return SECTION_DEFAULT_SUBTAB[sectionMode] || 'visualizer';
 }
 
 export default function AdvancedToolsTab({
@@ -53,21 +50,6 @@ export default function AdvancedToolsTab({
     setActiveSubTab(resolveValidSubTab(sectionMode, initialSubTab));
   }, [sectionMode, initialSubTab, subTabKey]);
 
-  // Wi-Fi state (keys are never fetched in bulk; only on explicit user click per SSID)
-  const [wifiData, setWifiData] = useState(() => getTabCache('tools:wifi')?.wifiData || { currentSsid: '', signalQuality: '', savedNetworks: [] });
-  const [revealedKeys, setRevealedKeys] = useState({});
-  const [visibleKeys, setVisibleKeys] = useState({});
-  const [revealingSsid, setRevealingSsid] = useState(null);
-  const [wifiKeyErrors, setWifiKeyErrors] = useState({});
-  const [copyStatus, setCopyStatus] = useState(null);
-  const copyTimerRef = useRef(null);
-  const lastCopyAnnouncementRef = useRef('');
-  const [isWifiLoading, setIsWifiLoading] = useState(false);
-
-  useEffect(() => () => {
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-  }, []);
-
   const storage = useStorageTools({ sectionMode, onLog, isAdmin, runActionModal, showToast });
   const scheduler = useSchedulerTool({ onLog, isAdmin, showToast });
 
@@ -75,19 +57,10 @@ export default function AdvancedToolsTab({
   schedulerLoadRef.current = scheduler.loadScheduler;
 
   useEffect(() => {
-    if (sectionMode === 'all' || sectionMode === 'wifi') loadWifi(false);
     if (sectionMode === 'all' || sectionMode === 'apps') {
       schedulerLoadRef.current?.();
     }
   }, [sectionMode]);
-
-  useEffect(() => {
-    if (sectionMode === 'wifi' || sectionMode === 'all') {
-      if (wifiData.currentSsid || wifiData.savedNetworks?.length) {
-        patchTabCache('tools:wifi', { wifiData });
-      }
-    }
-  }, [sectionMode, wifiData]);
 
   useEffect(() => {
     if (sectionMode === 'apps' || sectionMode === 'all') {
@@ -99,114 +72,7 @@ export default function AdvancedToolsTab({
     }
   }, [sectionMode, scheduler.taskStatus, scheduler.scheduleFreq, scheduler.scheduleTime]);
 
-  // 1. Wi-Fi Loader (metadata only; plaintext keys require explicit per-SSID click)
-  const loadWifi = async (force = true) => {
-    const cached = getTabCache('tools:wifi')?.wifiData;
-    if (force || !cached?.savedNetworks?.length) setIsWifiLoading(true);
-    try {
-      const data = await window.electronAPI?.getWifiProfilesAndKey?.(Boolean(force));
-      if (data) {
-        setWifiData(data);
-        if (force) {
-          setRevealedKeys({});
-          setVisibleKeys({});
-          setWifiKeyErrors({});
-        }
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsWifiLoading(false);
-    }
-  };
-
-  const revealSingleWifiKey = async (ssid) => {
-    if (Object.prototype.hasOwnProperty.call(revealedKeys, ssid)) {
-      return revealedKeys[ssid];
-    }
-    setRevealingSsid(ssid);
-    setWifiKeyErrors(prev => {
-      const next = { ...prev };
-      delete next[ssid];
-      return next;
-    });
-    try {
-      const res = await window.electronAPI?.revealWifiKey?.(ssid);
-      if (res && res.success) {
-        setRevealedKeys(prev => ({ ...prev, [ssid]: res.password || 'None / Open' }));
-        return res.password || 'None / Open';
-      }
-      const errMsg = res?.error || 'Unable to reveal Wi-Fi key.';
-      setWifiKeyErrors(prev => ({ ...prev, [ssid]: errMsg }));
-      return null;
-    } catch (e) {
-      setWifiKeyErrors(prev => ({ ...prev, [ssid]: e?.message || 'Unable to reveal Wi-Fi key.' }));
-      return null;
-    } finally {
-      setRevealingSsid(null);
-    }
-  };
-
-  const toggleRevealKey = async (ssid) => {
-    if (Object.prototype.hasOwnProperty.call(revealedKeys, ssid)) {
-      setVisibleKeys(prev => ({ ...prev, [ssid]: !prev[ssid] }));
-      return;
-    }
-    const pwd = await revealSingleWifiKey(ssid);
-    if (pwd !== null) {
-      setVisibleKeys(prev => ({ ...prev, [ssid]: true }));
-    }
-  };
-
-  const getToggleKeyLabel = (isVisible) => (isVisible ? 'Hide Key' : 'Reveal Key');
-
-  const legacyCopyText = (text) => {
-    const previousFocus = document.activeElement;
-    const field = Object.assign(document.createElement('textarea'), { value: text });
-    field.setAttribute('readonly', '');
-    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
-    document.body.append(field);
-    field.select();
-    try {
-      return document.execCommand('copy');
-    } finally {
-      field.remove();
-      previousFocus?.focus?.({ preventScroll: true });
-    }
-  };
-
-  const announceCopyFeedback = (ssid, ok) => {
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    let label = ok ? 'Copied' : 'Copy failed';
-    if (label === lastCopyAnnouncementRef.current) {
-      label += '\u00A0';
-    }
-    lastCopyAnnouncementRef.current = label;
-    setCopyStatus({ ssid, ok, label });
-    copyTimerRef.current = setTimeout(() => {
-      setCopyStatus(null);
-    }, 2000);
-  };
-
-  const copyPassword = async (ssid) => {
-    const pwd = Object.prototype.hasOwnProperty.call(revealedKeys, ssid)
-      ? revealedKeys[ssid]
-      : await revealSingleWifiKey(ssid);
-    if (pwd == null) {
-      announceCopyFeedback(ssid, false);
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(pwd);
-      announceCopyFeedback(ssid, true);
-    } catch {
-      const ok = legacyCopyText(pwd);
-      announceCopyFeedback(ssid, ok);
-    }
-  };
-
   const allUtilityTabs = [
-    { id: 'wifi', label: 'Wi-Fi Keys', icon: 'wifi', badge: `${wifiData.savedNetworks.length} SAVED` },
     { id: 'visualizer', label: 'Space Visualizer', icon: 'space_sunburst', badge: 'SUNBURST' },
     { id: 'captures', label: 'Game Captures', icon: 'game_captures', badge: 'CLIPS' },
     { id: 'largefiles', label: 'Large Files', icon: 'largefiles', badge: storage.largeFiles.length > 0 ? `${storage.largeFiles.length}` : '>500MB' },
@@ -221,8 +87,6 @@ export default function AdvancedToolsTab({
       ? allUtilityTabs.filter(t => ['visualizer', 'captures', 'largefiles', 'duplicates', 'shortcuts'].includes(t.id))
       : sectionMode === 'apps'
       ? allUtilityTabs.filter(t => ['automation', 'scheduler'].includes(t.id))
-      : sectionMode === 'wifi'
-      ? allUtilityTabs.filter(t => t.id === 'wifi')
       : allUtilityTabs;
 
   const sectionMeta =
@@ -242,9 +106,9 @@ export default function AdvancedToolsTab({
         }
       : {
           icon: 'apps',
-          title: 'Advanced System & Hardware Tools',
-          badge: '9 UTILITIES',
-          desc: 'Saved Wi-Fi key viewer, extension inspector, sunburst visualizer, game captures manager, large file eraser, SHA-256 duplicate hunter, automation rules, and scheduler.'
+          title: 'Advanced System & Storage Tools',
+          badge: '7 UTILITIES',
+          desc: 'Sunburst visualizer, game captures manager, large file eraser, SHA-256 duplicate hunter, orphan shortcuts cleaner, automation rules, and scheduler. Wi-Fi Keys live under Network & DNS.'
         };
 
   return (
@@ -279,25 +143,6 @@ export default function AdvancedToolsTab({
             />
           )}
         </>
-      )}
-
-      {activeSubTab === 'wifi' && (
-        <WifiKeysPanel
-          wifiData={wifiData}
-          revealedKeys={revealedKeys}
-          visibleKeys={visibleKeys}
-          revealingSsid={revealingSsid}
-          wifiKeyErrors={wifiKeyErrors}
-          copyStatus={copyStatus}
-          isWifiLoading={isWifiLoading}
-          safety={resolveSafety('network_wifi_keys')}
-          onLog={onLog}
-          showToast={showToast}
-          onRefresh={() => loadWifi(true)}
-          onToggleRevealKey={toggleRevealKey}
-          onCopyPassword={copyPassword}
-          getToggleKeyLabel={getToggleKeyLabel}
-        />
       )}
 
       {activeSubTab === 'shortcuts' && (
