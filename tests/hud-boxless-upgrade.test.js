@@ -574,3 +574,109 @@ test('HUD Telemetry Regression: 6x Frame Gen reports real rendered FPS, real fra
   assert.doesNotMatch(cs, /\|\-1\.0\|0",/);
   assert.match(cs, /"HW\|.*\|\{14:F1\}\|\{15\}"/);
 });
+
+test('HUD IPC Bridge E2E: telemetry HW| lines -> LiveHardwareMonitor -> overlay -> hud:payload -> overlay-renderer (2x–6x, dynamic, native 1x, stale |-1.0|0)', () => {
+  const hardware = require('../electron/engines/hardware');
+
+  // Static contract check on main.js, telemetry-service.js, preload.js, and hud-preload.js
+  const tsSrc = fs.readFileSync(path.join(ROOT, 'electron', 'engines', 'telemetry-service.js'), 'utf8');
+  assert.match(tsSrc, /this\.emit\('hw',\s*line\)/, 'telemetry-service must forward raw HW| lines intact');
+
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8');
+  assert.match(mainSrc, /function enrichStatsForOverlay[\s\S]*?\.\.\.base,/);
+  assert.match(mainSrc, /hwOut\?\.renderedFps/);
+  assert.match(mainSrc, /hwOut\?\.frameGenActive/);
+  assert.match(mainSrc, /hwOut\?\.fgBadgeText/);
+  assert.match(mainSrc, /hwOut\?\.fgMultiplier/);
+  assert.match(mainSrc, /overlay\.updateOverlayStats\(enrichStatsForOverlay\(hw\)\)/);
+
+  const preloadSrc = fs.readFileSync(path.join(ROOT, 'electron', 'preload.js'), 'utf8');
+  assert.match(preloadSrc, /'system:hardwareStats'/);
+  const hudPreloadSrc = fs.readFileSync(path.join(ROOT, 'electron', 'hud-preload.js'), 'utf8');
+  assert.match(hudPreloadSrc, /'hud:payload'/);
+
+  // buildStatsSig must invalidate cache when FG strength or rendered FPS changes
+  const sig2x = overlayMod.buildStatsSig('detailed', 1.0, 'top-left', 0.85, 'Alt+Shift+P', 'Game', null, {
+    fps: 120, renderedFps: 60, frameGenActive: true, fgBadgeText: 'FG 2x', fgMultiplier: 2, avgFrameTimeMs: 16.7
+  });
+  const sig4x = overlayMod.buildStatsSig('detailed', 1.0, 'top-left', 0.85, 'Alt+Shift+P', 'Game', null, {
+    fps: 240, renderedFps: 60, frameGenActive: true, fgBadgeText: 'FG 4x', fgMultiplier: 4, avgFrameTimeMs: 16.7
+  });
+  const sigRend = overlayMod.buildStatsSig('detailed', 1.0, 'top-left', 0.85, 'Alt+Shift+P', 'Game', null, {
+    fps: 240, renderedFps: 40, frameGenActive: true, fgBadgeText: 'FG 6x', fgMultiplier: 6, avgFrameTimeMs: 25.0
+  });
+  assert.notEqual(sig2x, sig4x);
+  assert.notEqual(sig4x, sigRend);
+
+  // Wire full JS/IPC pipeline: telemetryService -> LiveHardwareMonitor -> overlayController -> hud:payload -> overlay-renderer
+  const fakeTelemetry = new EventEmitter();
+  fakeTelemetry.setHudHwnd = () => {};
+  const mon = new hardware.LiveHardwareMonitor();
+  mon.demandActive = true;
+  mon.overlayActive = true;
+
+  const ovEnv = createMockElectronEnv();
+  const ov = overlayMod.createOverlayController({ ...ovEnv, telemetryService: fakeTelemetry });
+  const ovWin = ov.createOrShowOverlay({ mode: 'detailed', scale: 1.0 });
+  ovWin.webContents.emit('did-finish-load');
+
+  const ids = [
+    'deckRoot', 'cGameName', 'cGameSep', 'cFps', 'cFgBadge', 'cCpu', 'cCpuTemp', 'cGpu', 'cGpuTemp', 'cPingWrap', 'cPing',
+    'iGameName', 'iSrcTag', 'iFps', 'iFgBadge', 'i1Low', 'iFt', 'iGpu', 'iGpuBar', 'iCpu', 'iCpuBar', 'iRam', 'iRamBar', 'impSparkArea', 'impSparkLine',
+    'dHeroLabel', 'dGameName', 'dFps', 'dFgBadge', 'dSrc', 'dRealSub', 'dFgStatus', 'dFt', 'dYMax', 'dYMid', 'detSparkArea', 'detSparkLine', 'd1Low', 'd01Low', 'dLongest',
+    'dAdvWrap', 'dAdvTitle', 'dAdvHint', 'dGpuBar', 'dGpuVal', 'dCpuBar', 'dCpuVal', 'dRamBar', 'dRamVal', 'dWholeRow', 'dWholeBar', 'dWholeVal',
+    'dBusiestRow', 'dBusiestBar', 'dBusiestVal', 'dVramText', 'dVramSeg', 'dVramUsed', 'dVramOther',
+    'dCpuTemp', 'dGpuTemp', 'dRamPool', 'dPingRow', 'dPing', 'dPowerPlan', 'dPriority', 'dUltraStatus', 'dPipe', 'dHotkeyHint'
+  ];
+  const sb = createHudSandbox(ids);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'overlay-renderer.js'), 'utf8'), sb.ctx);
+  sb.emitDomReady();
+  const onPayload = sb.getOverlayCb();
+
+  fakeTelemetry.on('hw', (line) => mon.handleHwLine(line));
+  mon.on('stats', (hw) => ov.updateOverlayStats(hw));
+
+  const cases = [
+    { label: '2x', disp: 120, rend: 60, fg: 1, ftIn: 8.33, expectBadge: 'FG 2x', expectStatus: 'FG: 2x (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: 2, expectHwRend: 60 },
+    { label: '3x', disp: 180, rend: 60, fg: 1, ftIn: 5.56, expectBadge: 'FG 3x', expectStatus: 'FG: 3x (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: 3, expectHwRend: 60 },
+    { label: '4x', disp: 240, rend: 60, fg: 1, ftIn: 4.17, expectBadge: 'FG 4x', expectStatus: 'FG: 4x (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: 4, expectHwRend: 60 },
+    { label: '5x', disp: 155, rend: 31, fg: 1, ftIn: 6.45, expectBadge: 'FG 5x', expectStatus: 'FG: 5x (2x–6x)', expectFt: '32.3 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '31 rendered FPS', expectActive: true, expectMult: 5, expectHwRend: 31 },
+    { label: '6x', disp: 188, rend: 31, fg: 1, ftIn: 5.32, expectBadge: 'FG 6x', expectStatus: 'FG: 6x (2x–6x)', expectFt: '32.3 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '31 rendered FPS', expectActive: true, expectMult: 6, expectHwRend: 31 },
+    { label: 'dynamic', disp: 100, rend: 60, fg: 1, ftIn: 10.0, expectBadge: 'FG', expectStatus: 'FG: Active (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: null, expectHwRend: 60 },
+    { label: 'native-1x', disp: 144, rend: 144, fg: 0, ftIn: 6.94, expectBadge: '', expectStatus: 'FG: Off · 1x Native', expectFt: '6.9 ms', expectHero: 'ACTUAL FPS', expectRendText: '144 rendered FPS', expectActive: false, expectMult: null, expectHwRend: 144 },
+    { label: 'stale-placeholder', disp: 193, rend: -1.0, fg: 0, ftIn: 5.18, expectBadge: '', expectStatus: 'FG: Off · 1x Native', expectFt: '5.2 ms', expectHero: 'ACTUAL FPS', expectRendText: '193 rendered FPS', expectActive: false, expectMult: null, expectHwRend: null }
+  ];
+
+  for (const tc of cases) {
+    ovWin.sentMessages.length = 0;
+    const line = `HW|0|67.0|65.0|94.0|62.0|${tc.disp.toFixed(1)}|ETW Flip|testgame.exe|RTX 5090|0|0|1|${tc.ftIn.toFixed(2)}|30.0|26.0|${tc.rend.toFixed(1)}|${tc.fg}`;
+    fakeTelemetry.emit('hw', line);
+
+    const hw = mon.getLatest();
+    assert.equal(hw.fps, tc.disp, `[${tc.label}] hw.fps`);
+    assert.equal(hw.renderedFps, tc.expectHwRend, `[${tc.label}] hw.renderedFps`);
+    assert.equal(hw.frameGenActive, tc.expectActive, `[${tc.label}] hw.frameGenActive`);
+    assert.equal(hw.fgMultiplier, tc.expectMult, `[${tc.label}] hw.fgMultiplier`);
+    assert.equal(hw.fgBadgeText, tc.expectBadge, `[${tc.label}] hw.fgBadgeText`);
+
+    const lastMsg = ovWin.sentMessages.filter((m) => m.channel === 'hud:payload').pop();
+    assert.ok(lastMsg, `[${tc.label}] expected hud:payload message`);
+    onPayload(lastMsg.payload);
+
+    assert.equal(sb.map.get('dHeroLabel').textContent, tc.expectHero, `[${tc.label}] dHeroLabel`);
+    assert.equal(sb.map.get('dFps').textContent, String(tc.disp), `[${tc.label}] dFps`);
+    assert.equal(sb.map.get('dRealSub').textContent, tc.expectRendText, `[${tc.label}] dRealSub`);
+    assert.equal(sb.map.get('dFgStatus').textContent, tc.expectStatus, `[${tc.label}] dFgStatus`);
+    assert.equal(sb.map.get('dFt').textContent, tc.expectFt, `[${tc.label}] dFt`);
+    assert.equal(sb.map.get('dFgBadge').classList.contains('is-hidden'), !tc.expectActive, `[${tc.label}] dFgBadge visibility`);
+    if (tc.expectActive) {
+      assert.equal(sb.map.get('dFgBadge').textContent, tc.expectBadge, `[${tc.label}] dFgBadge`);
+      assert.equal(sb.map.get('cFgBadge').textContent, tc.expectBadge, `[${tc.label}] cFgBadge`);
+      assert.equal(sb.map.get('iFgBadge').textContent, tc.expectBadge, `[${tc.label}] iFgBadge`);
+    }
+  }
+
+  mon.stop();
+  ov.destroyOverlay();
+});
+
