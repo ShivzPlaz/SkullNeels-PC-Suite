@@ -1,4 +1,3 @@
-import React from 'react';
 import { CheckCircle2, Globe, Zap, Lock, PowerOff } from 'lucide-react';
 import ChronoGaugeCard from '../ChronoGaugeCard';
 import SafetyTierBadge from '../SafetyTierBadge';

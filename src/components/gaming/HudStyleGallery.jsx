@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Monitor, Layers, Gauge, RotateCcw } from 'lucide-react';
 import { useActionModal } from '../../context/ActionModalContext';
 import SafetyTierBadge from '../SafetyTierBadge';
+import LiveTelemetryTrendCharts from './LiveTelemetryTrendCharts';
 
 const DEFAULT_HOTKEY = 'Alt+Shift+P';
 
@@ -137,7 +138,13 @@ export default function HudStyleGallery({
     window.electronAPI?.getHardwareStats?.().then((hw) => {
       if (active && hw) setHwStats(hw);
     }).catch(() => {});
-    return () => { active = false; };
+    const unsubHw = window.electronAPI?.onHardwareStats?.((hw) => {
+      if (active && hw) setHwStats(hw);
+    });
+    return () => {
+      active = false;
+      if (typeof unsubHw === 'function') unsubHw();
+    };
   }, [propTraySettings, propOverlayEnabled]);
 
   const applySettingPatch = useCallback(async (partial) => {
@@ -645,7 +652,42 @@ export default function HudStyleGallery({
             )}
           </div>
         </div>
+
+        {(hwStats?.telemetryBinaryStale || hwStats?.telemetryBinaryValid === false) && (
+          <div
+            role="status"
+            data-testid="stale-telemetry-notice"
+            className="rounded-xl border border-amber-500/40 bg-amber-950/35 px-3.5 py-2.5 text-[11px] font-mono text-amber-200 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div>
+              {hwStats?.telemetryBinaryValid === false ? (
+                <>
+                  <span className="font-bold text-amber-300">Native telemetry helper missing or unverified.</span>{' '}
+                  <span className="text-amber-100/85">
+                    Live FPS and Frame Gen (2x–6x) show Unavailable because <code className="text-amber-300">sn_telemetry.exe</code> failed SHA-256 verification. Run <code className="text-amber-300">npm run build:native</code> on Windows x64 to restore it.
+                  </span>
+                </>
+              ) : hwStats?.telemetryBinaryReason === 'missing_source_stamp' ? (
+                <>
+                  <span className="font-bold text-amber-300">Telemetry helper source stamp missing.</span>{' '}
+                  <span className="text-amber-100/85">
+                    FG status shows Unavailable because <code className="text-amber-300">sn_telemetry.src.sha256</code> is missing or invalid. Run <code className="text-amber-300">npm run build:native</code> on Windows x64 to regenerate and verify the helper.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="font-bold text-amber-300">Telemetry helper needs rebuild for live Frame Gen (2x–6x).</span>{' '}
+                  <span className="text-amber-100/85">
+                    The packaged helper binary predates the latest source, so FG status shows Unavailable until you run <code className="text-amber-300">npm run build:native</code> on Windows x64.
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
+
+      <LiveTelemetryTrendCharts hwStats={hwStats} />
     </div>
   );
 }

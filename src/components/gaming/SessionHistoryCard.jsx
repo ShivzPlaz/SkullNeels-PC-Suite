@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { History, Trash2, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export default function SessionHistoryCard({ onLog }) {

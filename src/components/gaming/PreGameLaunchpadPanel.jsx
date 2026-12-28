@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RotateCcw,
   ShieldCheck,
@@ -116,7 +116,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
 
   const activeSession = state?.activeSession || null;
   const stepDefinitions = useMemo(() => state?.stepDefinitions || [], [state]);
-  const enabledSteps = state?.enabledSteps || {};
+  const enabledSteps = useMemo(() => state?.enabledSteps || {}, [state]);
 
   const displaySteps = useMemo(() => {
     if (activeSession?.steps && Array.isArray(activeSession.steps) && activeSession.steps.length > 0) {

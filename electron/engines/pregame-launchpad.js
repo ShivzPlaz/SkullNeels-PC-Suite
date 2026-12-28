@@ -16,6 +16,15 @@ const STEP_DEFINITIONS = Object.freeze([
     defaultEnabled: true
   },
   {
+    id: 'health_driver_check',
+    title: 'System Health & GPU Driver Check',
+    description: 'Read-only check for thermal headroom, free RAM, pending Windows reboot flags, and GPU driver status.',
+    icon: 'health',
+    category: 'Health',
+    reversible: false,
+    defaultEnabled: true
+  },
+  {
     id: 'ram_headroom',
     title: 'Idle RAM Headroom Trim',
     description: 'Reclaims stale background working sets strictly before a game starts (auto-skipped while playing).',
@@ -177,6 +186,9 @@ function createPreGameLaunchpad(options = {}) {
 
   const nowFn = typeof options.now === 'function' ? options.now : () => Date.now();
   const isGameActiveFn = typeof options.isGameActive === 'function' ? options.isGameActive : async () => ({ active: false, gameName: '' });
+  const checkHealthDriversFn = typeof options.checkSystemHealthAndDrivers === 'function'
+    ? options.checkSystemHealthAndDrivers
+    : async () => ({ ok: true, status: 'ok', warnings: [], summary: 'No pending warnings detected.' });
   const trimSystemRamFn = typeof options.trimSystemRam === 'function' ? options.trimSystemRam : async () => ({ ok: false, skipped: true, reason: 'unavailable' });
   const trimBrowserRamFn = typeof options.trimBrowserRam === 'function' ? options.trimBrowserRam : async () => ({ ok: false, skipped: true, reason: 'unavailable' });
   const getGamingUltraFn = typeof options.getGamingUltraStatus === 'function' ? options.getGamingUltraStatus : async () => ({ active: false, powerScheme: 'Balanced' });
@@ -328,6 +340,24 @@ function createPreGameLaunchpad(options = {}) {
             step.detail = active
               ? `Detected active session${detectedGameName ? ` (${detectedGameName})` : ''}. Automatic RAM/browser trimming will be skipped to protect gameplay.`
               : 'No active game or anti-cheat conflict detected. Full pre-game preparation cleared.';
+          } else if (step.id === 'health_driver_check') {
+            const hdRes = await checkHealthDriversFn().catch((err) => ({ ok: false, warnings: [], error: err?.message }));
+            const warnings = Array.isArray(hdRes?.warnings) ? hdRes.warnings.filter(Boolean) : [];
+            if (hdRes?.ok === false) {
+              step.status = 'skipped';
+              step.savedLabel = 'Unavailable';
+              step.detail = hdRes?.error || 'System health & driver check unavailable in this environment.';
+            } else {
+              step.status = 'done';
+              const freeGb = Number.isFinite(Number(hdRes?.freeRamGb)) ? `${Number(hdRes.freeRamGb).toFixed(1)} GB free` : '';
+              const driverLabel = hdRes?.gpuDriverLabel ? String(hdRes.gpuDriverLabel) : 'User-Mode OK';
+              step.beforeLabel = freeGb || 'Read-Only Scan';
+              step.afterLabel = driverLabel;
+              step.savedLabel = warnings.length > 0 ? `${warnings.length} Advisory` : 'All Clear';
+              step.detail = warnings.length > 0
+                ? warnings.join(' · ')
+                : (hdRes?.summary || 'Thermals, free RAM, reboot flags, and GPU telemetry look ready.');
+            }
           } else if (step.id === 'ram_headroom') {
             // Non-negotiable invariant: ZERO automatic RAM flushing while a game is running
             if (gameActiveDetected || isAutoTrigger) {

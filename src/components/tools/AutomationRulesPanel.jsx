@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Workflow,
   Plus,
@@ -36,6 +36,7 @@ const EMPTY_FORM = {
   idleMinutes: 15,
   thresholdPct: 80,
   thresholdMb: 4096,
+  thresholdC: 83,
   cooldownMinutes: 10,
   selectedActions: ['engage_gaming_ultra'],
   dnsPreset: 'cloudflare'
@@ -54,6 +55,10 @@ function formatTriggerSummary(trigger) {
       return `System RAM ≥ ${trigger.thresholdPct || 80}%`;
     case 'browser_ram_threshold':
       return `Browser RAM ≥ ${Math.round(((trigger.thresholdMb || 4096) / 1024) * 10) / 10} GB`;
+    case 'gpu_temp_threshold':
+      return `GPU temp ≥ ${trigger.thresholdC || 83}°C`;
+    case 'vram_threshold':
+      return `GPU VRAM ≥ ${trigger.thresholdPct || 85}%`;
     default:
       return trigger.type;
   }
@@ -77,8 +82,9 @@ function formFromRule(rule) {
     triggerType: rule.trigger?.type || 'game_launch',
     gameName: rule.trigger?.gameName || '',
     idleMinutes: rule.trigger?.idleMinutes ?? 15,
-    thresholdPct: rule.trigger?.thresholdPct ?? 80,
+    thresholdPct: rule.trigger?.thresholdPct ?? (rule.trigger?.type === 'vram_threshold' ? 85 : 80),
     thresholdMb: rule.trigger?.thresholdMb ?? 4096,
+    thresholdC: rule.trigger?.thresholdC ?? 83,
     cooldownMinutes: rule.cooldownMinutes ?? 10,
     selectedActions: actions.map((a) => a.type),
     dnsPreset: dnsAct?.preset || 'cloudflare'
@@ -95,6 +101,10 @@ function payloadFromForm(form) {
     trigger.thresholdPct = Number(form.thresholdPct) || 80;
   } else if (form.triggerType === 'browser_ram_threshold') {
     trigger.thresholdMb = Number(form.thresholdMb) || 4096;
+  } else if (form.triggerType === 'gpu_temp_threshold') {
+    trigger.thresholdC = Number(form.thresholdC) || 83;
+  } else if (form.triggerType === 'vram_threshold') {
+    trigger.thresholdPct = Number(form.thresholdPct) || 85;
   }
 
   const actions = form.selectedActions.map((type) => (
@@ -638,6 +648,34 @@ export default function AutomationRulesPanel({ onLog }) {
                     step={256}
                     value={form.thresholdMb}
                     onChange={(e) => setForm((p) => ({ ...p, thresholdMb: e.target.value }))}
+                    className={`w-full rounded-xl border px-3 py-2 text-xs font-mono outline-none ${inputSurface}`}
+                  />
+                </label>
+              )}
+
+              {form.triggerType === 'gpu_temp_threshold' && (
+                <label className="block space-y-1.5">
+                  <span className={`text-xs font-semibold ${textPrimary}`}>GPU Temperature Threshold °C (60–98)</span>
+                  <input
+                    type="number"
+                    min={60}
+                    max={98}
+                    value={form.thresholdC}
+                    onChange={(e) => setForm((p) => ({ ...p, thresholdC: e.target.value }))}
+                    className={`w-full rounded-xl border px-3 py-2 text-xs font-mono outline-none ${inputSurface}`}
+                  />
+                </label>
+              )}
+
+              {form.triggerType === 'vram_threshold' && (
+                <label className="block space-y-1.5">
+                  <span className={`text-xs font-semibold ${textPrimary}`}>GPU VRAM Threshold % (50–98)</span>
+                  <input
+                    type="number"
+                    min={50}
+                    max={98}
+                    value={form.thresholdPct}
+                    onChange={(e) => setForm((p) => ({ ...p, thresholdPct: e.target.value }))}
                     className={`w-full rounded-xl border px-3 py-2 text-xs font-mono outline-none ${inputSurface}`}
                   />
                 </label>

@@ -1,4 +1,3 @@
-import React from 'react';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export default function RevoCompleteStage({

@@ -1,4 +1,3 @@
-import React from 'react';
 import Icon3D from './Icon3D';
 import { useTheme } from '../context/ThemeContext';
 

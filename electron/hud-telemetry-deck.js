@@ -229,7 +229,25 @@ function resolveFrameGenInfo(stats = {}) {
   const displayedFps = Math.round(disp);
 
   const rend = Number(stats.renderedFps);
-  const renderedFps = (rend > 0 && Number.isFinite(rend)) ? Math.round(rend) : displayedFps;
+  const hasRealRend = rend > 0 && Number.isFinite(rend);
+  const helperUnavailable = Boolean(
+    stats.fgUnavailable === true ||
+    stats.telemetryBinaryValid === false ||
+    (stats.telemetryBinaryStale === true && !hasRealRend && stats.frameGenActive !== true)
+  );
+  if (helperUnavailable && !hasRealRend && stats.frameGenActive !== true) {
+    return {
+      displayedFps,
+      renderedFps: null,
+      isFrameGenActive: false,
+      fgUnavailable: true,
+      ratio: null,
+      multiplier: null,
+      multiplierLabel: '',
+      badgeText: ''
+    };
+  }
+  const renderedFps = hasRealRend ? Math.round(rend) : displayedFps;
   const rawRatio = renderedFps > 0 ? displayedFps / renderedFps : 1;
   const deltaFps = displayedFps - renderedFps;
 
@@ -320,6 +338,20 @@ function analyzeHudBottleneck(stats = {}) {
       return {
         headline: 'FPS needs Administrator',
         hint: 'Run as Administrator to show live game FPS',
+        tone: 'amber'
+      };
+    }
+    if (stats?.telemetryBinaryValid === false) {
+      return {
+        headline: 'Telemetry helper unavailable',
+        hint: 'Rebuild sn_telemetry.exe on Windows x64 to restore live FPS & Frame Gen',
+        tone: 'amber'
+      };
+    }
+    if (stats?.telemetryBinaryStale) {
+      return {
+        headline: 'Telemetry helper stale',
+        hint: 'Rebuild sn_telemetry.exe on Windows x64 for live Frame Gen (2x–6x)',
         tone: 'amber'
       };
     }

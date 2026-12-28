@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { RefreshCw, Zap } from 'lucide-react';
 import SafetyCheckpointModal from '../components/SafetyCheckpointModal';
 import Icon3D from '../components/Icon3D';

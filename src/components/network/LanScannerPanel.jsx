@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Wifi,
   RefreshCw,
@@ -57,7 +57,7 @@ export default function LanScannerPanel({ onLog }) {
     runScan();
   }, [runScan]);
 
-  const devices = Array.isArray(scanData?.devices) ? scanData.devices : [];
+  const devices = useMemo(() => (Array.isArray(scanData?.devices) ? scanData.devices : []), [scanData]);
 
   const filteredDevices = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();

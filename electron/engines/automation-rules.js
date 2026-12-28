@@ -13,7 +13,9 @@ const TRIGGER_TYPES = Object.freeze([
   { id: 'game_exit', label: 'Game exits', description: 'Fires when a tracked game session closes.' },
   { id: 'idle_ac', label: 'PC idle on AC power', description: 'Fires after the system stays idle while plugged in.' },
   { id: 'ram_threshold', label: 'System RAM crosses %', description: 'Fires when memory usage stays above your chosen threshold.' },
-  { id: 'browser_ram_threshold', label: 'Browser RAM crosses MB', description: 'Fires when open browsers exceed your chosen MB budget.' }
+  { id: 'browser_ram_threshold', label: 'Browser RAM crosses MB', description: 'Fires when open browsers exceed your chosen MB budget.' },
+  { id: 'gpu_temp_threshold', label: 'GPU temp crosses °C', description: 'Fires when GPU temperature hits your thermal threshold.' },
+  { id: 'vram_threshold', label: 'GPU VRAM crosses %', description: 'Fires when dedicated GPU memory usage hits your budget.' }
 ]);
 
 const ACTION_TYPES = Object.freeze([
@@ -74,6 +76,38 @@ const STARTER_TEMPLATES = Object.freeze([
       { type: 'trim_idle_ram' }
     ],
     cooldownMinutes: 60
+  },
+  {
+    templateId: 'tpl-gpu-thermal-guard',
+    name: 'GPU Thermal Guard',
+    description: 'Restores Balanced power when GPU temperature reaches 83°C to ease sustained heat and fan noise.',
+    trigger: { type: 'gpu_temp_threshold', thresholdC: 83 },
+    actions: [
+      { type: 'restore_defaults' }
+    ],
+    cooldownMinutes: 10
+  },
+  {
+    templateId: 'tpl-vram-relief',
+    name: 'VRAM Pressure Relief',
+    description: 'Trims idle background browser memory when VRAM climbs past 85% (auto-skipped mid-game).',
+    trigger: { type: 'vram_threshold', thresholdPct: 85 },
+    actions: [
+      { type: 'trim_browsers' },
+      { type: 'trim_idle_ram' }
+    ],
+    cooldownMinutes: 15
+  },
+  {
+    templateId: 'tpl-streaming-prep',
+    name: 'Low-Latency Network Prep',
+    description: 'Switches to Cloudflare DNS and verifies latency before competitive sessions or streams.',
+    trigger: { type: 'game_launch', gameName: '' },
+    actions: [
+      { type: 'switch_dns', preset: 'cloudflare' },
+      { type: 'dns_latency_check' }
+    ],
+    cooldownMinutes: 5
   }
 ]);
 
@@ -105,6 +139,12 @@ function normalizeTrigger(raw) {
   } else if (type === 'browser_ram_threshold') {
     const mb = Number(src.thresholdMb);
     out.thresholdMb = Number.isFinite(mb) ? Math.max(1024, Math.min(16384, Math.round(mb))) : 4096;
+  } else if (type === 'gpu_temp_threshold') {
+    const c = Number(src.thresholdC);
+    out.thresholdC = Number.isFinite(c) ? Math.max(60, Math.min(98, Math.round(c))) : 83;
+  } else if (type === 'vram_threshold') {
+    const pct = Number(src.thresholdPct);
+    out.thresholdPct = Number.isFinite(pct) ? Math.max(50, Math.min(98, Math.round(pct))) : 85;
   }
   return out;
 }
@@ -598,6 +638,12 @@ function createAutomationRulesEngine(options = {}) {
     }
     if (eventType === 'browser_ram_threshold') {
       return (Number(payload.browserRamMb) || 0) >= (rule.trigger.thresholdMb || 4096);
+    }
+    if (eventType === 'gpu_temp_threshold') {
+      return (Number(payload.gpuTemp) || 0) >= (rule.trigger.thresholdC || 83);
+    }
+    if (eventType === 'vram_threshold') {
+      return (Number(payload.vramPct) || 0) >= (rule.trigger.thresholdPct || 85);
     }
     return false;
   }

@@ -586,11 +586,17 @@
     setText('dFps', fpsVal !== null ? fpsVal : '--');
     setColor('dFps', fpsColor(fpsVal));
     setText('dSrc', hasFps ? 'LIVE' : 'STANDBY');
-    setText('dRealSub', (fg.rendered !== null ? fg.rendered : '--') + ' rendered FPS');
+    var helperMissing = stats.telemetryBinaryValid === false;
+    var helperStale = stats.telemetryBinaryStale === true;
+    var isFgUnavailable = Boolean(!fg.active && (stats.fgUnavailable === true || helperMissing || (helperStale && (!hasFps || stats.renderedFps === null || stats.renderedFps === undefined))));
+    setText('dRealSub', isFgUnavailable ? '-- rendered FPS' : ((fg.rendered !== null ? fg.rendered : '--') + ' rendered FPS'));
     if (fg.active) {
       var fgStrength = fg.badge.replace(/^FG\s*/i, '').trim() || 'Active';
       setText('dFgStatus', 'FG: ' + fgStrength + ' (2x–6x)');
       setColor('dFgStatus', '#fde047');
+    } else if (isFgUnavailable) {
+      setText('dFgStatus', helperMissing ? 'FG: Unavailable (helper missing)' : 'FG: Unavailable (stale helper)');
+      setColor('dFgStatus', '#fbbf24');
     } else {
       setText('dFgStatus', hasFps ? 'FG: Off · 1x Native' : 'FG: Off · Standby');
       setColor('dFgStatus', '#cbd5e1');

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Trash2, 
   Search, 
@@ -60,6 +60,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
       isScanningRef.current = false;
       scanSeqRef.current += 1;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

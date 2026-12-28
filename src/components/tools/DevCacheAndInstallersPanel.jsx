@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Package, Download, RefreshCw, Loader2, Info } from 'lucide-react';
 import SafetyTierBadge from '../SafetyTierBadge';
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { RefreshCw, Key, Loader2, EyeOff, Eye, Check, Copy } from 'lucide-react';
 import Icon3D from '../Icon3D';
 import SafetyTierBadge from '../SafetyTierBadge';

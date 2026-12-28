@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import Icon3D from '../components/Icon3D';
 import SubTabBar from '../components/SubTabBar';
 import { useActionModal } from '../context/ActionModalContext';

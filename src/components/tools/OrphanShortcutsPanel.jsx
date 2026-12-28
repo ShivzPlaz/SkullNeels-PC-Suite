@@ -1,4 +1,3 @@
-import React from 'react';
 import { Loader2, Search, Trash2 } from 'lucide-react';
 import SafetyTierBadge from '../SafetyTierBadge';
 import StickyActionBar from '../StickyActionBar';

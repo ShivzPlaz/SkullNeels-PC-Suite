@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import SubTabBar from '../components/SubTabBar';
 import Icon3D from '../components/Icon3D';
 import GeneralCleanTab from './GeneralCleanTab';

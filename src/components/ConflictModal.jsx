@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AlertTriangle, X, PowerOff, Check, EyeOff } from 'lucide-react';
 
 export default function ConflictModal({ isOpen, conflictingApps = [], onProceed, onCancel }) {

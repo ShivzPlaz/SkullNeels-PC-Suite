@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Flame, Check, Loader2, BatteryWarning, RefreshCw, CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
 import Icon3D from '../Icon3D';
 import SafetyTierBadge from '../SafetyTierBadge';
@@ -102,6 +102,7 @@ export default function GamingUltraModePanel({ onLog, isAdmin }) {
     return () => {
       if (typeof unsub === 'function') unsub();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleToggleGamingMode = async () => {

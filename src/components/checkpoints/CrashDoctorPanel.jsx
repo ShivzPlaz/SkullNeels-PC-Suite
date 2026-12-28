@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   RefreshCw,
   AlertTriangle,
@@ -55,6 +55,7 @@ export default function CrashDoctorPanel({ onLog }) {
 
   useEffect(() => {
     runAnalysis(30);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const counts = report?.counts || { bsodCount: 0, kernelPowerCount: 0, gpuTdrCount: 0, appCrashCount: 0, minidumpCount: 0 };

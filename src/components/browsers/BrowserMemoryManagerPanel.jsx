@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   MemoryStick,
   ShieldCheck,
@@ -182,6 +181,31 @@ export default function BrowserMemoryManagerPanel({
                     <span>· {lastResult.skippedProcessCount} skipped</span>
                     {lastResult.durationMs >= 0 && <span>· {lastResult.durationMs} ms</span>}
                   </p>
+                )}
+                {!lastResult.ok && lastResult.diagnostic && (
+                  <div
+                    data-testid="browser-trim-diagnostic"
+                    className="mt-2 rounded-lg bg-black/30 border border-white/[0.1] px-2.5 py-2 space-y-1 text-[10.5px] font-mono"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-200">
+                      <span className="uppercase tracking-wider font-bold opacity-90">
+                        {String(lastResult.diagnostic.category || 'helper_error').replace(/_/g, ' ')}
+                      </span>
+                      {Number.isFinite(lastResult.diagnostic.exitCode) && (
+                        <span className="opacity-75">· Exit {lastResult.diagnostic.exitCode}</span>
+                      )}
+                    </div>
+                    {lastResult.diagnostic.hint && (
+                      <p className="font-sans text-[11px] text-slate-200/90">
+                        {lastResult.diagnostic.hint}
+                      </p>
+                    )}
+                    {lastResult.diagnostic.detail && (
+                      <p className="opacity-70 break-words">
+                        {lastResult.diagnostic.detail}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   Lightbulb,
   X,
@@ -169,9 +169,9 @@ export const GUIDE_STEPS = [
     title: 'Gaming Hub & Pre-Game Launchpad',
     kicker: '5 Focused Tabs · Launchpad · HUD Studio',
     summary:
-      'Run the Pre-Game Launchpad & Gaming Ultra Mode, customize the high-contrast FPS HUD with FG 2x–6x tracking, manage Game & Work Profiles, inspect Frame Pacing & Latency, and review Session History & Benchmarks.',
+      'Run the Pre-Game Launchpad (with health & GPU driver checks) & Gaming Ultra Mode, customize the high-contrast FPS HUD with FG 2x–6x tracking and live VRAM/thermal trend graphs, manage Game & Work Profiles, inspect Frame Pacing & Latency, and review Session History & Benchmarks.',
     tip: 'Press Alt+Shift+P anytime to toggle your live in-game HUD.',
-    keywords: 'gaming launchpad pre-game pregame auto restore rollback ultra mode hud overlay studio frame pacing 1% low profiles auto switch latency history work benchmark alt shift p fps',
+    keywords: 'gaming launchpad pre-game pregame health driver check auto restore rollback ultra mode hud overlay studio vram thermal trend graph frame pacing 1% low profiles auto switch latency history work benchmark alt shift p fps',
     tools: [
       { label: 'Launchpad & Boost', tab: 'gaming', subTab: 'launchpad' },
       { label: 'HUD & Overlay', tab: 'gaming', subTab: 'hudstyles' },
@@ -209,9 +209,9 @@ export const GUIDE_STEPS = [
     title: 'Automation Rules & Scheduler',
     kicker: 'IF → THEN Rules · Dry-Run · Task Scheduler',
     summary:
-      'Create user-mode IF → THEN automation rules with built-in anti-cheat guards, dry-run previews, starter templates, and an undo log — alongside recurring Windows Task Scheduler jobs.',
+      'Create user-mode IF → THEN automation rules (including GPU temp and VRAM thresholds) with built-in anti-cheat guards, dry-run previews, starter templates, and an undo log — alongside recurring Windows Task Scheduler jobs.',
     tip: 'Always run Dry-Run first to preview which actions execute or get safely skipped mid-game.',
-    keywords: 'automation rules if then dry run undo log templates scheduler recurring task maintenance cron timer',
+    keywords: 'automation rules if then gpu temp thermal vram threshold dry run undo log templates scheduler recurring task maintenance cron timer',
     tools: [
       { label: 'Automation Rules', tab: 'apps', subTab: 'automation' },
       { label: 'Scheduler', tab: 'apps', subTab: 'scheduler' }

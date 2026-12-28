@@ -1,4 +1,3 @@
-import React from 'react';
 import Icon3D from './Icon3D';
 import { ActionStageOverlayHud } from './ActionStageCommon';
 import { ACTION_STAGE_SCENES, resolveActionStageType } from '../utils/actionStageRegistry.mjs';

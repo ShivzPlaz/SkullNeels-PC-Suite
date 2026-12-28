@@ -1,4 +1,3 @@
-import React from 'react';
 import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import Icon3D from '../Icon3D';
 import { safeText, toArray } from '../../utils/networkHelpers';

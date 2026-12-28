@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SETTLE_DURATION_MS, resolveActionStageType } from '../utils/actionStageRegistry.mjs';
 import { useTheme } from '../context/ThemeContext';
 import ActionStageLiteFallback from './ActionStageLiteFallback';

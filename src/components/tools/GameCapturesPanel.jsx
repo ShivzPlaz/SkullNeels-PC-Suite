@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Film,
   Image as ImageIcon,
@@ -47,7 +47,7 @@ export default function GameCapturesPanel({ onLog }) {
     runScan();
   }, [runScan]);
 
-  const clips = Array.isArray(scanData?.clips) ? scanData.clips : [];
+  const clips = useMemo(() => (Array.isArray(scanData?.clips) ? scanData.clips : []), [scanData]);
 
   const sourceList = useMemo(() => {
     const counts = scanData?.bySource || {};

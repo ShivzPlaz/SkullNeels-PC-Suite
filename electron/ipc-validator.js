@@ -1935,7 +1935,7 @@ const CHANNEL_VALIDATORS = {
     }
     if (patch.enabledSteps !== undefined) {
       if (!isPlainObject(patch.enabledSteps)) return fail('enabledSteps must be a plain object.');
-      const allowedSteps = new Set(['anti_cheat_guard', 'ram_headroom', 'browser_trim', 'gaming_ultra', 'dns_preflight', 'focus_shield']);
+      const allowedSteps = new Set(['anti_cheat_guard', 'health_driver_check', 'ram_headroom', 'browser_trim', 'gaming_ultra', 'dns_preflight', 'focus_shield']);
       const cleanSteps = {};
       for (const [k, v] of Object.entries(patch.enabledSteps)) {
         if (!allowedSteps.has(k)) return fail(`Unsupported Launchpad step: ${k}`);
@@ -1965,7 +1965,7 @@ const CHANNEL_VALIDATORS = {
     return ok([clean]);
   },
   'launchpad:revertStep': (args) => {
-    const allowedSteps = new Set(['anti_cheat_guard', 'ram_headroom', 'browser_trim', 'gaming_ultra', 'dns_preflight', 'focus_shield']);
+    const allowedSteps = new Set(['anti_cheat_guard', 'health_driver_check', 'ram_headroom', 'browser_trim', 'gaming_ultra', 'dns_preflight', 'focus_shield']);
     const r = validateString(args[0], { maxLength: 40, label: 'stepId' });
     if (!r.valid) return r;
     if (!allowedSteps.has(r.value)) return fail(`Unsupported Launchpad step: ${r.value}`);
@@ -2017,7 +2017,7 @@ const CHANNEL_VALIDATORS = {
       clean.cooldownMinutes = Math.round(n);
     }
     if (!isPlainObject(raw.trigger)) return fail('trigger must be a plain object.');
-    const allowedTriggers = new Set(['game_launch', 'game_exit', 'idle_ac', 'ram_threshold', 'browser_ram_threshold']);
+    const allowedTriggers = new Set(['game_launch', 'game_exit', 'idle_ac', 'ram_threshold', 'browser_ram_threshold', 'gpu_temp_threshold', 'vram_threshold']);
     if (!allowedTriggers.has(raw.trigger.type)) return fail(`Unsupported trigger type: ${raw.trigger.type}`);
     clean.trigger = { type: raw.trigger.type };
     if (raw.trigger.gameName !== undefined) {
@@ -2032,13 +2032,19 @@ const CHANNEL_VALIDATORS = {
     }
     if (raw.trigger.thresholdPct !== undefined) {
       const n = Number(raw.trigger.thresholdPct);
-      if (!Number.isFinite(n) || n < 50 || n > 95) return fail('thresholdPct must be 50..95.');
+      const maxPct = raw.trigger.type === 'vram_threshold' ? 98 : 95;
+      if (!Number.isFinite(n) || n < 50 || n > maxPct) return fail(`thresholdPct must be 50..${maxPct}.`);
       clean.trigger.thresholdPct = Math.round(n);
     }
     if (raw.trigger.thresholdMb !== undefined) {
       const n = Number(raw.trigger.thresholdMb);
       if (!Number.isFinite(n) || n < 1024 || n > 16384) return fail('thresholdMb must be 1024..16384.');
       clean.trigger.thresholdMb = Math.round(n);
+    }
+    if (raw.trigger.thresholdC !== undefined) {
+      const n = Number(raw.trigger.thresholdC);
+      if (!Number.isFinite(n) || n < 60 || n > 98) return fail('thresholdC must be 60..98.');
+      clean.trigger.thresholdC = Math.round(n);
     }
     const allowedActions = new Set(['engage_gaming_ultra', 'restore_defaults', 'trim_idle_ram', 'trim_browsers', 'switch_dns', 'dns_latency_check', 'quick_clean_temp']);
     const allowedPresets = new Set(['cloudflare', 'quad9', 'adguard', 'dhcp']);

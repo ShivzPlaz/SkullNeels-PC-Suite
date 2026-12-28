@@ -23,6 +23,36 @@ function sanitizeTrimErrorMessage(rawMessage = '', _code = null) {
   return 'Could not free browser memory right now. Close protected or elevated browser windows and try again.';
 }
 
+function buildTrimDiagnostic(rawMessage = '', code = null) {
+  const raw = String(rawMessage || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+  const redacted = raw
+    .replace(/[A-Za-z]:\\Users\\[^\\/\s]+/gi, '%USERPROFILE%')
+    .slice(0, 180);
+  const lower = raw.toLowerCase();
+  const numericCode = (code !== null && code !== undefined && Number.isFinite(Number(code))) ? Number(code) : null;
+  let category = 'helper_error';
+  let hint = 'Close elevated or protected browser windows and try again.';
+  if (lower.includes('timeout') || lower.includes('timed out') || lower.includes('took too long')) {
+    category = 'timeout';
+    hint = 'Close heavy background tabs or raise the Min Process Size filter, then retry.';
+  } else if (lower.includes('access is denied') || lower.includes('unauthorized') || lower.includes('privilege') || lower.includes('elevation')) {
+    category = 'access_denied';
+    hint = 'The browser is running with higher privileges. Close elevated tabs or run the app as Administrator.';
+  } else if (lower.includes('add-type') || lower.includes('csc') || lower.includes('compiler') || lower.includes('blocked')) {
+    category = 'policy_blocked';
+    hint = 'Security policy or antivirus blocked inline helper compilation. Retry after allowing standard PowerShell execution.';
+  } else if (lower.includes('enoent') || lower.includes('could not start')) {
+    category = 'spawn_failed';
+    hint = 'Windows PowerShell could not be started from System32.';
+  }
+  return {
+    category,
+    exitCode: numericCode,
+    hint,
+    detail: redacted || (numericCode !== null ? `PowerShell exited with status ${numericCode}.` : 'No additional stderr output reported.')
+  };
+}
+
 function summarizePowerShellError(stderr = '', code = null) {
   return sanitizeTrimErrorMessage(stderr, code);
 }
@@ -45,7 +75,9 @@ function runPowerShellStdin(psBin, script, timeoutMs = 15000) {
     };
     const timer = setTimeout(() => {
       try { child.kill(); } catch {}
-      finish(new Error('Browser memory trim took too long. Close heavy tabs and try again.'));
+      const err = new Error('Browser memory trim took too long. Close heavy tabs and try again.');
+      err.diagnostic = buildTrimDiagnostic('timeout', null);
+      finish(err);
     }, timeoutMs);
     if (child.stdout) {
       child.stdout.on('data', (chunk) => {
@@ -57,10 +89,16 @@ function runPowerShellStdin(psBin, script, timeoutMs = 15000) {
         if (stderr.length < 64 * 1024) stderr += chunk.toString('utf8');
       });
     }
-    child.on('error', () => finish(new Error('Could not start the Windows memory helper. Please try again.')));
+    child.on('error', (spawnErr) => {
+      const err = new Error('Could not start the Windows memory helper. Please try again.');
+      err.diagnostic = buildTrimDiagnostic(spawnErr?.message || 'could not start', null);
+      finish(err);
+    });
     child.on('close', (code) => {
       if (code !== 0 && !stdout.trim()) {
-        finish(new Error(summarizePowerShellError(stderr, code)));
+        const err = new Error(summarizePowerShellError(stderr, code));
+        err.diagnostic = buildTrimDiagnostic(stderr, code);
+        finish(err);
       } else {
         finish(null, { stdout, stderr, code });
       }
@@ -69,8 +107,10 @@ function runPowerShellStdin(psBin, script, timeoutMs = 15000) {
       const normalized = String(script || '').replace(/\r?\n/g, '\r\n');
       child.stdin.write(`${normalized}\r\n\r\n`);
       child.stdin.end();
-    } catch {
-      finish(new Error('Could not send the memory trim request. Please try again.'));
+    } catch (writeErr) {
+      const err = new Error('Could not send the memory trim request. Please try again.');
+      err.diagnostic = buildTrimDiagnostic(writeErr?.message || 'stdin write failed', null);
+      finish(err);
     }
   });
 }
@@ -313,10 +353,14 @@ async function defaultTrimPidsWin32(pids = [], options = {}) {
   const { stdout, stderr } = await runPowerShellStdin(psBin, script, 15000);
   const parsed = parseLastJsonPayload(stdout, null);
   if (!parsed || typeof parsed !== 'object') {
-    throw new Error(summarizePowerShellError(stderr));
+    const err = new Error(summarizePowerShellError(stderr));
+    err.diagnostic = buildTrimDiagnostic(stderr || 'Helper returned no JSON payload.', null);
+    throw err;
   }
   if (parsed.ok === false) {
-    throw new Error(sanitizeTrimErrorMessage(parsed.error || stderr));
+    const err = new Error(sanitizeTrimErrorMessage(parsed.error || stderr));
+    err.diagnostic = buildTrimDiagnostic(parsed.error || stderr, null);
+    throw err;
   }
   return {
     foregroundPid: Number(parsed.foregroundPid || 0),
@@ -578,7 +622,8 @@ async function freeSelectedBrowserMemory(browserIds = [], options = {}) {
     return {
       ok: false,
       selectedBrowserIds: selectedIds,
-      error: sanitizeTrimErrorMessage(err?.message || '')
+      error: sanitizeTrimErrorMessage(err?.message || ''),
+      diagnostic: err?.diagnostic || buildTrimDiagnostic(err?.message || '', null)
     };
   } finally {
     memoryTrimInFlight = false;

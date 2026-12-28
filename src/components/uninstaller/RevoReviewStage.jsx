@@ -1,4 +1,3 @@
-import React from 'react';
 import { Database, FolderOpen, ExternalLink } from 'lucide-react';
 
 export default function RevoReviewStage({

@@ -83,6 +83,7 @@ export default function DiskVisualizerPanel({ onLog }) {
   useEffect(() => {
     loadDrives();
     runScan('C:\\');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleAbort = async () => {
@@ -122,7 +123,10 @@ export default function DiskVisualizerPanel({ onLog }) {
 
   const currentNode = breadcrumbs[breadcrumbs.length - 1] || treeResult?.root || null;
   const isAtRoot = breadcrumbs.length <= 1;
-  const baseChildren = Array.isArray(currentNode?.children) ? currentNode.children : [];
+  const baseChildren = useMemo(
+    () => (Array.isArray(currentNode?.children) ? currentNode.children : []),
+    [currentNode]
+  );
 
   const displayItems = useMemo(() => {
     if (isAtRoot && includeFreeSlice && volumeStats && volumeStats.freeBytes > 0) {

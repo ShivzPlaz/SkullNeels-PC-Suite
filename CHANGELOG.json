@@ -2,6 +2,22 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.0",
+      "date": "2026-12-28",
+      "title": "SkullNeel's PC Suite v2.7.0 — Live VRAM & Thermal Trends, Pre-Game Health Check & Smart Automation Expansion",
+      "changes": [
+        "Live GPU VRAM & Thermal Trend Graphs: Added rolling 60-sample user-mode area sparklines for GPU VRAM %, GPU temperature, and CPU temperature inside HUD Studio without altering the in-game HUD layout.",
+        "Explicit Frame Gen Unavailable Notice: Detects stale prebuilt telemetry helper binaries and shows a clear FG: Unavailable (stale helper) state on the HUD plus a rebuild banner in HUD Studio.",
+        "Automated Pre-Game Health & GPU Driver Check: Added a read-only Launchpad step verifying free RAM headroom, thermal headroom, pending Windows reboot flags, and telemetry helper readiness.",
+        "Expanded Smart Automation Rules: Added GPU temperature (°C) and VRAM (%) triggers along with 3 new starter templates (GPU Thermal Guard, VRAM Pressure Relief, and Low-Latency Network Prep)."
+      ],
+      "fixes": [
+        "Restored missing build/installer.nsh NSIS customCheckAppRunning hook using image-only taskkill commands (zero /T tree-kill and zero user data deletion).",
+        "Added structured, path-redacted error diagnostics (category, exit code, and actionable hint) to Browser Memory Trim failure banners.",
+        "Removed all 128 ESLint warnings across src/ (unused React imports, unused icons/props, and React hook dependency warnings)."
+      ]
+    },
+    {
       "version": "2.6.9",
       "date": "2026-12-28",
       "title": "SkullNeel's PC Suite v2.6.9 — User-Mode VRAM Monitor, Kinetic HUD Sparklines & Browser Trim Polish",

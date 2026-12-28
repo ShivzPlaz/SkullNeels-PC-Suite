@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Zap, 
   CheckCircle2, 
@@ -34,6 +34,7 @@ export default function WindowsDebloaterTab({ onLog, isAdmin, embedded = false }
 
   useEffect(() => {
     loadDebloaters(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadDebloaters = async (force = true) => {

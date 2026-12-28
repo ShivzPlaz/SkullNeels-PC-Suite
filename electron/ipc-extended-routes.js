@@ -417,6 +417,58 @@ function registerExtendedIpcRoutes({
         return { active: false, gameName: '' };
       }
     },
+    checkSystemHealthAndDrivers: async () => {
+      try {
+        const osMod = require('os');
+        const hw = hardware.getLatest?.() || {};
+        const freeRamGb = Number((osMod.freemem() / (1024 ** 3)).toFixed(1));
+        const totalRamGb = Number((osMod.totalmem() / (1024 ** 3)).toFixed(1));
+        const warnings = [];
+        if (totalRamGb > 0 && freeRamGb < 3.0) {
+          warnings.push(`Low free RAM (${freeRamGb.toFixed(1)} GB available). Consider trimming idle browsers before play.`);
+        }
+        const gpuTemp = Number(hw.gpuTemp);
+        if (Number.isFinite(gpuTemp) && gpuTemp >= 80) {
+          warnings.push(`GPU already warm (${Math.round(gpuTemp)}°C). Check fan curve or airflow.`);
+        }
+        const cpuTemp = Number(hw.cpuTemp);
+        if (Number.isFinite(cpuTemp) && cpuTemp >= 85) {
+          warnings.push(`CPU already warm (${Math.round(cpuTemp)}°C). Check cooler load or background tasks.`);
+        }
+        let wuLock = { rebootPending: false };
+        if (typeof telemetryService?.checkWindowsUpdateLockNative === 'function') {
+          wuLock = await telemetryService.checkWindowsUpdateLockNative({ timeoutMs: 2500 }).catch(() => ({ rebootPending: false }));
+          if (wuLock?.rebootPending) {
+            warnings.push('Windows Update has a pending reboot that may interrupt background drivers.');
+          }
+        }
+        let binStatus = { stale: false };
+        if (typeof telemetryService?.getBinaryStatus === 'function') {
+          binStatus = telemetryService.getBinaryStatus();
+          if (binStatus?.stale) {
+            warnings.push('Telemetry helper needs rebuild (npm run build:native on Windows x64) for live Frame Gen.');
+          }
+        }
+        const gpuDriverLabel = hw.gpuName
+          ? (binStatus?.stale ? `${hw.gpuName} (Helper stale)` : hw.gpuName)
+          : (binStatus?.stale ? 'Helper stale' : 'User-Mode OK');
+        return {
+          ok: true,
+          status: warnings.length > 0 ? 'warning' : 'ok',
+          freeRamGb,
+          totalRamGb,
+          gpuDriverLabel,
+          rebootPending: Boolean(wuLock?.rebootPending),
+          telemetryBinaryStale: Boolean(binStatus?.stale),
+          warnings,
+          summary: warnings.length === 0
+            ? `${freeRamGb.toFixed(1)} GB RAM free, thermals nominal, no pending reboot flags.`
+            : warnings.join(' · ')
+        };
+      } catch (err) {
+        return { ok: false, warnings: [], error: err?.message || 'Health & driver scan unavailable.' };
+      }
+    },
     trimSystemRam: async () => {
       if (typeof optimizer.flushStandbyList === 'function') {
         const r = await optimizer.flushStandbyList();

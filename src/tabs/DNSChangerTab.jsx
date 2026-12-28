@@ -1,4 +1,3 @@
-import React from 'react';
 import { Wifi } from 'lucide-react';
 import Icon3D from '../components/Icon3D';
 import ActionStageHost from '../components/ActionStageHost';

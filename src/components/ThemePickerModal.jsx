@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, X, Sparkles, Layers, Gauge, MousePointerClick } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { TrendingUp, RefreshCw, AlertTriangle, Trash2 } from 'lucide-react';
 
 function MiniSparkline({ values = [], color = 'currentColor', label = 'Trend' }) {

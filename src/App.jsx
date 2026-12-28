@@ -547,6 +547,7 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
       if (typeof unsubPostUpdate === 'function') unsubPostUpdate();
       if (typeof unsubScheduledRun === 'function') unsubScheduledRun();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const initApp = async () => {

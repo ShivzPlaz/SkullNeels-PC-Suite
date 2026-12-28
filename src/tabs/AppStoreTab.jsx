@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, X } from 'lucide-react';
 import Icon3D from '../components/Icon3D';
 import SubTabBar from '../components/SubTabBar';

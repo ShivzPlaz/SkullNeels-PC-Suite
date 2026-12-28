@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Briefcase, Play, RotateCcw, CheckCircle2 } from 'lucide-react';
 import SafetyTierBadge from '../SafetyTierBadge';
 

@@ -1,5 +1,5 @@
-import React, { useRef, useEffect } from 'react';
-import { Terminal, Trash2, X, ChevronDown, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
+import { useRef, useEffect } from 'react';
+import { Terminal, Trash2, ChevronDown, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 
 export default function LogDrawer({ isOpen, onClose, logs, onClearLogs }) {
   const scrollRef = useRef(null);

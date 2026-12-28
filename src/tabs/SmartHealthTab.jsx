@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 const TrendHistoryCharts = lazy(() => import('../components/tools/TrendHistoryCharts'));
 import {
   Thermometer,

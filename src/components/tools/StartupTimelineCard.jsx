@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Clock, RefreshCw } from 'lucide-react';
 
 function badgeTone(eventType) {

@@ -1,13 +1,11 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Play,
   Square,
   ArrowDown,
   ArrowUp,
   Trash2,
-  Loader2,
-  AlertCircle,
-  CheckCircle2
+  AlertCircle
 } from 'lucide-react';
 import Icon3D from '../components/Icon3D';
 import ActionStageHost from '../components/ActionStageHost';

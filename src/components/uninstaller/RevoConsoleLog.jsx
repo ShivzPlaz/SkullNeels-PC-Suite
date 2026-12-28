@@ -1,4 +1,3 @@
-import React from 'react';
 import { Terminal, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function RevoConsoleLog({

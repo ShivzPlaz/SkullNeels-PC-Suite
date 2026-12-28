@@ -1,4 +1,3 @@
-import React from 'react';
 import { ArrowUpDown, Lock } from 'lucide-react';
 import Icon3D from '../Icon3D';
 import SafetyTierBadge from '../SafetyTierBadge';

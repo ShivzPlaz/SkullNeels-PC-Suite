@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 
 const STEP_ANGLE_POSITIONS = [0, 60, 120, 180, 240, 300];

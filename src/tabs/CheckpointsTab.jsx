@@ -1,14 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
-  ShieldCheck, 
-  ShieldAlert, 
   ShieldPlus, 
   RefreshCw, 
   Clock, 
-  ExternalLink, 
-  HardDrive, 
-  Calendar, 
-  CheckCircle2, 
   Loader2, 
   Plus,
   RotateCcw,

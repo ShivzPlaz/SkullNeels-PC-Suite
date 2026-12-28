@@ -8,7 +8,7 @@
 
 import { APPSTORE_CATALOG } from '../data/appStoreCatalog.mjs';
 
-const APP_VERSION = '2.6.9';
+const APP_VERSION = '2.7.0';
 const _shimState = {};
 
 function formatBytesHuman(bytes) {
@@ -141,6 +141,15 @@ export function createWebElectronAPI() {
       defaultEnabled: true
     },
     {
+      id: 'health_driver_check',
+      title: 'System Health & GPU Driver Check',
+      description: 'Read-only check for thermal headroom, free RAM, pending Windows reboot flags, and GPU driver status.',
+      icon: 'health',
+      category: 'Health',
+      reversible: false,
+      defaultEnabled: true
+    },
+    {
       id: 'ram_headroom',
       title: 'Idle RAM Headroom Trim',
       description: 'Reclaims stale background working sets strictly before a game starts (auto-skipped while playing).',
@@ -257,7 +266,9 @@ export function createWebElectronAPI() {
     { id: 'game_exit', label: 'Game exits', description: 'Fires when a tracked game session closes.' },
     { id: 'idle_ac', label: 'PC idle on AC power', description: 'Fires after the system stays idle while plugged in.' },
     { id: 'ram_threshold', label: 'System RAM crosses %', description: 'Fires when memory usage stays above your chosen threshold.' },
-    { id: 'browser_ram_threshold', label: 'Browser RAM crosses MB', description: 'Fires when open browsers exceed your chosen MB budget.' }
+    { id: 'browser_ram_threshold', label: 'Browser RAM crosses MB', description: 'Fires when open browsers exceed your chosen MB budget.' },
+    { id: 'gpu_temp_threshold', label: 'GPU temp crosses °C', description: 'Fires when GPU temperature hits your thermal threshold.' },
+    { id: 'vram_threshold', label: 'GPU VRAM crosses %', description: 'Fires when dedicated GPU memory usage hits your budget.' }
   ];
   const AUTO_ACTION_TYPES = [
     { id: 'engage_gaming_ultra', label: 'Engage Gaming Ultra Mode', reversible: true, category: 'Power', description: 'Captures current power plan and engages Gaming Ultra.' },
@@ -300,6 +311,30 @@ export function createWebElectronAPI() {
       trigger: { type: 'idle_ac', idleMinutes: 15 },
       actions: [{ type: 'quick_clean_temp' }, { type: 'trim_idle_ram' }],
       cooldownMinutes: 60
+    },
+    {
+      templateId: 'tpl-gpu-thermal-guard',
+      name: 'GPU Thermal Guard',
+      description: 'Restores Balanced power when GPU temperature reaches 83°C to ease sustained heat and fan noise.',
+      trigger: { type: 'gpu_temp_threshold', thresholdC: 83 },
+      actions: [{ type: 'restore_defaults' }],
+      cooldownMinutes: 10
+    },
+    {
+      templateId: 'tpl-vram-relief',
+      name: 'VRAM Pressure Relief',
+      description: 'Trims idle background browser memory when VRAM climbs past 85% (auto-skipped mid-game).',
+      trigger: { type: 'vram_threshold', thresholdPct: 85 },
+      actions: [{ type: 'trim_browsers' }, { type: 'trim_idle_ram' }],
+      cooldownMinutes: 15
+    },
+    {
+      templateId: 'tpl-streaming-prep',
+      name: 'Low-Latency Network Prep',
+      description: 'Switches to Cloudflare DNS and verifies latency before competitive sessions or streams.',
+      trigger: { type: 'game_launch', gameName: '' },
+      actions: [{ type: 'switch_dns', preset: 'cloudflare' }, { type: 'dns_latency_check' }],
+      cooldownMinutes: 5
     }
   ];
   const AUTO_ACTION_MAP = new Map(AUTO_ACTION_TYPES.map((a) => [a.id, a]));
@@ -2262,7 +2297,7 @@ export function createWebElectronAPI() {
         secretsIncluded: Boolean(options?.includeSecrets),
         data: {
           appSettings: { ...traySettings },
-          customDnsProfiles: customDnsProfiles.map(({ linkedIpUrl, linkIpUrl, ...rest }) => rest),
+          customDnsProfiles: customDnsProfiles.map(({ linkedIpUrl: _linkedIpUrl, linkIpUrl: _linkIpUrl, ...rest }) => rest),
           gameProfiles: _shimState.GameProfiles || [],
           socketPolicy: { blocked: [], trustedFalsePositives: [] }
         }

@@ -132,6 +132,10 @@ class LiveHardwareMonitor extends EventEmitter {
       fgMultiplier: null,
       fgRatio: null,
       fgBadgeText: '',
+      fgUnavailable: false,
+      telemetryBinaryValid: true,
+      telemetryBinaryStale: false,
+      telemetryBinaryReason: '',
       avgFrameTimeMs: null,
       fps1Low: null,
       fps01Low: null,
@@ -148,6 +152,20 @@ class LiveHardwareMonitor extends EventEmitter {
 
     this._onHwLine = (line) => this.handleHwLine(line);
     telemetryService.on('hw', this._onHwLine);
+  }
+
+  getCachedBinaryStatus(now = Date.now()) {
+    let binaryStatus = { valid: true, stale: false, reason: 'ok' };
+    try {
+      if (typeof telemetryService.getBinaryStatus === 'function') {
+        if (!this._binaryStatusCache || (now - (this._binaryStatusCheckedAt || 0)) > 30000) {
+          this._binaryStatusCache = telemetryService.getBinaryStatus();
+          this._binaryStatusCheckedAt = now;
+        }
+        binaryStatus = this._binaryStatusCache || binaryStatus;
+      }
+    } catch {}
+    return binaryStatus;
   }
 
   sampleNodeCpuUsage() {
@@ -210,7 +228,19 @@ class LiveHardwareMonitor extends EventEmitter {
     const renderedFps = (fps !== null && Number.isFinite(rawRenderedFps) && rawRenderedFps > 0)
       ? Math.round(rawRenderedFps)
       : null;
-    const fgInfo = resolveFrameGenInfo({ fps, renderedFps, frameGenActive: rawFgFlag });
+    const binaryStatus = this.getCachedBinaryStatus(now);
+    const telemetryBinaryValid = binaryStatus.valid !== false;
+    const telemetryBinaryStale = Boolean(binaryStatus.stale);
+    const telemetryBinaryReason = (!telemetryBinaryValid || telemetryBinaryStale)
+      ? String(binaryStatus.reason || (!telemetryBinaryValid ? 'missing_or_unverified_binary' : 'source_hash_mismatch'))
+      : '';
+    const fgInfo = resolveFrameGenInfo({
+      fps,
+      renderedFps,
+      frameGenActive: rawFgFlag,
+      telemetryBinaryValid,
+      telemetryBinaryStale
+    });
     const frameGenActive = fgInfo.isFrameGenActive;
     const avgFrameTimeMs = (fps !== null && frameGenActive && fgInfo.renderedFps > 0)
       ? Number(Math.max(rawResolvedAvgFt || 0, 1000 / fgInfo.renderedFps).toFixed(2))
@@ -235,6 +265,12 @@ class LiveHardwareMonitor extends EventEmitter {
     }
     const sourceLabel = srcParts.length > 0 ? srcParts.join(' + ') : 'User-Mode OS';
 
+    const hasPlaceholderRendered = (fps !== null && (!Number.isFinite(rawRenderedFps) || rawRenderedFps <= 0) && !frameGenActive);
+    const fgUnavailable = Boolean(
+      (fps !== null && (telemetryBinaryStale || !telemetryBinaryValid) && hasPlaceholderRendered) ||
+      (!telemetryBinaryValid && fps === null)
+    );
+
     this.current = {
       cpuUsage,
       cpuTemp,
@@ -247,6 +283,10 @@ class LiveHardwareMonitor extends EventEmitter {
       fgMultiplier: fgInfo.multiplier,
       fgRatio: fgInfo.ratio,
       fgBadgeText: fgInfo.badgeText,
+      fgUnavailable,
+      telemetryBinaryValid,
+      telemetryBinaryStale,
+      telemetryBinaryReason,
       avgFrameTimeMs,
       fps1Low,
       fps01Low,
@@ -348,7 +388,25 @@ class LiveHardwareMonitor extends EventEmitter {
   }
 
   getLatest() {
-    return this.current;
+    const binaryStatus = this.getCachedBinaryStatus(Date.now());
+    const telemetryBinaryValid = binaryStatus.valid !== false;
+    const telemetryBinaryStale = Boolean(binaryStatus.stale);
+    const telemetryBinaryReason = (!telemetryBinaryValid || telemetryBinaryStale)
+      ? String(binaryStatus.reason || (!telemetryBinaryValid ? 'missing_or_unverified_binary' : 'source_hash_mismatch'))
+      : '';
+    const hasPlaceholderRendered = (this.current.fps !== null && this.current.renderedFps === null && !this.current.frameGenActive);
+    const fgUnavailable = Boolean(
+      this.current.fgUnavailable ||
+      (this.current.fps !== null && (telemetryBinaryStale || !telemetryBinaryValid) && hasPlaceholderRendered) ||
+      (!telemetryBinaryValid && this.current.fps === null)
+    );
+    return {
+      ...this.current,
+      fgUnavailable,
+      telemetryBinaryValid,
+      telemetryBinaryStale,
+      telemetryBinaryReason
+    };
   }
 
   stop() {

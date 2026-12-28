@@ -24,7 +24,9 @@ test('automation-rules exposes required trigger types, action types, and starter
     'game_exit',
     'idle_ac',
     'ram_threshold',
-    'browser_ram_threshold'
+    'browser_ram_threshold',
+    'gpu_temp_threshold',
+    'vram_threshold'
   ]);
 
   const actionIds = ACTION_TYPES.map((a) => a.id);
@@ -36,12 +38,67 @@ test('automation-rules exposes required trigger types, action types, and starter
   assert.ok(actionIds.includes('dns_latency_check'));
   assert.ok(actionIds.includes('quick_clean_temp'));
 
-  assert.equal(STARTER_TEMPLATES.length, 4);
+  assert.equal(STARTER_TEMPLATES.length, 7);
   for (const tpl of STARTER_TEMPLATES) {
     assert.ok(tpl.templateId);
     assert.ok(tpl.name);
     assert.ok(tpl.trigger?.type);
     assert.ok(Array.isArray(tpl.actions) && tpl.actions.length >= 1);
+  }
+});
+
+test('automation-rules fires gpu_temp_threshold and vram_threshold triggers with IPC validation', async () => {
+  const dir = makeTempDir();
+  try {
+    let restoreCalls = 0;
+    let browserTrimCalls = 0;
+    const engine = createAutomationRulesEngine({
+      userDataPath: dir,
+      restoreDefaults: async () => { restoreCalls += 1; return { success: true, revertedCount: 1 }; },
+      trimBrowsers: async () => { browserTrimCalls += 1; return { ok: true, totalFreedMb: 640 }; }
+    });
+
+    const gpuRule = engine.saveRule({
+      name: 'GPU Thermal Guard',
+      trigger: { type: 'gpu_temp_threshold', thresholdC: 83 },
+      actions: [{ type: 'restore_defaults' }],
+      cooldownMinutes: 5
+    });
+    assert.equal(gpuRule.success, true);
+
+    const vramRule = engine.saveRule({
+      name: 'VRAM Relief',
+      trigger: { type: 'vram_threshold', thresholdPct: 85 },
+      actions: [{ type: 'trim_browsers' }],
+      cooldownMinutes: 5
+    });
+    assert.equal(vramRule.success, true);
+
+    assert.equal((await engine.handleEvent('gpu_temp_threshold', { gpuTemp: 75 })).triggeredCount, 0);
+    assert.equal((await engine.handleEvent('gpu_temp_threshold', { gpuTemp: 84 })).triggeredCount, 1);
+    assert.equal(restoreCalls, 1);
+
+    assert.equal((await engine.handleEvent('vram_threshold', { vramPct: 70, gameActive: false })).triggeredCount, 0);
+    assert.equal((await engine.handleEvent('vram_threshold', { vramPct: 88, gameActive: false })).triggeredCount, 1);
+    assert.equal(browserTrimCalls, 1);
+
+    assert.equal(ipcValidator.validateChannelArgs('automation:saveRule', [{
+      name: 'Thermal Test',
+      trigger: { type: 'gpu_temp_threshold', thresholdC: 82 },
+      actions: [{ type: 'restore_defaults' }]
+    }]).valid, true);
+    assert.equal(ipcValidator.validateChannelArgs('automation:saveRule', [{
+      name: 'VRAM Test',
+      trigger: { type: 'vram_threshold', thresholdPct: 97 },
+      actions: [{ type: 'trim_browsers' }]
+    }]).valid, true);
+    assert.equal(ipcValidator.validateChannelArgs('automation:saveRule', [{
+      name: 'Bad Temp',
+      trigger: { type: 'gpu_temp_threshold', thresholdC: 120 },
+      actions: [{ type: 'restore_defaults' }]
+    }]).valid, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

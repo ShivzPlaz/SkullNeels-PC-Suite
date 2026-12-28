@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import { useId } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { getTheme3DProfile } from '../themes/theme3dProfiles.mjs';
 import { computeDynamicThemeIconColors } from '../utils/icon3dPalettes.mjs';

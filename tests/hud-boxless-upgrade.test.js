@@ -644,7 +644,7 @@ test('HUD IPC Bridge E2E: telemetry HW| lines -> LiveHardwareMonitor -> overlay 
     { label: '6x', disp: 188, rend: 31, fg: 1, ftIn: 5.32, expectBadge: 'FG 6x', expectStatus: 'FG: 6x (2x–6x)', expectFt: '32.3 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '31 rendered FPS', expectActive: true, expectMult: 6, expectHwRend: 31 },
     { label: 'dynamic', disp: 100, rend: 60, fg: 1, ftIn: 10.0, expectBadge: 'FG', expectStatus: 'FG: Active (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: null, expectHwRend: 60 },
     { label: 'native-1x', disp: 144, rend: 144, fg: 0, ftIn: 6.94, expectBadge: '', expectStatus: 'FG: Off · 1x Native', expectFt: '6.9 ms', expectHero: 'ACTUAL FPS', expectRendText: '144 rendered FPS', expectActive: false, expectMult: null, expectHwRend: 144 },
-    { label: 'stale-placeholder', disp: 193, rend: -1.0, fg: 0, ftIn: 5.18, expectBadge: '', expectStatus: 'FG: Off · 1x Native', expectFt: '5.2 ms', expectHero: 'ACTUAL FPS', expectRendText: '193 rendered FPS', expectActive: false, expectMult: null, expectHwRend: null }
+    { label: 'stale-placeholder', disp: 193, rend: -1.0, fg: 0, ftIn: 5.18, expectBadge: '', expectStatus: 'FG: Unavailable (stale helper)', expectFt: '5.2 ms', expectHero: 'ACTUAL FPS', expectRendText: '-- rendered FPS', expectActive: false, expectMult: null, expectHwRend: null }
   ];
 
   for (const tc of cases) {
@@ -658,9 +658,17 @@ test('HUD IPC Bridge E2E: telemetry HW| lines -> LiveHardwareMonitor -> overlay 
     assert.equal(hw.frameGenActive, tc.expectActive, `[${tc.label}] hw.frameGenActive`);
     assert.equal(hw.fgMultiplier, tc.expectMult, `[${tc.label}] hw.fgMultiplier`);
     assert.equal(hw.fgBadgeText, tc.expectBadge, `[${tc.label}] hw.fgBadgeText`);
+    if (tc.label === 'stale-placeholder') {
+      assert.equal(hw.fgUnavailable, true, '[stale-placeholder] hw.fgUnavailable');
+      assert.equal(hw.fgRatio, null, '[stale-placeholder] hw.fgRatio must be null, never 1');
+    }
 
     const lastMsg = ovWin.sentMessages.filter((m) => m.channel === 'hud:payload').pop();
     assert.ok(lastMsg, `[${tc.label}] expected hud:payload message`);
+    if (tc.label === 'stale-placeholder') {
+      assert.equal(lastMsg.payload.frameGen.renderedFps, null, '[stale-placeholder] frameGen.renderedFps must not substitute displayedFps');
+      assert.equal(lastMsg.payload.frameGen.fgUnavailable, true, '[stale-placeholder] frameGen.fgUnavailable');
+    }
     onPayload(lastMsg.payload);
 
     assert.equal(sb.map.get('dHeroLabel').textContent, tc.expectHero, `[${tc.label}] dHeroLabel`);
@@ -678,5 +686,118 @@ test('HUD IPC Bridge E2E: telemetry HW| lines -> LiveHardwareMonitor -> overlay 
 
   mon.stop();
   ov.destroyOverlay();
+});
+
+test('HUD Stale Helper Notice & Live Trend Charts: fgUnavailable, missing stamp, missing binary, standby notice, and live subscription', () => {
+  const deck = require('../electron/hud-telemetry-deck');
+  const hardware = require('../electron/engines/hardware');
+  const telemetryService = require('../electron/engines/telemetry-service');
+
+  // 1. telemetryService.getBinaryStatus flags missing_source_stamp as stale and invalid binary as valid: false
+  const tmpSvc = new telemetryService.NativeTelemetryService();
+  tmpSvc.verifyPrebuiltBinary = () => ({ valid: true, exePath: '/fake/sn_telemetry.exe', sha256: 'a'.repeat(64) });
+  tmpSvc.resolvePrebuiltSourceStamp = () => '/nonexistent/sn_telemetry.src.sha256';
+  const missingStampStatus = tmpSvc.getBinaryStatus();
+  assert.equal(missingStampStatus.valid, true);
+  assert.equal(missingStampStatus.stale, true);
+  assert.equal(missingStampStatus.reason, 'missing_source_stamp');
+
+  tmpSvc.verifyPrebuiltBinary = () => ({ valid: false, exePath: null, sha256: '' });
+  const missingBinStatus = tmpSvc.getBinaryStatus();
+  assert.equal(missingBinStatus.valid, false);
+  assert.equal(missingBinStatus.stale, false);
+  assert.equal(missingBinStatus.reason, 'missing_or_unverified_binary');
+
+  // 2. LiveHardwareMonitor.getLatest() exposes binary status even BEFORE first HW| line arrives
+  const mon = new hardware.LiveHardwareMonitor();
+  const initialLatest = mon.getLatest();
+  assert.equal(initialLatest.telemetryBinaryStale, true);
+  assert.equal(initialLatest.telemetryBinaryReason, 'source_hash_mismatch');
+  assert.equal(initialLatest.telemetryBinaryValid, true);
+  mon.stop();
+
+  // 3. resolveFrameGenInfo does NOT substitute displayedFps as renderedFps when stale/unavailable
+  const fgStale = deck.resolveFrameGenInfo({ fps: 193, renderedFps: null, frameGenActive: false, telemetryBinaryStale: true });
+  assert.equal(fgStale.renderedFps, null);
+  assert.equal(fgStale.fgUnavailable, true);
+  assert.equal(fgStale.isFrameGenActive, false);
+  const fgMissing = deck.resolveFrameGenInfo({ fps: 144, renderedFps: null, frameGenActive: false, telemetryBinaryValid: false });
+  assert.equal(fgMissing.renderedFps, null);
+  assert.equal(fgMissing.fgUnavailable, true);
+
+  // 4. analyzeHudBottleneck surfaces standby fallback notices for stale and missing helper
+  const advStale = deck.analyzeHudBottleneck({ fps: null, telemetryBinaryStale: true, telemetryBinaryValid: true });
+  assert.equal(advStale.headline, 'Telemetry helper stale');
+  assert.equal(advStale.tone, 'amber');
+  const advMissing = deck.analyzeHudBottleneck({ fps: null, telemetryBinaryValid: false });
+  assert.equal(advMissing.headline, 'Telemetry helper unavailable');
+  assert.equal(advMissing.tone, 'amber');
+
+  // 5. Signature invalidation covers valid/stale/reason
+  const sigFresh = overlayMod.buildStatsSig('detailed', 1.0, 'top-left', 0.85, 'Alt+Shift+P', 'Game', null, {
+    fps: 144, renderedFps: 144, frameGenActive: false, fgUnavailable: false, telemetryBinaryValid: true, telemetryBinaryStale: false, telemetryBinaryReason: ''
+  });
+  const sigStale = overlayMod.buildStatsSig('detailed', 1.0, 'top-left', 0.85, 'Alt+Shift+P', 'Game', null, {
+    fps: 144, renderedFps: null, frameGenActive: false, fgUnavailable: true, telemetryBinaryValid: true, telemetryBinaryStale: true, telemetryBinaryReason: 'source_hash_mismatch'
+  });
+  const sigMissing = overlayMod.buildStatsSig('detailed', 1.0, 'top-left', 0.85, 'Alt+Shift+P', 'Game', null, {
+    fps: null, renderedFps: null, frameGenActive: false, fgUnavailable: true, telemetryBinaryValid: false, telemetryBinaryStale: false, telemetryBinaryReason: 'missing_or_unverified_binary'
+  });
+  assert.notEqual(sigFresh, sigStale);
+  assert.notEqual(sigStale, sigMissing);
+
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8');
+  assert.match(mainSrc, /hwOut\?\.telemetryBinaryValid/);
+  assert.match(mainSrc, /hwOut\?\.telemetryBinaryReason/);
+
+  // 6. overlay-renderer displays explicit FG unavailable state in gameplay, standby stale, and missing helper states
+  const ids = [
+    'deckRoot', 'cGameName', 'cGameSep', 'cFps', 'cFgBadge', 'cCpu', 'cCpuTemp', 'cGpu', 'cGpuTemp', 'cPingWrap', 'cPing',
+    'iGameName', 'iSrcTag', 'iFps', 'iFgBadge', 'i1Low', 'iFt', 'iGpu', 'iGpuBar', 'iCpu', 'iCpuBar', 'iRam', 'iRamBar', 'impSparkArea', 'impSparkLine',
+    'dHeroLabel', 'dGameName', 'dFps', 'dFgBadge', 'dSrc', 'dRealSub', 'dFgStatus', 'dFt', 'dYMax', 'dYMid', 'detSparkArea', 'detSparkLine', 'd1Low', 'd01Low', 'dLongest',
+    'dAdvWrap', 'dAdvTitle', 'dAdvHint', 'dGpuBar', 'dGpuVal', 'dCpuBar', 'dCpuVal', 'dRamBar', 'dRamVal', 'dWholeRow', 'dWholeBar', 'dWholeVal',
+    'dBusiestRow', 'dBusiestBar', 'dBusiestVal', 'dVramText', 'dVramSeg', 'dVramUsed', 'dVramOther',
+    'dCpuTemp', 'dGpuTemp', 'dRamPool', 'dPingRow', 'dPing', 'dPowerPlan', 'dPriority', 'dUltraStatus', 'dPipe', 'dHotkeyHint'
+  ];
+  const sb = createHudSandbox(ids);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'overlay-renderer.js'), 'utf8'), sb.ctx);
+  sb.emitDomReady();
+  sb.getOverlayCb()({
+    mode: 'detailed',
+    activeGameName: 'TestGame',
+    frameGen: { displayedFps: 193, renderedFps: null, isFrameGenActive: false, fgUnavailable: true },
+    stats: { fps: 193, renderedFps: null, frameGenActive: false, fgUnavailable: true, telemetryBinaryValid: true, telemetryBinaryStale: true, cpuUsage: 55, gpuUsage: 92 }
+  });
+  assert.equal(sb.map.get('dRealSub').textContent, '-- rendered FPS');
+  assert.equal(sb.map.get('dFgStatus').textContent, 'FG: Unavailable (stale helper)');
+
+  sb.getOverlayCb()({
+    mode: 'detailed',
+    activeGameName: '',
+    frameGen: { displayedFps: null, renderedFps: null, isFrameGenActive: false },
+    bottleneck: advStale,
+    stats: { fps: null, renderedFps: null, frameGenActive: false, fgUnavailable: false, telemetryBinaryValid: true, telemetryBinaryStale: true }
+  });
+  assert.equal(sb.map.get('dRealSub').textContent, '-- rendered FPS');
+  assert.equal(sb.map.get('dFgStatus').textContent, 'FG: Unavailable (stale helper)');
+  assert.equal(sb.map.get('dAdvTitle').textContent, 'Telemetry helper stale');
+
+  sb.getOverlayCb()({
+    mode: 'detailed',
+    activeGameName: '',
+    frameGen: { displayedFps: null, renderedFps: null, isFrameGenActive: false },
+    bottleneck: advMissing,
+    stats: { fps: null, renderedFps: null, frameGenActive: false, fgUnavailable: true, telemetryBinaryValid: false, telemetryBinaryStale: false, telemetryBinaryReason: 'missing_or_unverified_binary' }
+  });
+  assert.equal(sb.map.get('dFgStatus').textContent, 'FG: Unavailable (helper missing)');
+  assert.equal(sb.map.get('dAdvTitle').textContent, 'Telemetry helper unavailable');
+
+  // 7. HudStyleGallery subscribes to live onHardwareStats and handles all fallback notices
+  const gallerySrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'gaming', 'HudStyleGallery.jsx'), 'utf8');
+  assert.match(gallerySrc, /stale-telemetry-notice/);
+  assert.match(gallerySrc, /telemetryBinaryValid === false/);
+  assert.match(gallerySrc, /missing_source_stamp/);
+  assert.match(gallerySrc, /onHardwareStats/);
+  assert.match(gallerySrc, /<LiveTelemetryTrendCharts/);
 });
 

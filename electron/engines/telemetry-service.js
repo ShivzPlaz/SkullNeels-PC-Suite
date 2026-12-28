@@ -241,6 +241,45 @@ class NativeTelemetryService extends EventEmitter {
     return { valid: true, exePath: path.resolve(prebuiltExe), sha256: expectedSha };
   }
 
+  getBinaryStatus(options = {}) {
+    try {
+      const csSourcePath = options.csSourcePath || CS_SOURCE_PATH;
+      const pkgJsonPath = options.pkgJsonPath || PKG_JSON_PATH;
+      const prebuilt = this.verifyPrebuiltBinary();
+      const recordedSrcSha = readStampFile(this.resolvePrebuiltSourceStamp());
+      if (!fs.existsSync(csSourcePath)) {
+        return {
+          valid: prebuilt.valid,
+          stale: false,
+          reason: prebuilt.valid ? 'ok' : 'missing_binary',
+          recordedSrcSha,
+          currentSrcSha: ''
+        };
+      }
+      const appVersion = options.appVersion || readPackageVersion(pkgJsonPath);
+      const origSrc = fs.readFileSync(csSourcePath, 'utf8');
+      const src = appVersion ? injectAssemblyVersion(origSrc, appVersion) : origSrc;
+      const iconPath = options.iconPath !== undefined ? options.iconPath : resolveAppIconPath();
+      const arch = options.arch || process.arch;
+      const validSrcSha = SHA256_HEX_RE.test(recordedSrcSha);
+      const currentSrcSha = computeSourceSha256(src, iconPath, arch);
+      const stale = Boolean(prebuilt.valid && (!validSrcSha || recordedSrcSha !== currentSrcSha));
+      const reason = !prebuilt.valid
+        ? 'missing_or_unverified_binary'
+        : (!validSrcSha ? 'missing_source_stamp' : (stale ? 'source_hash_mismatch' : 'ok'));
+      return {
+        valid: prebuilt.valid,
+        stale,
+        reason,
+        recordedSrcSha,
+        currentSrcSha,
+        exeSha256: prebuilt.sha256 || ''
+      };
+    } catch {
+      return { valid: false, stale: false, reason: 'check_failed', recordedSrcSha: '', currentSrcSha: '' };
+    }
+  }
+
   resolveBinDir() {
     return appPaths.getTelemetryBinDir();
   }

@@ -146,8 +146,35 @@ test('Pre-Game Launchpad: IPC validator enforces strict step allowlist and argum
   assert.equal(ipcValidator.validateChannelArgs('launchpad:run', [{ triggerSource: 'manual', gameName: 'TestGame' }]).valid, true);
   assert.equal(ipcValidator.validateChannelArgs('launchpad:run', [{ triggerSource: 'shell-exec' }]).valid, false);
   assert.equal(ipcValidator.validateChannelArgs('launchpad:revertStep', ['gaming_ultra']).valid, true);
+  assert.equal(ipcValidator.validateChannelArgs('launchpad:revertStep', ['health_driver_check']).valid, true);
   assert.equal(ipcValidator.validateChannelArgs('launchpad:revertStep', ['__proto__']).valid, false);
   assert.equal(ipcValidator.validateChannelArgs('launchpad:revertAll', ['manual-restore']).valid, true);
+});
+
+test('Pre-Game Launchpad: health_driver_check reports read-only advisories without blocking Launchpad', async () => {
+  const dir = makeTempDir();
+  try {
+    const lp = createPreGameLaunchpad({
+      userDataPath: dir,
+      checkSystemHealthAndDrivers: async () => ({
+        ok: true,
+        status: 'warning',
+        freeRamGb: 2.1,
+        gpuDriverLabel: 'RTX 4080',
+        warnings: ['Low free RAM (2.1 GB available).', 'GPU already warm (82°C).']
+      })
+    });
+    const res = await lp.runLaunchpad({ triggerSource: 'manual' });
+    assert.equal(res.success, true);
+    const step = res.state.activeSession.steps.find((s) => s.id === 'health_driver_check');
+    assert.equal(step.status, 'done');
+    assert.equal(step.savedLabel, '2 Advisory');
+    assert.equal(step.beforeLabel, '2.1 GB free');
+    assert.equal(step.afterLabel, 'RTX 4080');
+    assert.match(step.detail, /Low free RAM/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('Pre-Game Launchpad: UI, ForgedIcon, AppGuideModal, and browser shim are wired in sync', () => {

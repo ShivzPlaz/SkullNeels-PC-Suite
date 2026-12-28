@@ -214,6 +214,27 @@ test('IPC validator, preload, routes, shim, and view-model stay in strict parity
   assert.match(vm.formatMemoryTrimSummary({ ok: true, totalFreedMb: 1024, reclaimPct: 50, trimmedProcessCount: 8, foregroundSkippedCount: 1 }), /Freed 1\.00 GB \(50%\) across 8 browser processes · 1 active window skipped/);
 });
 
+test('browser-memory surfaces structured redacted diagnostics when trimming fails', async () => {
+  const res = await browserMemory.freeSelectedBrowserMemory(['chrome'], {
+    platform: 'win32',
+    resolveBrowsersFn: () => [{ id: 'chrome', name: 'Google Chrome', processName: 'chrome' }],
+    queryProcessesFn: async () => new Map([['chrome', [{ pid: 4001, name: 'chrome.exe', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ws: 300 * 1024 * 1024 }]]]),
+    getForegroundPidFn: async () => 0,
+    trimPidsFn: async () => {
+      throw new Error('Access is denied for C:\\Users\\TestUser\\AppData\\Local\\Temp\\helper');
+    }
+  });
+  assert.equal(res.ok, false);
+  assert.ok(res.diagnostic && typeof res.diagnostic === 'object');
+  assert.equal(res.diagnostic.category, 'access_denied');
+  assert.ok(!res.diagnostic.detail.includes('TestUser'), 'User profile path must be redacted in diagnostics');
+  assert.match(res.diagnostic.detail, /%USERPROFILE%/);
+
+  const panelSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'browsers', 'BrowserMemoryManagerPanel.jsx'), 'utf8');
+  assert.match(panelSrc, /browser-trim-diagnostic/);
+  assert.match(panelSrc, /lastResult\.diagnostic\.hint/);
+});
+
 test('all 11 revamped theme collector plates and emission masks are valid AVIFs with no stray temp JPGs', async () => {
   const imgDir = path.join(ROOT, 'src', 'assets', 'images');
   const emitDir = path.join(imgDir, 'emit');

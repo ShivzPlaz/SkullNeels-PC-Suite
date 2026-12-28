@@ -91,10 +91,10 @@ export default React.memo(function AppStoreBrowsePanel({
   const [modalError, setModalError] = useState('');
 
   const effectiveSearchQuery = externalSearchQuery !== undefined ? externalSearchQuery : localSearchQuery;
-  const personas = catalog?.personas || [];
-  const categories = catalog?.categories || [];
-  const runtimePacks = catalog?.runtimePacks || [];
-  const catalogApps = catalog?.apps || [];
+  const personas = useMemo(() => catalog?.personas || [], [catalog]);
+  const categories = useMemo(() => catalog?.categories || [], [catalog]);
+  const runtimePacks = useMemo(() => catalog?.runtimePacks || [], [catalog]);
+  const catalogApps = useMemo(() => catalog?.apps || [], [catalog]);
 
   const personaSearchMap = useMemo(() => {
     const map = new Map();

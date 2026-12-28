@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Loader2, Copy, Trash2, X, CheckSquare, Square, RotateCcw } from 'lucide-react';
 import SafetyTierBadge from '../SafetyTierBadge';
 import StickyActionBar from '../StickyActionBar';

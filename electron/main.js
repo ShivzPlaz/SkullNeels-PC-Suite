@@ -994,6 +994,8 @@ app.whenReady().then(() => {
       hwOut?.ramUsage, hwOut?.usedMemGB, hwOut?.totalMemGB,
       hwOut?.vramUsedGB, hwOut?.vramTotalGB, hwOut?.vramPercent,
       hwOut?.frameGenActive ? 1 : 0, hwOut?.fgBadgeText, hwOut?.fgMultiplier,
+      hwOut?.fgUnavailable ? 1 : 0, hwOut?.telemetryBinaryValid === false ? 0 : 1,
+      hwOut?.telemetryBinaryStale ? 1 : 0, hwOut?.telemetryBinaryReason,
       hwOut?.pingMs, hwOut?.gamePingMs, hwOut?.d3dFullscreen ? 1 : 0
     ].join('|');
     if (hwSig === lastSentHwSig) return;

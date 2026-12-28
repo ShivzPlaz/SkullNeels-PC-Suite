@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertTriangle, Loader2, PowerOff } from 'lucide-react';
 import SafetyTierBadge from '../SafetyTierBadge';
 import { useSafetyAndRig } from '../../hooks/useSafetyAndRig';

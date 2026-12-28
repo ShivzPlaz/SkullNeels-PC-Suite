@@ -1,4 +1,3 @@
-import React from 'react';
 import Icon3D from '../components/Icon3D';
 import CheckpointsTab from './CheckpointsTab';
 
