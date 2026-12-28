@@ -351,3 +351,19 @@ test('Stage 9 regression: Header settings popover, HudStyleGallery, and smoke-te
   assert.match(smokeSrc, /data-testid="stats-hud-settings-block"/);
   assert.match(smokeSrc, /data-testid="net-hud-settings-block"/);
 });
+
+test('Stage 9 regression: smoke-test routePlan matches live Cleaner, Browsers, and Gaming Hub subtabs', () => {
+  const smokeSrc = readText('scripts/smoke-test.js');
+  const cleanerSrc = readText('src/tabs/CleanerHub.jsx');
+  const browsersSrc = readText('src/tabs/BrowsersTab.jsx');
+  const gamingSrc = readText('src/tabs/GamingHubTab.jsx');
+  assert.match(smokeSrc, /\{ nav: 'System & Clean', subtabs: \['Quick & Temp Clean', 'Windows System Clean'\] \}/);
+  assert.match(cleanerSrc, /Quick & Temp Clean/);
+  assert.match(cleanerSrc, /Windows System Clean/);
+  assert.match(smokeSrc, /\{ nav: 'Browsers', subtabs: \['Browser Optimizer', 'Browser Cache Purge', 'Browser Extensions'\] \}/);
+  assert.match(browsersSrc, /Browser Cache Purge/);
+  for (const label of ['Launchpad & Boost', 'HUD & Overlay', 'Profiles & Focus', 'Frame Pacing & Latency', 'History & Benchmark']) {
+    assert.ok(smokeSrc.includes(label), `smoke-test.js routePlan missing Gaming Hub subtab "${label}"`);
+    assert.ok(gamingSrc.includes(label), `GamingHubTab.jsx missing subtab "${label}"`);
+  }
+});

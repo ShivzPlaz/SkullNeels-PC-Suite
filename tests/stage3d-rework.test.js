@@ -251,7 +251,15 @@ test('Dynamic Theme-Harmonized Tri-Color Icons & Unified Tab Grouping: strong ch
 
   assert.ok(!optSrc.includes("id: 'gaming'"), 'PC Optimization must not mix gaming profiles sub-tab');
   assert.ok(optSrc.includes("id: 'debloaters'"), 'PC Optimization must group Windows Debloater tweaks');
-  assert.ok(gamingSrc.includes("id: 'ultra'") && gamingSrc.includes("id: 'profiles'") && gamingSrc.includes("id: 'framepacing'"), 'Gaming Hub must unify Ultra Mode, Game Profiles, and Frame Pacing');
+  assert.ok(
+    gamingSrc.includes('GamingUltraModePanel') &&
+      gamingSrc.includes('GameProfilesPanel') &&
+      gamingSrc.includes('FrameTimeAnalyticsCard') &&
+      gamingSrc.includes("id: 'launchpad'") &&
+      gamingSrc.includes("id: 'profiles'") &&
+      gamingSrc.includes("id: 'diagnostics'"),
+    'Gaming Hub must unify Ultra Mode, Game Profiles, and Frame Pacing'
+  );
   assert.ok(netSrc.includes("id: 'dns'") && netSrc.includes("id: 'sockets'"), 'Network & DNS must unify Socket Guard and DNS & DoH Shield');
   assert.ok(navSrc.includes("label: 'Gaming Hub'") && navSrc.includes("label: 'Network & DNS'"), 'Sidebar must expose Gaming Hub and Network & DNS cleanly');
 });

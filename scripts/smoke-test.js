@@ -357,15 +357,15 @@ async function runSmokeTest() {
     // Walk every tab & subtab
     const routePlan = [
       { nav: 'Overview', subtabs: ['Cockpit & Health', 'Hardware, Power & Drivers', 'Diagnostics & Triage'] },
-      { nav: 'System & Clean', subtabs: ['Quick & Temp Clean', 'Windows System Clean', 'Browser Cache Purge'] },
-      { nav: 'Storage Analyzer', subtabs: ['Space Visualizer', 'Large Files', 'Duplicate Hunter', 'Orphans & Links'] },
+      { nav: 'System & Clean', subtabs: ['Quick & Temp Clean', 'Windows System Clean'] },
+      { nav: 'Storage Analyzer', subtabs: ['Space Visualizer', 'Game Captures', 'Large Files', 'Duplicate Hunter', 'Orphans & Links'] },
       { nav: 'SSD / NVMe SMART', subtabs: [] },
       { nav: 'PC Optimization', subtabs: ['RAM & Storage Drives', 'Boot Startup Apps', 'Background Services', 'Windows Debloater'] },
-      { nav: 'Gaming Hub', subtabs: ['Gaming Ultra Mode', 'In-Game HUD & Overlay', 'Frame Pacing & Lows', 'Game Profiles & Auto-Switch', 'Rig Benchmark'] },
-      { nav: 'Browsers', subtabs: ['Browser Optimizer', 'Browser Extensions'] },
+      { nav: 'Gaming Hub', subtabs: ['Launchpad & Boost', 'HUD & Overlay', 'Profiles & Focus', 'Frame Pacing & Latency', 'History & Benchmark'] },
+      { nav: 'Browsers', subtabs: ['Browser Optimizer', 'Browser Cache Purge', 'Browser Extensions'] },
       { nav: 'AppStore', subtabs: ['Browse', 'Updates', 'Uninstall'] },
-      { nav: 'Scheduler', subtabs: [] },
-      { nav: 'Network & DNS', subtabs: ['Socket Guard', 'DNS & DoH', 'IP Repairs', 'Route Loss', 'Wi-Fi Keys'] },
+      { nav: 'Scheduler', subtabs: ['Automation Rules', 'Maintenance Scheduler'] },
+      { nav: 'Network & DNS', subtabs: ['Socket Guard', 'DNS & DoH', 'LAN Scanner', 'IP Repairs', 'Route Loss', 'Wi-Fi Keys'] },
       { nav: 'Speedtest', subtabs: [] },
       { nav: 'Recovery & Backups', subtabs: [] }
     ];

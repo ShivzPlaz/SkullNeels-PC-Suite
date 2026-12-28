@@ -117,7 +117,7 @@ test('tools.js removes bulk key=clear extraction, validates SSID, decodes XML, c
   const tools = require(path.join(ROOT, 'electron', 'engines', 'tools.js'));
   const mainJs = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8');
   const preloadJs = fs.readFileSync(path.join(ROOT, 'electron', 'preload.js'), 'utf8');
-  const toolsTabSrc = fs.readFileSync(path.join(ROOT, 'src', 'tabs', 'AdvancedToolsTab.jsx'), 'utf8');
+  const wifiUiSrc = fs.readFileSync(path.join(ROOT, 'src', 'tabs', 'NetworkTroubleshootTab.jsx'), 'utf8');
 
   // 1. Bulk getter must NOT invoke key=clear or extract passwords
   const bulkFnSrc = tools.getWifiProfilesAndKey.toString();
@@ -129,8 +129,8 @@ test('tools.js removes bulk key=clear extraction, validates SSID, decodes XML, c
   // 2. IPC & UI wiring parity
   assert.match(mainJs, /ipcMain\.handle\(\s*['"]tools:revealWifiKey['"]/);
   assert.match(preloadJs, /revealWifiKey:\s*\(ssid\)\s*=>\s*ipcRenderer\.invoke\(\s*['"]tools:revealWifiKey['"],\s*ssid\s*\)/);
-  assert.match(toolsTabSrc, /revealWifiKey/);
-  assert.match(toolsTabSrc, /Reveal Key/);
+  assert.match(wifiUiSrc, /revealWifiKey/);
+  assert.match(wifiUiSrc, /Reveal Key/);
 
   // 3. Invalid SSIDs rejected immediately with zero temp directories left behind
   const beforeTmp = new Set(fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('sn-wifi-')));
