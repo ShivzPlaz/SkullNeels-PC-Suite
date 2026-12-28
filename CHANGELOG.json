@@ -2,6 +2,19 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.1",
+      "date": "2026-12-28",
+      "title": "SkullNeel's PC Suite v2.7.1 — Maintenance & Feature Release",
+      "changes": [
+        "Fixed missing itemValidator crash in profiles:saveWorkProfiles and debloater:previewChanges IPC validators",
+        "rejected CRLF/control-character injection in DoH URL validation",
+        "ensured -1.0 renderedFps sentinel marks fgUnavailable even on fresh helper binary",
+        "fixed visual-sleep CSS cascade order",
+        "stabilized stale-binary HUD test and synced package-lock.json."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.7.0",
       "date": "2026-12-28",
       "title": "SkullNeel's PC Suite v2.7.0 — Live VRAM & Thermal Trends, Pre-Game Health Check & Smart Automation Expansion",
