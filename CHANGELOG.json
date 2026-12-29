@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.3",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.7.3 — Maintenance & Feature Release",
+      "changes": [
+        "Fixed 4 broken App Guide in-page spotlight selectors (Storage, Browsers, AppStore, Scheduler), added Ctrl+1–9 shortcut, refreshed HUD/VPN/Recovery walkthrough details, upgraded guide progress bar to GPU scaleX, and added automated DOM & Electron smoke-test verification."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.7.2",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.7.2 — Maintenance & Feature Release",
