@@ -10,10 +10,12 @@ import {
   Loader2,
   MinusCircle,
   ArrowRight,
-  Zap
+  Zap,
+  SlidersHorizontal
 } from 'lucide-react';
 import Icon3D from '../Icon3D';
 import LaunchpadReactor3D from './LaunchpadReactor3D';
+import RideAnimationLabModal from './RideAnimationLabModal';
 import LiveVramReadout from '../LiveVramReadout';
 import { useTheme } from '../../context/ThemeContext';
 import { useActionModal } from '../../context/ActionModalContext';
@@ -64,6 +66,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
   const [isRevertingAll, setIsRevertingAll] = useState(false);
   const [undoDrawerOpen, setUndoDrawerOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [labOpen, setLabOpen] = useState(false);
   const [pulseSeq, setPulseSeq] = useState(0);
   const [flashSeq, setFlashSeq] = useState(0);
   const prevStepKeyRef = useRef('');
@@ -167,6 +170,17 @@ export default function PreGameLaunchpadPanel({ onLog }) {
     if (stepId === 'anti_cheat_guard' || isRunning) return;
     const nextVal = enabledSteps[stepId] === false;
     await handleToggleConfig({ enabledSteps: { [stepId]: nextVal } });
+  };
+
+  const handlePreviewRide = async (mode) => {
+    const safeMode = mode === 'exit' ? 'exit' : 'launch';
+    try {
+      if (typeof window.electronAPI?.previewRideTransition === 'function') {
+        await window.electronAPI.previewRideTransition(safeMode);
+      } else {
+        window.dispatchEvent(new CustomEvent('sn:ride-preview', { detail: { mode: safeMode, phase: 'active' } }));
+      }
+    } catch {}
   };
 
   const handleRun = async (opts = {}) => {
@@ -406,6 +420,76 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                   </div>
                 </div>
               </label>
+            </div>
+
+            {/* Taskbar Ride Transition HUD Toggle & Instant Preview Controls */}
+            <div
+              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${
+                isLight
+                  ? 'bg-white/65 border-slate-900/10 hover:border-slate-900/20'
+                  : 'bg-black/25 border-white/[0.08] hover:border-white/[0.16]'
+              }`}
+            >
+              <label className="flex items-start gap-3 cursor-pointer min-w-0 flex-1">
+                <input
+                  type="checkbox"
+                  data-testid="ride-transition-toggle"
+                  checked={state?.rideTransitionEnabled !== false}
+                  onChange={(e) => handleToggleConfig({ rideTransitionEnabled: e.target.checked })}
+                  style={{ accentColor }}
+                  className="mt-0.5 w-4 h-4 cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                    Taskbar ride animation
+                  </div>
+                  <div className={`text-[11px] leading-snug mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    Runs silently above the taskbar when Auto-trigger or a Game Profile switches (bike on launch, horse on exit).
+                  </div>
+                </div>
+              </label>
+
+              <div className="flex items-center gap-2 shrink-0 pl-7 sm:pl-0">
+                <button
+                  type="button"
+                  data-testid="ride-preview-launch-btn"
+                  onClick={() => handlePreviewRide('launch')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isLight
+                      ? 'bg-white border-slate-900/15 text-slate-800 hover:bg-slate-100'
+                      : 'bg-white/[0.06] border-white/[0.12] text-slate-100 hover:bg-white/[0.12]'
+                  }`}
+                >
+                  <Play className="w-3 h-3" />
+                  Preview Launch
+                </button>
+                <button
+                  type="button"
+                  data-testid="ride-preview-exit-btn"
+                  onClick={() => handlePreviewRide('exit')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isLight
+                      ? 'bg-white border-slate-900/15 text-slate-800 hover:bg-slate-100'
+                      : 'bg-white/[0.06] border-white/[0.12] text-slate-100 hover:bg-white/[0.12]'
+                  }`}
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Preview Exit
+                </button>
+                <button
+                  type="button"
+                  data-testid="ride-open-lab-btn"
+                  onClick={() => setLabOpen(true)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isLight
+                      ? 'bg-orange-500/12 border-orange-600/35 text-orange-800 hover:bg-orange-500/20'
+                      : 'bg-orange-500/15 border-orange-400/40 text-orange-200 hover:bg-orange-500/25'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  Test Lab
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -699,6 +783,13 @@ export default function PreGameLaunchpadPanel({ onLog }) {
           )}
         </div>
       )}
+
+      <RideAnimationLabModal
+        isOpen={labOpen}
+        onClose={() => setLabOpen(false)}
+        isLight={isLight}
+        accentColor={accentColor}
+      />
     </div>
   );
 }

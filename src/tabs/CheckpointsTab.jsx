@@ -490,6 +490,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
         {/* Top Actions */}
         <div className="flex items-center space-x-2.5">
           <button
+            data-tour-action="security-checkpoint"
             onClick={() => setIsFormOpen(!isFormOpen)}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl chrono-btn text-xs font-mono font-bold uppercase tracking-wider transition cursor-pointer"
           >

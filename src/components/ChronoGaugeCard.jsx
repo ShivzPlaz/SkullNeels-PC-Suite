@@ -218,8 +218,10 @@ export default React.memo(function ChronoGaugeCard({
             strokeDashoffset={dashOffset}
             strokeLinecap="round"
             fill="none"
-            className="transition-all duration-700 ease-out"
-            style={{ filter: `drop-shadow(0 0 6px ${effectiveAccent}88)` }}
+            style={{
+              filter: `drop-shadow(0 0 6px ${effectiveAccent}88)`,
+              transition: 'stroke-dashoffset 520ms cubic-bezier(0.22, 1, 0.36, 1), stroke 260ms ease'
+            }}
           />
         </svg>
         <div
@@ -291,9 +293,9 @@ export default React.memo(function ChronoGaugeCard({
               strokeDashoffset={dashOffset}
               strokeLinecap="round"
               fill="none"
-              className="transition-all duration-700 ease-out"
               style={{
-                filter: `drop-shadow(0 0 7px ${effectiveAccent}aa)`
+                filter: `drop-shadow(0 0 7px ${effectiveAccent}aa)`,
+                transition: 'stroke-dashoffset 520ms cubic-bezier(0.22, 1, 0.36, 1), stroke 260ms ease'
               }}
             />
           </g>

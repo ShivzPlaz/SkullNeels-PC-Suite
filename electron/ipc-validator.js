@@ -1967,6 +1967,11 @@ const CHANNEL_VALIDATORS = {
       if (!b.valid) return b;
       clean.autoRestoreOnExit = b.value;
     }
+    if (patch.rideTransitionEnabled !== undefined) {
+      const b = validateBoolean(patch.rideTransitionEnabled, 'rideTransitionEnabled');
+      if (!b.valid) return b;
+      clean.rideTransitionEnabled = b.value;
+    }
     if (patch.enabledSteps !== undefined) {
       if (!isPlainObject(patch.enabledSteps)) return fail('enabledSteps must be a plain object.');
       const allowedSteps = new Set(['anti_cheat_guard', 'health_driver_check', 'ram_headroom', 'browser_trim', 'gaming_ultra', 'dns_preflight', 'focus_shield']);
@@ -2010,6 +2015,13 @@ const CHANNEL_VALIDATORS = {
     const r = validateString(args[0], { allowEmpty: true, maxLength: 60, label: 'reason' });
     return r.valid ? ok([r.value || 'manual-restore']) : r;
   },
+  'ride:preview': (args) => {
+    const r = validateString(args[0], { maxLength: 20, label: 'mode' });
+    if (!r.valid) return r;
+    if (r.value !== 'launch' && r.value !== 'exit') return fail('mode must be launch or exit.');
+    return ok([r.value]);
+  },
+  'ride:finished': () => ok([]),
   'automation:getState': () => ok([]),
   'automation:configure': (args) => {
     const patch = args[0];

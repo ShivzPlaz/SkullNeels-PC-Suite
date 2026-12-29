@@ -201,6 +201,7 @@ export function createWebElectronAPI() {
       version: 1,
       autoTriggerEnabled: false,
       autoRestoreOnExit: true,
+      rideTransitionEnabled: true,
       enabledSteps: LAUNCHPAD_STEP_DEFS.reduce((acc, s) => { acc[s.id] = s.defaultEnabled; return acc; }, {}),
       activeSession: null,
       history: []
@@ -247,6 +248,7 @@ export function createWebElectronAPI() {
       stepDefinitions: LAUNCHPAD_STEP_DEFS,
       autoTriggerEnabled: Boolean(launchpadData.autoTriggerEnabled),
       autoRestoreOnExit: Boolean(launchpadData.autoRestoreOnExit),
+      rideTransitionEnabled: launchpadData.rideTransitionEnabled !== false,
       enabledSteps: { ...launchpadData.enabledSteps },
       activeSession: sess ? {
         ...sess,
@@ -3367,12 +3369,22 @@ export function createWebElectronAPI() {
     configureLaunchpad: async (patch = {}) => {
       if (typeof patch.autoTriggerEnabled === 'boolean') launchpadData.autoTriggerEnabled = patch.autoTriggerEnabled;
       if (typeof patch.autoRestoreOnExit === 'boolean') launchpadData.autoRestoreOnExit = patch.autoRestoreOnExit;
+      if (typeof patch.rideTransitionEnabled === 'boolean') launchpadData.rideTransitionEnabled = patch.rideTransitionEnabled;
       if (patch.enabledSteps && typeof patch.enabledSteps === 'object') {
         launchpadData.enabledSteps = { ...launchpadData.enabledSteps, ...patch.enabledSteps };
       }
       savePreviewLaunchpad();
       return { success: true, state: getLaunchpadPublicState() };
     },
+    previewRideTransition: async (mode = 'launch') => {
+      const m = mode === 'exit' ? 'exit' : 'launch';
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sn:ride-preview', { detail: { mode: m, phase: 'active' } }));
+      }
+      return { success: true, mode: m };
+    },
+    notifyRideFinished: async () => ({ ok: true }),
+    onRideTransition: () => () => {},
     runLaunchpad: async (opts = {}) => {
       if (launchpadRunning) return { success: false, error: 'Launchpad is already running.', state: getLaunchpadPublicState() };
       launchpadRunning = true;

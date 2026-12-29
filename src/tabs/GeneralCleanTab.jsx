@@ -245,6 +245,7 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
             </button>
           )}
           <button
+            data-tour-action="cleaner-analyze"
             onClick={() => handleAnalyze()}
             disabled={isScanning || isCleaning || selectedIds.size === 0}
             className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"

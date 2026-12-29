@@ -5,7 +5,8 @@ import {
   ArrowDown,
   ArrowUp,
   Trash2,
-  AlertCircle
+  AlertCircle,
+  Info
 } from 'lucide-react';
 import Icon3D from '../components/Icon3D';
 import ActionStageHost from '../components/ActionStageHost';
@@ -353,15 +354,13 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
   const dialMbps = (dialBps * 8) / 1e6;
   const gaugeRatio = mbpsToGaugeRatio(dialMbps);
   const angleDeg = -225 + gaugeRatio * 270;
-  const rad = (angleDeg * Math.PI) / 180;
   const cx = 150;
   const cy = 150;
   const radius = 114;
   const circumference = 2 * Math.PI * radius;
   const sweepLen = circumference * 0.75; // 270 deg
   const activeStrokeLen = sweepLen * gaugeRatio;
-  const needleX = cx + Math.cos(rad) * 86;
-  const needleY = cy + Math.sin(rad) * 86;
+  const needleRotateDeg = angleDeg + 90;
 
   const dialAccent =
     stage === 'upload'
@@ -404,9 +403,16 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
       .join(' ');
   };
 
+  const buildAreaPath = (linePoints) => {
+    if (!linePoints) return '';
+    return `M 0,110 L ${linePoints.replace(/ /g, ' L ')} L 440,110 Z`;
+  };
+
   const chartPeakBps = Math.max(100000, ...dlWave, ...ulWave);
   const dlLine = buildPolyline(dlWave, chartPeakBps);
   const ulLine = buildPolyline(ulWave, chartPeakBps);
+  const dlAreaPath = buildAreaPath(dlLine);
+  const ulAreaPath = buildAreaPath(ulLine);
   const dlStats = computeStreamSummary(dlWave, lastResult?.downloadStats, downloadBps);
   const ulStats = computeStreamSummary(ulWave, lastResult?.uploadStats, uploadBps);
 
@@ -537,7 +543,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   strokeLinecap="round"
                   strokeDasharray={`${Math.max(0, activeStrokeLen)} ${circumference}`}
                   transform={`rotate(135 ${cx} ${cy})`}
-                  style={{ transition: isRunning ? 'stroke-dasharray 160ms linear' : 'stroke-dasharray 380ms ease-out' }}
+                  style={{ transition: isRunning ? 'stroke-dasharray 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'stroke-dasharray 460ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                 />
 
                 {/* Calibration Ticks & Dynamic Unit Labels */}
@@ -559,17 +565,27 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   </g>
                 ))}
 
-                {/* Sweeping Needle */}
-                <line
-                  x1={cx}
-                  y1={cy}
-                  x2={needleX}
-                  y2={needleY}
-                  stroke={dialAccent}
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  style={{ transition: isRunning ? 'all 160ms linear' : 'all 380ms ease-out', opacity: isRunning ? 1 : 0.45 }}
-                />
+                {/* Sweeping Needle (GPU-smooth cubic-bezier transform rotation) */}
+                <g
+                  style={{
+                    transform: `rotate(${needleRotateDeg}deg)`,
+                    transformOrigin: `${cx}px ${cy}px`,
+                    transition: isRunning
+                      ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease'
+                      : 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease',
+                    opacity: isRunning ? 1 : 0.45
+                  }}
+                >
+                  <line
+                    x1={cx}
+                    y1={cy}
+                    x2={cx}
+                    y2={cy - 86}
+                    stroke={dialAccent}
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </g>
                 {isRunning && <circle cx={cx} cy={cy} r="7" fill="#0d121c" stroke={dialAccent} strokeWidth="2.5" />}
               </svg>
 
@@ -742,7 +758,9 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
             <div className="w-full max-w-sm space-y-2.5">
               {!isRunning ? (
                 <button
+                  key="go-btn"
                   type="button"
+                  data-tour-action="speedtest-go"
                   onClick={handleStartTest}
                   className="w-full py-3 rounded-2xl chrono-btn text-sm font-mono font-extrabold uppercase tracking-[0.18em] flex items-center justify-center space-x-2 cursor-pointer"
                 >
@@ -751,9 +769,10 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                 </button>
               ) : (
                 <button
+                  key="abort-btn"
                   type="button"
                   onClick={handleAbort}
-                  className="w-full py-3 rounded-2xl bg-rose-950/80 hover:bg-rose-600 border border-rose-500/60 text-rose-200 hover:text-white text-sm font-mono font-extrabold uppercase tracking-[0.18em] flex items-center justify-center space-x-2 transition cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 border border-rose-400/75 text-white text-sm font-mono font-extrabold uppercase tracking-[0.18em] flex items-center justify-center space-x-2 shadow-[0_0_18px_rgba(225,29,72,0.32)] transition cursor-pointer"
                 >
                   <Square className="w-4 h-4 fill-current" />
                   <span>ABORT TEST ({progressPct}%)</span>
@@ -794,6 +813,13 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   <span className="flex items-center space-x-1.5 text-emerald-300">
                     <ArrowDown className="w-3.5 h-3.5" />
                     <span>DOWNLOAD SPEED</span>
+                    <span
+                      title="How fast files, updates, and streams arrive on your PC using 6 parallel connections."
+                      aria-label="Download speed explanation"
+                      className="inline-flex cursor-help opacity-70 hover:opacity-100"
+                    >
+                      <Info className="w-3 h-3" />
+                    </span>
                   </span>
                   <span>{stage === 'download' && isRunning ? 'SAMPLING...' : downloadBps !== null ? 'VERIFIED' : 'WAIT'}</span>
                 </div>
@@ -838,6 +864,13 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                   <span className="flex items-center space-x-1.5 text-[var(--accent-text)]">
                     <ArrowUp className="w-3.5 h-3.5" />
                     <span>UPLOAD SPEED</span>
+                    <span
+                      title="How fast your PC sends files, streams, and voice data back out — confirmed by the server."
+                      aria-label="Upload speed explanation"
+                      className="inline-flex cursor-help opacity-70 hover:opacity-100"
+                    >
+                      <Info className="w-3 h-3" />
+                    </span>
                   </span>
                   <span>{stage === 'upload' && isRunning ? 'SAMPLING...' : uploadBps !== null ? 'ACKED' : 'WAIT'}</span>
                 </div>
@@ -879,7 +912,16 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
               {/* IDLE PING & JITTER */}
               <div className="chrono-well p-4 rounded-2xl border border-cyan-500/25 space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                  <span className="whitespace-nowrap">IDLE PING & JITTER</span>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    IDLE PING & JITTER
+                    <span
+                      title="Ping is round-trip delay when the line is quiet (lower feels snappier). Jitter measures how much that delay bounces around — low jitter keeps games and calls steady."
+                      aria-label="Idle ping and jitter explanation"
+                      className="inline-flex cursor-help opacity-70 hover:opacity-100"
+                    >
+                      <Info className="w-3 h-3" />
+                    </span>
+                  </span>
                   <span className="text-cyan-400 whitespace-nowrap shrink-0">10 PROBES</span>
                 </div>
                 <div className="flex items-baseline space-x-4 font-mono">
@@ -915,7 +957,16 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                 return (
                   <div className="chrono-well p-4 rounded-2xl border border-white/10 space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                      <span className="truncate">BUFFERBLOAT &amp; LOADED PING</span>
+                      <span className="inline-flex items-center gap-1 min-w-0">
+                        <span className="truncate">BUFFERBLOAT &amp; LOADED PING</span>
+                        <span
+                          title="Shows how much your ping spikes while downloading or uploading at full speed. A+ or A means games and video calls stay responsive even during heavy transfers."
+                          aria-label="Bufferbloat and loaded ping explanation"
+                          className="inline-flex shrink-0 cursor-help opacity-70 hover:opacity-100"
+                        >
+                          <Info className="w-3 h-3" />
+                        </span>
+                      </span>
                       {bb ? (
                         <span
                           className="safety-chip rounded-full border font-mono font-extrabold text-[10px] px-2 py-0.5 shrink-0"
@@ -953,8 +1004,15 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
             {/* Real-Time Throughput Stability Graph */}
             <div className="chrono-well p-4 rounded-2xl border border-white/10 space-y-2">
               <div className="flex items-center justify-between text-[10px] font-mono">
-                <span className="font-bold text-slate-300 uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1.5 font-bold text-slate-300 uppercase tracking-wider">
                   LIVE THROUGHPUT STABILITY TRACE ({unit})
+                  <span
+                    title="Tracks speed consistency over time. A flat, high curve means a steady connection; deep dips signal congestion or Wi-Fi interference."
+                    aria-label="Throughput stability trace explanation"
+                    className="inline-flex cursor-help opacity-70 hover:opacity-100"
+                  >
+                    <Info className="w-3 h-3" />
+                  </span>
                 </span>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-[#22f3c4]">● Download</span>
@@ -972,9 +1030,25 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
 
               <div className="h-28 w-full bg-black/55 rounded-xl border border-white/5 overflow-hidden relative">
                 <svg viewBox="0 0 440 110" preserveAspectRatio="none" className="w-full h-full">
-                  <line x1="0" y1="27" x2="440" y2="27" stroke={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.06)'} strokeWidth="1" />
-                  <line x1="0" y1="55" x2="440" y2="55" stroke={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.06)'} strokeWidth="1" />
-                  <line x1="0" y1="83" x2="440" y2="83" stroke={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.06)'} strokeWidth="1" />
+                  <defs>
+                    <linearGradient id="st-dl-area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={isLight ? '#0d9488' : '#22f3c4'} stopOpacity="0.28" />
+                      <stop offset="100%" stopColor={isLight ? '#0d9488' : '#22f3c4'} stopOpacity="0.02" />
+                    </linearGradient>
+                    <linearGradient id="st-ul-area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={isLight ? '#ea580c' : '#ff661a'} stopOpacity="0.24" />
+                      <stop offset="100%" stopColor={isLight ? '#ea580c' : '#ff661a'} stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  <line className="sn-grid-line-pulse sn-grid-line-pulse--1" x1="0" y1="27" x2="440" y2="27" stroke={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.08)'} strokeWidth="1" />
+                  <line className="sn-grid-line-pulse sn-grid-line-pulse--2" x1="0" y1="55" x2="440" y2="55" stroke={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.08)'} strokeWidth="1" />
+                  <line className="sn-grid-line-pulse sn-grid-line-pulse--3" x1="0" y1="83" x2="440" y2="83" stroke={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.08)'} strokeWidth="1" />
+                  {dlAreaPath && (
+                    <path d={dlAreaPath} fill="url(#st-dl-area)" style={{ transition: 'd 220ms cubic-bezier(0.22, 1, 0.36, 1)' }} />
+                  )}
+                  {ulAreaPath && (
+                    <path d={ulAreaPath} fill="url(#st-ul-area)" style={{ transition: 'd 220ms cubic-bezier(0.22, 1, 0.36, 1)' }} />
+                  )}
                   {dlLine && (
                     <polyline
                       fill="none"
@@ -983,6 +1057,7 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                       strokeLinejoin="round"
                       strokeLinecap="round"
                       points={dlLine}
+                      style={{ transition: 'points 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                     />
                   )}
                   {ulLine && (
@@ -993,11 +1068,12 @@ export default function SpeedtestTab({ onLog, isNetOverlayEnabled = true, onTogg
                       strokeLinejoin="round"
                       strokeLinecap="round"
                       points={ulLine}
+                      style={{ transition: 'points 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                     />
                   )}
                 </svg>
                 {!dlLine && !ulLine && (
-                  <div className="absolute inset-0 flex items-center justify-center text-[11px] font-mono text-slate-600">
+                  <div className={`absolute inset-0 flex items-center justify-center text-[11px] font-mono ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                     Click GO to stream real-time Download & Upload curves
                   </div>
                 )}

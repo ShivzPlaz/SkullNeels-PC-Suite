@@ -82,7 +82,7 @@ export default React.memo(function Header({
   appVersion = '',
   isAdmin,
   onRestartAdmin,
-  sysStats: _sysStats,
+  sysStats,
   isLogOpen,
   onToggleLogs,
   onRefreshStats: _onRefreshStats,
@@ -125,8 +125,10 @@ export default React.memo(function Header({
   const isLight = Boolean(theme?.isLight);
   const themeSig = getThemeSignature(themeId);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isVersionOpen, setIsVersionOpen] = useState(false);
   const [fetchedVersion, setFetchedVersion] = useState('');
   const settingsRef = useRef(null);
+  const versionRef = useRef(null);
 
   useEffect(() => {
     if (appVersion) return;
@@ -158,6 +160,26 @@ export default React.memo(function Header({
       document.removeEventListener('keydown', handleKey);
     };
   }, [isSettingsOpen]);
+
+  useEffect(() => {
+    if (!isVersionOpen) return;
+    const handleOutside = (e) => {
+      if (versionRef.current && !versionRef.current.contains(e.target)) {
+        setIsVersionOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        setIsVersionOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isVersionOpen]);
 
   const handleMinimize = () => window.electronAPI?.minimizeWindow?.();
   const handleMaximize = () => window.electronAPI?.maximizeWindow?.();
@@ -191,23 +213,98 @@ export default React.memo(function Header({
 
   return (
     <header
-      className="h-14 sn-app-header flex items-center justify-between px-4 select-none z-50 shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative shrink-0"
+      className="h-16 sn-app-header flex items-center justify-between px-4 select-none z-50 shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative shrink-0"
       style={{ WebkitAppRegion: 'drag' }}
     >
       {/* Top micro specular hairline */}
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
 
       {/* Brand & Emblem (Always Preserved) */}
-      <div className="flex items-center space-x-3" style={{ WebkitAppRegion: 'no-drag' }}>
-        <HeaderLogo3D size={38} />
-        <div className="flex items-center space-x-2.5">
-          <span className="font-extrabold text-white text-sm tracking-[0.16em] uppercase font-sans">
+      <div className="flex items-center space-x-4 pl-1.5" style={{ WebkitAppRegion: 'no-drag' }}>
+        <HeaderLogo3D size={46} sysStats={sysStats} />
+        <div className="flex items-center gap-2.5">
+          <span className="font-extrabold text-white text-sm tracking-[0.14em] uppercase font-sans whitespace-nowrap">
             SKULLNEEL'S PC SUITE
           </span>
           {versionBadgeText && (
-            <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[#ff6e26] border border-[rgba(var(--th-accent-rgb),0.45)] rounded-full px-2.5">
-              {versionBadgeText}
-            </span>
+            <div ref={versionRef} className="relative">
+              <button
+                type="button"
+                data-testid="header-version-trigger"
+                aria-expanded={isVersionOpen}
+                aria-haspopup="dialog"
+                title="View version & check for updates"
+                onClick={() => {
+                  setIsSettingsOpen(false);
+                  setIsVersionOpen((v) => !v);
+                }}
+                className={`text-[11px] font-mono font-semibold tabular-nums whitespace-nowrap px-1.5 py-0.5 rounded-md transition cursor-pointer ${
+                  isLight ? 'hover:bg-slate-900/[0.06]' : 'hover:bg-white/10'
+                }`}
+                style={{ color: 'var(--accent-text, var(--th-accent))' }}
+              >
+                {versionBadgeText}
+              </button>
+
+              {isVersionOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Version and updates"
+                  data-testid="header-version-popover"
+                  className={`absolute left-0 top-full mt-2.5 w-64 rounded-xl border p-3.5 z-50 space-y-3 shadow-2xl ${
+                    isLight ? 'text-slate-900 border-slate-900/15' : 'text-slate-100 border-white/15'
+                  }`}
+                  style={{
+                    background: 'var(--surface-popover, var(--surface-card))',
+                    backdropFilter: 'var(--surface-backdrop, blur(18px) saturate(145%))'
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold tracking-tight">SkullNeel's PC Suite</span>
+                    <span
+                      className="text-[11px] font-mono font-semibold tabular-nums"
+                      style={{ color: 'var(--accent-text, var(--th-accent))' }}
+                    >
+                      {versionBadgeText}
+                    </span>
+                  </div>
+                  <p className={`text-[11px] leading-snug ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    {availableUpdate?.version
+                      ? `Update v${availableUpdate.version} is ready to download and install.`
+                      : '100% user-mode · anti-cheat safe.'}
+                  </p>
+                  {availableUpdate?.version ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsVersionOpen(false);
+                        onOneClickUpdate?.();
+                      }}
+                      disabled={isOneClickUpdating}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold chrono-btn transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    >
+                      <ArrowUpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{isOneClickUpdating ? 'Updating…' : `Install v${availableUpdate.version}`}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="header-check-updates-btn"
+                      onClick={() => onCheckUpdates?.()}
+                      disabled={isCheckingUpdates}
+                      className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                        isLight
+                          ? 'border-slate-900/15 text-slate-800 hover:bg-slate-900/[0.06]'
+                          : 'border-white/15 text-slate-100 hover:bg-white/10'
+                      }`}
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isCheckingUpdates ? 'animate-spin' : ''}`} aria-hidden="true" />
+                      <span>{isCheckingUpdates ? 'Checking…' : 'Check for Updates'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
           {availableUpdate?.version && (
             <button

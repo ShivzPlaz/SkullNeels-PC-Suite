@@ -16,6 +16,8 @@ const telemetryService = require('./engines/telemetry-service');
 const pregameLaunchpadModule = require('./engines/pregame-launchpad');
 const automationRulesModule = require('./engines/automation-rules');
 const configLedger = require('./engines/config-ledger');
+const path = require('path');
+const { createRideOverlayController } = require('./ride-overlay');
 
 /**
  * Modular registration for Hardware Health, Disk Visualizer, Crash Doctor,
@@ -58,6 +60,46 @@ function registerExtendedIpcRoutes({
   const userDataPath = app.getPath('userData');
   const linkedIpRefresher = dns.createLinkedIpAutoRefresher({ userDataPath });
   const pendingBumpTimers = new Set();
+  const rideOverlay = createRideOverlayController({
+    getPreloadPath: () => path.join(__dirname, 'preload.js'),
+    getAppUrl: () => {
+      try {
+        const curUrl = getMainWindow()?.webContents?.getURL?.() || '';
+        if (curUrl) return curUrl.split('?')[0].split('#')[0];
+      } catch {}
+      return '';
+    }
+  });
+  let activeRideMode = null;
+  let activeRideRunId = 0;
+  let rideFallbackTimer = null;
+  const clearRideFallback = () => {
+    if (rideFallbackTimer) {
+      clearTimeout(rideFallbackTimer);
+      rideFallbackTimer = null;
+    }
+  };
+  const triggerRide = (mode, phase = 'active', autoCompleteMs = 0) => {
+    clearRideFallback();
+    activeRideMode = phase === 'complete' ? null : mode;
+    const runSeq = Date.now();
+    let capturedRunId = 0;
+    try {
+      const res = rideOverlay.trigger({ mode, phase, runSeq });
+      capturedRunId = Number(res?.runId) || 0;
+    } catch {}
+    activeRideRunId = capturedRunId;
+    if (autoCompleteMs > 0 && phase === 'active') {
+      rideFallbackTimer = setTimeout(() => {
+        rideFallbackTimer = null;
+        if (activeRideMode === mode && capturedRunId === activeRideRunId) {
+          activeRideMode = null;
+          try { rideOverlay.complete(mode, capturedRunId); } catch {}
+        }
+      }, autoCompleteMs);
+      rideFallbackTimer.unref?.();
+    }
+  };
   let recoveryTimer = null;
 
   const scheduleOverlayBump = (delayMs) => {
@@ -383,15 +425,34 @@ function registerExtendedIpcRoutes({
       try { syncBackgroundMonitors?.(); } catch {}
       try {
         const nextActiveName = status?.activeProfile?.name || status?.activeGameName || '';
+        const nextProfileId = status?.activeProfile?.id || '';
         const isNowActive = Boolean(status?.activeProfile || status?.active);
-        if (isNowActive && !wasWatcherActive) {
-          void pregameLaunchpad?.handleAutoGameEvent('game-started', { gameName: nextActiveName }).catch(() => {});
-          void automationRules?.handleEvent('game_launch', { gameName: nextActiveName, gameActive: true }).catch(() => {});
+        const switchedProfile = Boolean(
+          isNowActive && wasWatcherActive && nextProfileId && wasWatcherProfileId && nextProfileId !== wasWatcherProfileId
+        );
+        const lpState = pregameLaunchpad?.getState?.() || {};
+        const rideEnabled = lpState.rideTransitionEnabled !== false;
+        const autoTrig = Boolean(lpState.autoTriggerEnabled);
+        if ((isNowActive && !wasWatcherActive) || switchedProfile) {
+          const hasProfile = Boolean(status?.activeProfile);
+          if (rideEnabled && (autoTrig || hasProfile)) {
+            triggerRide('launch', 'active', autoTrig ? 30000 : 3400);
+          }
+          if (isNowActive && !wasWatcherActive) {
+            void pregameLaunchpad?.handleAutoGameEvent('game-started', { gameName: nextActiveName }).catch(() => {});
+            void automationRules?.handleEvent('game_launch', { gameName: nextActiveName, gameActive: true }).catch(() => {});
+          }
         } else if (!isNowActive && wasWatcherActive) {
+          const hadProfile = Boolean(wasWatcherProfileActive);
+          if (rideEnabled && (autoTrig || hadProfile)) {
+            triggerRide('exit', 'active', lpState.autoRestoreOnExit !== false ? 30000 : 3400);
+          }
           void pregameLaunchpad?.handleAutoGameEvent('game-exited', { gameName: lastWatcherGameName }).catch(() => {});
           void automationRules?.handleEvent('game_exit', { gameName: lastWatcherGameName, gameActive: false }).catch(() => {});
         }
         wasWatcherActive = isNowActive;
+        wasWatcherProfileActive = Boolean(status?.activeProfile);
+        wasWatcherProfileId = nextProfileId;
         lastWatcherGameName = nextActiveName;
       } catch {}
     },
@@ -403,6 +464,8 @@ function registerExtendedIpcRoutes({
   });
 
   let wasWatcherActive = false;
+  let wasWatcherProfileActive = false;
+  let wasWatcherProfileId = '';
   let lastWatcherGameName = '';
   let focusShieldActive = false;
 
@@ -526,6 +589,25 @@ function registerExtendedIpcRoutes({
     onProgress: (payload) => {
       try {
         getMainWindow()?.webContents?.send('launchpad:progress', payload);
+      } catch {}
+      try {
+        if (activeRideMode === 'launch') {
+          if (payload?.phase === 'ready') {
+            clearRideFallback();
+            activeRideMode = null;
+            rideOverlay.complete('launch', activeRideRunId);
+          } else if (Number.isFinite(Number(payload?.readinessPercent))) {
+            rideOverlay.updateProgress('launch', Math.max(0, Math.min(0.96, Number(payload.readinessPercent) / 100)), activeRideRunId);
+          }
+        } else if (activeRideMode === 'exit') {
+          if (payload?.phase === 'restored') {
+            clearRideFallback();
+            activeRideMode = null;
+            rideOverlay.complete('exit', activeRideRunId);
+          } else if (payload?.phase === 'reverting' && Number.isFinite(Number(payload?.revertPercent))) {
+            rideOverlay.updateProgress('exit', Math.max(0, Math.min(0.96, Number(payload.revertPercent) / 100)), activeRideRunId);
+          }
+        }
       } catch {}
     }
   });
@@ -1107,6 +1189,17 @@ function registerExtendedIpcRoutes({
     return await pregameLaunchpad.revertAll(reason || 'manual-restore');
   }));
 
+  // Taskbar Ride Transition HUD (Ghost Rider launch/exit overlay)
+  ipcMain.handle('ride:preview', ipcValidator.guard('ride:preview', (_e, mode) => {
+    triggerRide(mode === 'exit' ? 'exit' : 'launch', 'active', 2600);
+    return { success: true, mode: mode === 'exit' ? 'exit' : 'launch' };
+  }));
+  ipcMain.handle('ride:finished', ipcValidator.guard('ride:finished', () => {
+    clearRideFallback();
+    rideOverlay.handleFinished();
+    return { ok: true };
+  }));
+
   // Smart Automation Rules Builder (IF -> THEN)
   ipcMain.handle('automation:getState', ipcValidator.guard('automation:getState', () => {
     return automationRules.getState();
@@ -1140,6 +1233,8 @@ function registerExtendedIpcRoutes({
     automationRules,
     destroy: () => {
       clearPendingTimers();
+      clearRideFallback();
+      try { rideOverlay.destroyOverlay?.(); } catch {}
       try { culpritTriage.stopCulpritTriage?.(); } catch {}
       try { gameProfileWatcher?.destroy?.(); } catch {}
       try { linkedIpRefresher?.destroy?.(); } catch {}

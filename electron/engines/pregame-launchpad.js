@@ -84,6 +84,7 @@ function getDefaultState() {
     version: 1,
     autoTriggerEnabled: false,
     autoRestoreOnExit: true,
+    rideTransitionEnabled: true,
     enabledSteps: { ...DEFAULT_ENABLED_STEPS },
     activeSession: null,
     history: []
@@ -109,6 +110,7 @@ function normalizeState(raw) {
     version: 1,
     autoTriggerEnabled: Boolean(raw.autoTriggerEnabled),
     autoRestoreOnExit: raw.autoRestoreOnExit !== undefined ? Boolean(raw.autoRestoreOnExit) : true,
+    rideTransitionEnabled: raw.rideTransitionEnabled !== undefined ? Boolean(raw.rideTransitionEnabled) : true,
     enabledSteps: normalizeEnabledSteps(raw.enabledSteps),
     activeSession: raw.activeSession && typeof raw.activeSession === 'object' ? raw.activeSession : null,
     history: Array.isArray(raw.history) ? raw.history.slice(0, MAX_HISTORY_ENTRIES) : []
@@ -211,6 +213,7 @@ function createPreGameLaunchpad(options = {}) {
       stepDefinitions: STEP_DEFINITIONS,
       autoTriggerEnabled: state.autoTriggerEnabled,
       autoRestoreOnExit: state.autoRestoreOnExit,
+      rideTransitionEnabled: state.rideTransitionEnabled !== false,
       enabledSteps: { ...state.enabledSteps },
       activeSession: state.activeSession ? {
         ...state.activeSession,
@@ -234,6 +237,9 @@ function createPreGameLaunchpad(options = {}) {
       }
       if (typeof patch.autoRestoreOnExit === 'boolean') {
         state.autoRestoreOnExit = patch.autoRestoreOnExit;
+      }
+      if (typeof patch.rideTransitionEnabled === 'boolean') {
+        state.rideTransitionEnabled = patch.rideTransitionEnabled;
       }
       if (patch.enabledSteps && typeof patch.enabledSteps === 'object') {
         state.enabledSteps = normalizeEnabledSteps({
@@ -590,17 +596,43 @@ function createPreGameLaunchpad(options = {}) {
 
   async function revertAll(reason = 'manual-restore') {
     if (!state.activeSession) {
+      emitProgressFn({
+        phase: 'restored',
+        sessionId: '',
+        activeStepId: null,
+        readinessPercent: 0,
+        revertPercent: 100,
+        activeSession: null
+      });
       return { success: true, revertedCount: 0, skippedCount: 0, state: getState() };
     }
     let revertedCount = 0;
     let skippedCount = 0;
     const reversed = [...state.activeSession.steps].reverse();
-    for (const step of reversed) {
-      if (step.reversible && step.status === 'done' && !step.reverted) {
-        const res = await revertSingleStepInternal(step);
-        if (res.reverted) revertedCount += 1;
-        else skippedCount += 1;
-      }
+    const reversibleSteps = reversed.filter((s) => s.reversible && s.status === 'done' && !s.reverted);
+    const totalRev = Math.max(1, reversibleSteps.length);
+    let doneRev = 0;
+    for (const step of reversibleSteps) {
+      emitProgressFn({
+        phase: 'reverting',
+        sessionId: state.activeSession.sessionId,
+        activeStepId: step.id,
+        readinessPercent: state.activeSession.readinessPercent,
+        revertPercent: Math.round((doneRev / totalRev) * 100),
+        activeSession: buildPublicState().activeSession
+      });
+      const res = await revertSingleStepInternal(step);
+      if (res.reverted) revertedCount += 1;
+      else skippedCount += 1;
+      doneRev += 1;
+      emitProgressFn({
+        phase: 'reverting',
+        sessionId: state.activeSession.sessionId,
+        activeStepId: step.id,
+        readinessPercent: state.activeSession.readinessPercent,
+        revertPercent: Math.round((doneRev / totalRev) * 100),
+        activeSession: buildPublicState().activeSession
+      });
     }
     state.activeSession.status = 'restored';
     state.activeSession.restoredAt = new Date(nowFn()).toISOString();
@@ -612,6 +644,7 @@ function createPreGameLaunchpad(options = {}) {
       sessionId: state.activeSession.sessionId,
       activeStepId: null,
       readinessPercent: 0,
+      revertPercent: 100,
       activeSession: buildPublicState().activeSession
     });
     return {

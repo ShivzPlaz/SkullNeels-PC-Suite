@@ -365,6 +365,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   revertLaunchpadStep: (stepId) => ipcRenderer.invoke('launchpad:revertStep', stepId),
   revertLaunchpadAll: (reason) => ipcRenderer.invoke('launchpad:revertAll', reason),
   onLaunchpadProgress: (callback) => subscribeChannel('launchpad:progress', callback),
+  previewRideTransition: (mode) => ipcRenderer.invoke('ride:preview', mode),
+  notifyRideFinished: () => ipcRenderer.invoke('ride:finished'),
+  onRideTransition: (callback) => subscribeChannel('gaming:rideTransition', callback),
 
   // Smart Automation Rules Builder (IF -> THEN)
   getAutomationState: () => ipcRenderer.invoke('automation:getState'),

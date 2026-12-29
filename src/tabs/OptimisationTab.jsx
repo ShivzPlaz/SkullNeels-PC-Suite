@@ -342,6 +342,7 @@ export default function OptimisationTab({ onLog, isAdmin, onRestartAdmin, sysSta
         </div>
 
         <button
+          data-tour-action="optimizer-refresh"
           onClick={() => loadOptData(true)}
           disabled={isLoading}
           className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer"

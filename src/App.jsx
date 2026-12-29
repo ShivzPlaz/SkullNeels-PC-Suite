@@ -11,6 +11,7 @@ import RawCommandPaletteModal from './components/CommandPaletteModal';
 import RawUpdateModal from './components/UpdateModal';
 import ThemeSignatureBackdrop from './components/ThemeSignatureBackdrop';
 import RawSystemOverviewTab from './tabs/SystemOverviewTab';
+import RideTransitionHost from './components/gaming/RideTransitionHost';
 import { patchTabCache } from './utils/tabDataCache';
 
 const ActionExecutionModal = React.memo(RawActionExecutionModal);
@@ -1347,6 +1348,7 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
           />
         </Suspense>
       )}
+      <RideTransitionHost />
     </div>
   );
 }

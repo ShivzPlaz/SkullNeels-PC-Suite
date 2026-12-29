@@ -420,8 +420,9 @@ export function buildActionRig(animId, mat) {
 
       // Levitating 3D Software Package Monolith + Laser Disintegration Curtain
       const appGroup = new Group();
-      const appCore = createConceptPart(new RoundedBoxGeometry(0.48, 0.48, 0.48, 3, 0.05), mat, 'heroCore');
-      const appCage = createConceptPart(new RoundedBoxGeometry(0.54, 0.54, 0.54, 2, 0.03), mat, 'glass');
+      const appCore = createConceptPart(new RoundedBoxGeometry(0.44, 0.44, 0.44, 3, 0.05), mat, 'heroCore');
+      const appCage = createConceptPart(new RoundedBoxGeometry(0.56, 0.56, 0.56, 3, 0.04), mat, 'glass');
+      appCage.renderOrder = 6;
       appGroup.add(appCore, appCage);
       appGroup.position.y = 0.56;
 
@@ -585,8 +586,9 @@ export function buildActionRig(animId, mat) {
           mat,
           idx === 1 || idx === 2 ? 'heroTrim' : 'trim'
         );
-        const capGlass = new Mesh(new RoundedBoxGeometry(0.52, 0.52, 0.04, 2, 0.015), mat.glass);
-        capGlass.position.z = 0.11;
+        const capGlass = new Mesh(new RoundedBoxGeometry(0.52, 0.52, 0.010, 3, 0.012), mat.glass);
+        capGlass.position.z = 0.102;
+        capGlass.renderOrder = 6;
         pane.add(capGlass);
         pane.userData = { bx: x, by: y };
         panes.push(pane);
@@ -635,8 +637,9 @@ export function buildActionRig(animId, mat) {
       const frame = new Mesh(new RoundedBoxGeometry(1.94, 1.32, 0.14, 4, 0.05), pcbMat);
       const bezelTop = createConceptPart(new RoundedBoxGeometry(1.98, 0.24, 0.20, 3, 0.035), mat, 'trim');
       bezelTop.position.y = 0.54;
-      const glassPane = new Mesh(new RoundedBoxGeometry(1.78, 0.94, 0.04, 2, 0.015), mat.glass);
-      glassPane.position.set(0, -0.09, 0.09);
+      const glassPane = new Mesh(new RoundedBoxGeometry(1.78, 0.94, 0.010, 3, 0.012), mat.glass);
+      glassPane.position.set(0, -0.09, 0.088);
+      glassPane.renderOrder = 6;
 
       // Three browser window telemetry dots in top-left title bar
       for (let i = 0; i < 3; i++) {
@@ -744,8 +747,9 @@ export function buildActionRig(animId, mat) {
 
     // 8. DNS — Geodesic Crystal Earth Core + Tri-Meridian Relays + Armored DoH Cipher Shield
     case 'dns': {
-      const globe = new Mesh(new SphereGeometry(0.66, 32, 24), mat.glass);
-      const globeCore = new Mesh(new SphereGeometry(0.50, 24, 18), pcbMat);
+      const globe = new Mesh(new SphereGeometry(0.66, 48, 32), mat.glass);
+      globe.renderOrder = 5;
+      const globeCore = new Mesh(new SphereGeometry(0.49, 36, 24), pcbMat);
       const eq = new Mesh(new TorusGeometry(0.72, 0.032, 12, 48), mat.coreSecondary);
       eq.rotation.x = Math.PI / 2;
       const m1 = createConceptPart(new TorusGeometry(0.76, 0.028, 12, 48), mat, 'trim');
@@ -863,8 +867,9 @@ export function buildActionRig(animId, mat) {
       tip.rotation.z = endA;
       rewindGroup.add(rewindArc, tip);
 
-      const snapshotPlate = new Mesh(new CylinderGeometry(0.58, 0.58, 0.05, 36), mat.glass);
+      const snapshotPlate = new Mesh(new CylinderGeometry(0.58, 0.58, 0.012, 64), mat.glass);
       snapshotPlate.rotation.x = Math.PI / 2;
+      snapshotPlate.renderOrder = 6;
       root.add(clockDisc, rim, handH, handM, rewindGroup, snapshotPlate);
 
       updateFn = (t, { isSettling }) => {
@@ -910,7 +915,8 @@ export function buildActionRig(animId, mat) {
 
     // 13. CLEANER HUB — Dual Counter-Rotating Cryo-Filter Impeller inside Sapphire Cylinder
     case 'cleaner_vortex_hub': {
-      const cylinder = new Mesh(new CylinderGeometry(0.76, 0.76, 1.12, 36, 1, true), mat.glass);
+      const cylinder = new Mesh(new CylinderGeometry(0.76, 0.76, 1.12, 64, 1, true), mat.glass);
+      cylinder.renderOrder = 6;
       const capTop = createConceptPart(new TorusGeometry(0.78, 0.065, 16, 48), mat, 'trim');
       capTop.rotation.x = Math.PI / 2;
       capTop.position.y = 0.56;

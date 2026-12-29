@@ -214,6 +214,7 @@ export default function NetworkTroubleshootTab({ onLog, isAdmin, onRestartAdmin,
             </button>
           )}
           <button
+            data-tour-action="network-refresh"
             onClick={net.refreshNetworkInfo}
             disabled={net.isLoadingAdapters}
             className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-300 transition cursor-pointer whitespace-nowrap shrink-0"

@@ -17,25 +17,31 @@ import '@fontsource/space-grotesk/700.css';
 import App from './App';
 import './index.css';
 
+import RideTransitionHost from './components/gaming/RideTransitionHost';
+
 const isNativeElectronRuntime =
   typeof window !== 'undefined' &&
   typeof window.electronAPI !== 'undefined' &&
   window.electronAPI?.__isWebPreviewShim !== true &&
   window.electronAPI?.__isWebPreview !== true;
 
-if (typeof document !== 'undefined' && isNativeElectronRuntime) {
+const isStandaloneRideOverlay =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('rideOverlay') === '1';
+
+if (typeof document !== 'undefined' && isNativeElectronRuntime && !isStandaloneRideOverlay) {
   document.documentElement.dataset.electronFrameless = 'true';
 }
 
 function renderApp() {
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
-      <App />
+      {isStandaloneRideOverlay ? <RideTransitionHost standalone /> : <App />}
     </React.StrictMode>
   );
 }
 
-if (isNativeElectronRuntime) {
+if (isNativeElectronRuntime || isStandaloneRideOverlay) {
   renderApp();
 } else {
   import('./utils/webElectronShim.mjs')

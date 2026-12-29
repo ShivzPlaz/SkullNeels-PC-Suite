@@ -322,6 +322,7 @@ export default function SmartHealthTab({ onLog }) {
           </button>
           <button
             type="button"
+            data-tour-action="smart-rescan"
             onClick={() => scanDrives(true)}
             disabled={loading}
             className="chrono-btn px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"

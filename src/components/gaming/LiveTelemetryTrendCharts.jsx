@@ -61,7 +61,8 @@ function AreaTrendChart({
   pulseColor = '#fde047',
   gridStroke = 'rgba(255,255,255,0.12)',
   formatValue = (v) => `${Math.round(v)}${unit}`,
-  icon: Icon = Activity
+  icon: Icon = Activity,
+  hint = ''
 }) {
   const clean = values.filter((v) => typeof v === 'number' && Number.isFinite(v));
   const latest = clean.length > 0 ? clean[clean.length - 1] : null;
@@ -191,6 +192,15 @@ function AreaTrendChart({
           <span className="text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-200 truncate">
             {label}
           </span>
+          {hint && (
+            <span
+              title={hint}
+              aria-label={`${label} explanation`}
+              className="inline-flex shrink-0 text-slate-400 hover:text-slate-200 cursor-help text-[9.5px] font-mono font-bold w-3.5 h-3.5 rounded-full border border-white/15 items-center justify-center leading-none"
+            >
+              ?
+            </span>
+          )}
           {headerBadge}
         </div>
         <span
@@ -613,6 +623,7 @@ export default function LiveTelemetryTrendCharts({
           gridStroke={gridStroke}
           formatValue={(v) => `${v.toFixed(1)}ms`}
           icon={Sparkles}
+          hint="Time between frames in milliseconds. Lower and flatter means smoother motion — 16.7ms is 60 FPS and 8.3ms is 120 FPS."
         />
         <AreaTrendChart
           id="vram"
@@ -626,6 +637,7 @@ export default function LiveTelemetryTrendCharts({
           subtitle={vramSubtitle}
           gridStroke={gridStroke}
           icon={HardDrive}
+          hint="How full your graphics card memory is. Staying below 90% prevents textures from swapping out and causing stutters."
         />
         <AreaTrendChart
           id="gpu-temp"
@@ -639,6 +651,7 @@ export default function LiveTelemetryTrendCharts({
           subtitle="GPU sensor"
           gridStroke={gridStroke}
           icon={Thermometer}
+          hint="Graphics card temperature while working. Under 80°C is comfortable; sustained peaks near 85–90°C may reduce boost speeds."
         />
         <AreaTrendChart
           id="cpu-temp"
@@ -652,6 +665,7 @@ export default function LiveTelemetryTrendCharts({
           subtitle="ACPI / MAHM"
           gridStroke={gridStroke}
           icon={Cpu}
+          hint="Processor temperature reported by your PC sensors. Lower steady values leave more headroom for smooth turbo performance."
         />
       </div>
     </section>
