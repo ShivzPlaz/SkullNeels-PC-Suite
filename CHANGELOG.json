@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.6",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.7.6 — Maintenance & Feature Release",
+      "changes": [
+        "Added opt-in per-profile background RAM & browser trimming for non-FPS games (hard-blocked for FPS/esports and live anti-cheat), fixed Launchpad calling non-existent flushStandbyList instead of flushRamWorkingSet, coordinated auto-trigger with Game Profile Ultra Mode, updated ANTI_CHEAT_POLICY.md, and included Ride 8%/85% lockstep and backward-pull race fixes."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.7.5",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.7.5 — Maintenance & Feature Release",
