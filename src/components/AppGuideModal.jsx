@@ -81,11 +81,11 @@ export const GUIDE_STEPS = [
     summary:
       'See live CPU, GPU, and memory health at a glance, spot what is slowing your PC down, and launch a guided Rig Check whenever you want a quick checkup.',
     proDetails:
-      'Aggregates 1Hz CPU/GPU/VRAM telemetry, battery and hardware health readouts, bottleneck analysis, Crash Doctor reports, and background culprit ranking.',
+      'Aggregates 1Hz CPU/GPU/VRAM telemetry, battery and hardware health readouts, bottleneck analysis, Crash Doctor reports, background culprit ranking, and redacted diagnostic exports.',
     safetyLevel: 'read-only',
     safetyNote: 'Monitoring and triage scans inspect readings without altering settings.',
     tip: 'Try clicking the spotlighted Rig Check Wizard button right through the tour.',
-    keywords: 'overview cockpit telemetry hardware battery bottleneck crash doctor triage culprit cpu gpu ram rig check wizard',
+    keywords: 'overview cockpit telemetry hardware battery bottleneck crash doctor triage culprit cpu gpu ram rig check wizard diagnostic export',
     tools: [
       { label: 'Cockpit', tab: 'overview', subTab: 'cockpit' },
       { label: 'Hardware', tab: 'overview', subTab: 'hardware' },
@@ -123,7 +123,7 @@ export const GUIDE_STEPS = [
     icon: 'storage',
     previewId: 'storage',
     selector: '[data-tour="storage"]',
-    inPageSelector: '[aria-label="Storage analyzer views"]',
+    inPageSelector: '[aria-label="Storage Analyzer & File Tools"]',
     placement: 'right',
     title: 'Storage Analyzer',
     kicker: '5 Disk Tools · Visual Explorer',
@@ -199,7 +199,7 @@ export const GUIDE_STEPS = [
     icon: 'browser',
     previewId: 'browsers',
     selector: '[data-tour="browsers"]',
-    inPageSelector: '[aria-label="Browsers sections"]',
+    inPageSelector: '[aria-label="Browser views"]',
     placement: 'right',
     title: 'Browsers & Extensions',
     kicker: 'Optimizer · Cache Purge · Extensions',
@@ -229,13 +229,13 @@ export const GUIDE_STEPS = [
     title: 'Gaming Hub & HUD Studio',
     kicker: 'Launchpad · Live HUD · Frame Pacing',
     summary:
-      'Prepare your PC before playing with one-click Gaming Ultra mode, customize your in-game FPS & thermal overlay, and check frame pacing after a match.',
+      'Prepare your PC before playing with one-click Gaming Ultra mode, customize your in-game FPS & thermal overlay with opacity and contrast presets, and check frame pacing after a match.',
     proDetails:
-      'Combines Pre-Game Launchpad health/driver checks, HUD overlay studio with FG 2x–6x tracking and customizable SVG chart colors, auto-switching game/work profiles, 1% low latency checks, and session benchmarks.',
+      'Combines Pre-Game Launchpad health/driver checks, HUD overlay studio (PC CPU, SYS RAM, TOTAL VRAM, rolling 60s peak, P95 frame-time graph ceiling, frame-spike counter, Dynamic ~X.Xx FG badge, text outlines, Clear/Smoked/Solid opacity presets, and customizable chart colors), auto-switching game/work profiles, and session benchmarks.',
     safetyLevel: 'reversible',
     safetyNote: 'Game-mode tweaks auto-restore when you exit so desktop settings stay clean.',
     tip: 'Press Alt+Shift+P anytime to show or hide your live in-game HUD.',
-    keywords: 'gaming launchpad pre-game health driver check auto restore rollback ultra mode hud overlay studio vram thermal trend graph frame pacing 1% low profiles latency history benchmark alt shift p fps',
+    keywords: 'gaming launchpad pre-game health driver check auto restore rollback ultra mode hud overlay studio vram thermal trend graph frame pacing spike p95 opacity clear smoked solid contrast fg frame gen 1% low profiles latency history benchmark alt shift p fps',
     tools: [
       { label: 'Launchpad & Boost', tab: 'gaming', subTab: 'launchpad' },
       { label: 'HUD & Overlay', tab: 'gaming', subTab: 'hudstyles' },
@@ -251,18 +251,18 @@ export const GUIDE_STEPS = [
     icon: 'appstore',
     previewId: 'appstore',
     selector: '[data-tour="appstore"]',
-    inPageSelector: '[aria-label="AppStore views"]',
+    inPageSelector: '[aria-label="AppStore Sections"]',
     placement: 'right',
     title: 'AppStore & Deep Uninstall',
     kicker: 'Browse · Updates · Leftover Cleanup',
     summary:
-      'Install trusted apps and missing gaming runtimes, keep installed software up to date, and remove stubborn leftover files when uninstalling.',
+      'Install trusted apps, VPNs, and missing gaming runtimes, keep installed software up to date, and remove stubborn leftover files when uninstalling.',
     proDetails:
-      'Wraps curated Winget installs (.NET, VC++, DirectX), stable update discovery, and deep uninstall leftover scanning across app data, registry references, and scheduled tasks.',
+      'Wraps curated Winget installs (.NET, VC++, DirectX), a categorized VPN directory (Free, Account, Trial, Paid badges), stable update discovery, and deep uninstall leftover scanning across app data, registry references, and scheduled tasks.',
     safetyLevel: 'guided',
     safetyNote: 'Shows every package update or leftover item for review before acting.',
     tip: 'Deep Uninstall catches leftover folders standard Windows removal leaves behind.',
-    keywords: 'appstore store install runtime dotnet vcredist directx winget update uninstall leftover',
+    keywords: 'appstore store install vpn runtime dotnet vcredist directx winget update uninstall leftover',
     tools: [
       { label: 'Browse & Runtimes', tab: 'appstore', subTab: 'browse' },
       { label: 'Updates', tab: 'appstore', subTab: 'updates' },
@@ -276,7 +276,7 @@ export const GUIDE_STEPS = [
     icon: 'automation_rules',
     previewId: 'apps',
     selector: '[data-tour="apps"]',
-    inPageSelector: '[aria-label="Scheduler views"]',
+    inPageSelector: '[aria-label="Automation Rules & Scheduler"]',
     placement: 'right',
     title: 'Automation & Scheduler',
     kicker: 'IF → THEN Rules · Dry-Run · Recurring Jobs',
@@ -354,17 +354,17 @@ export const GUIDE_STEPS = [
     inPageSelector: '[data-tour-action="security-checkpoint"]',
     placement: 'right',
     title: 'Recovery & Backups',
-    kicker: 'Restore Points · Undo Ledger · JSON Export',
+    kicker: 'Restore Points · Ledger · Timeline · Backup',
     summary:
-      'Your safety net before making big changes: create a Windows restore point, review every tweak the suite changed, or roll everything back in one click.',
+      'Your safety net before making big changes: create a Windows restore point, review every tweak and action timeline, or roll everything back and export a profile backup.',
     proDetails:
-      'Pairs native Windows System Restore checkpoints with the Config Ledger rollback journal and exportable JSON configuration backups.',
+      'Includes four views: Windows Restore Points, Suite Config Ledger rollback journal, Action Timeline history (with offline crash log viewer), and exportable JSON Suite Profile Backups.',
     safetyLevel: 'reversible',
     safetyNote: 'Built specifically to protect your setup and make changes easy to undo.',
     tip: 'Create a quick checkpoint right here before running deep cleanup or debloat tools.',
-    keywords: 'recovery backup restore point rollback revert ledger json undo safety checkpoint',
+    keywords: 'recovery backup restore point rollback revert ledger action timeline crash log json profile undo safety checkpoint',
     tools: [
-      { label: 'Restore Points & Ledger', tab: 'security', subTab: null }
+      { label: 'Restore Points, Ledger & Backups', tab: 'security', subTab: null }
     ],
     target: { tab: 'security', subTab: null, label: 'Open Recovery & Backups' }
   }
@@ -1310,13 +1310,13 @@ export default function AppGuideModal({ isOpen, onClose, onNavigate }) {
 
           {/* Progress Track + Footer Actions */}
           <div className={`shrink-0 border-t ${dividerCls}`}>
-            <div className={`h-0.5 w-full ${isLight ? 'bg-slate-900/[0.08]' : 'bg-white/[0.08]'}`} aria-hidden="true">
+            <div className={`h-0.5 w-full overflow-hidden ${isLight ? 'bg-slate-900/[0.08]' : 'bg-white/[0.08]'}`} aria-hidden="true">
               <div
-                className="h-full"
+                className="h-full w-full origin-left"
                 style={{
-                  width: `${progressPct}%`,
+                  transform: `scaleX(${(Math.max(0, Math.min(100, progressPct)) / 100).toFixed(4)})`,
                   backgroundColor: 'var(--th-accent)',
-                  transition: reducedMotion ? 'none' : 'width 260ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  transition: reducedMotion ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'
                 }}
               />
             </div>

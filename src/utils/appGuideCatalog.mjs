@@ -3,6 +3,7 @@ export const GUIDE_PROGRESS_KEY = 'sn_app_guide_progress_v1';
 
 export const GUIDE_SHORTCUTS = [
   { keys: ['Ctrl', 'K'], label: 'Command Palette' },
+  { keys: ['Ctrl', '1–9'], label: 'Switch tabs' },
   { keys: ['Alt', 'Shift', 'P'], label: 'Toggle Game HUD' },
   { keys: ['←', '→'], label: 'Step tour' },
   { keys: ['Esc'], label: 'Exit tour' }

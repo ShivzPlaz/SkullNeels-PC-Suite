@@ -456,6 +456,49 @@ async function runSmokeTest() {
       throw new Error(`${err.message}; diag=${JSON.stringify(diag)}`);
     });
 
+    // Exercise App Guide & Walkthrough end-to-end (live in-page spotlights, Technical details, clean Skip)
+    const openedGuide = await evalRenderer(() => {
+      const btn = document.querySelector('[data-testid="header-guide-bulb"]');
+      if (!btn) return false;
+      btn.click();
+      return true;
+    });
+    assertOk(openedGuide, 'Header App Guide lightbulb button not found');
+    await waitFor(async () => {
+      return await evalRenderer(() => Boolean(document.querySelector('[data-testid="guide-coachmark"]')));
+    }, { timeoutMs: 4000, label: 'App Guide coachmark open' });
+
+    const guideInPageSteps = ['storage', 'browsers', 'appstore', 'apps', 'gaming', 'security'];
+    for (const stepId of guideInPageSteps) {
+      await evalRenderer(() => {
+        const toggle = document.querySelector('[data-testid="guide-chapters-toggle"]');
+        if (toggle && !document.querySelector('[data-testid="guide-search-input"]')) toggle.click();
+      });
+      await waitFor(async () => {
+        return await evalRenderer(`Boolean(document.querySelector('[data-testid="guide-chapter-${stepId}"]'))`);
+      }, { timeoutMs: 3000, label: `guide chapter ${stepId} visible` });
+      await evalRenderer(`document.querySelector('[data-testid="guide-chapter-${stepId}"]').click()`);
+      await waitFor(async () => {
+        return await evalRenderer(`document.querySelector('[data-testid="guide-coachmark"]')?.getAttribute('data-target-source') === 'in-page'`);
+      }, { timeoutMs: 5000, label: `guide step "${stepId}" spotlights real in-page control` });
+    }
+
+    const proToggled = await evalRenderer(() => {
+      const btn = document.querySelector('[data-testid="guide-pro-details-toggle"]');
+      if (!btn) return false;
+      btn.click();
+      return true;
+    });
+    assertOk(proToggled, 'App Guide Technical details toggle not found');
+    await waitFor(async () => {
+      return await evalRenderer(() => Boolean(document.querySelector('[data-testid="guide-pro-details-body"]')));
+    }, { timeoutMs: 2000, label: 'App Guide Technical details expanded' });
+
+    await evalRenderer(() => document.querySelector('[data-testid="guide-skip-top"]')?.click());
+    await waitFor(async () => {
+      return await evalRenderer(() => !document.querySelector('[data-testid="guide-coachmark"]'));
+    }, { timeoutMs: 3000, label: 'App Guide closed cleanly' });
+
     // Helper to open/close App Settings popover
     const ensureSettingsOpen = async (wantOpen = true) => {
       const isOpen = await evalRenderer(() => Boolean(document.getElementById('app-settings-popover')));

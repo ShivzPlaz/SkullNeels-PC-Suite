@@ -133,4 +133,57 @@ test('AppGuideModal Upgrade Wiring: theme-matched glass, click-through veil, pro
   assert.match(readText('src/tabs/SpeedtestTab.jsx'), /data-tour-action="speedtest-go"/);
   assert.match(readText('src/tabs/NetworkTroubleshootTab.jsx'), /data-tour-action="network-refresh"/);
   assert.match(readText('src/tabs/CheckpointsTab.jsx'), /data-tour-action="security-checkpoint"/);
+
+  // Verify GPU-composited scaleX progress bar
+  assert.match(guide, /transform:\s*`scaleX\(/, 'Guide progress bar must use GPU scaleX transform');
+  assert.doesNotMatch(guide, /width:\s*`\$\{progressPct\}%`/, 'Guide progress bar must not animate layout width');
+});
+
+test('AppGuideModal: every inPageSelector matches a real DOM attribute in src/ outside AppGuideModal', () => {
+  const guide = readText('src/components/AppGuideModal.jsx');
+  const selectors = [...guide.matchAll(/inPageSelector:\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(selectors.length >= 12, `Expected >= 12 inPageSelector entries, found ${selectors.length}`);
+
+  const srcFiles = [];
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(jsx|js|mjs)$/.test(entry.name) && entry.name !== 'AppGuideModal.jsx') {
+        srcFiles.push(fs.readFileSync(full, 'utf8'));
+      }
+    }
+  }
+  walk(path.join(ROOT, 'src'));
+  const corpus = srcFiles.join('\n');
+
+  for (const sel of selectors) {
+    const attrMatch = sel.match(/^\[([a-z-]+)="([^"]+)"\]$/);
+    assert.ok(attrMatch, `Unsupported selector format "${sel}"`);
+    const [, attr, value] = attrMatch;
+    if (attr === 'aria-label') {
+      // Match either literal aria-label="value" or SubTabBar ariaLabel="value" or title: 'value'
+      const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const found = new RegExp(`(aria-label|ariaLabel)=["']${escaped}["']|title:\\s*['"]${escaped}['"]`).test(corpus);
+      assert.ok(found, `Broken AppGuide inPageSelector: ${sel} (not found in src/ outside AppGuideModal)`);
+    } else {
+      const needle = `${attr}="${value}"`;
+      assert.ok(corpus.includes(needle), `Broken AppGuide inPageSelector: ${sel} (missing ${needle})`);
+    }
+  }
+});
+
+test('App Guide Catalog & Steps: documents Ctrl+1–9, 4 Recovery views, VPNs, and HUD upgrades', async () => {
+  const catalog = await loadCatalog();
+  const labels = catalog.GUIDE_SHORTCUTS.map((s) => s.keys.join('+'));
+  assert.ok(labels.includes('Ctrl+K'), 'GUIDE_SHORTCUTS must include Ctrl+K');
+  assert.ok(labels.includes('Ctrl+1–9'), 'GUIDE_SHORTCUTS must include Ctrl+1–9');
+  assert.ok(labels.includes('Alt+Shift+P'), 'GUIDE_SHORTCUTS must include Alt+Shift+P');
+
+  const guide = readText('src/components/AppGuideModal.jsx');
+  assert.match(guide, /Action Timeline/, 'security step must document Action Timeline');
+  assert.match(guide, /Suite Profile Backup/, 'security step must document Suite Profile Backup');
+  assert.match(guide, /Clear\/Smoked\/Solid/, 'gaming step must document HUD opacity presets');
+  assert.match(guide, /Dynamic ~X\.Xx FG/, 'gaming step must document Dynamic FG badge');
+  assert.match(guide, /VPN directory/, 'appstore step must document VPN directory');
 });
