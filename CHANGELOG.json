@@ -2,6 +2,22 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.8.0",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.8.0 — WinSxS / DISM Hang Fix & Reliability Release",
+      "changes": [
+        "Fast-fail Windows Update Backup Check when Windows servicing (TiWorker, TrustedInstaller, or MoUsoCoreWorker) is actively running, returning a clear notice in under 1 second instead of stalling.",
+        "Enforced 60-second timeout for both Old Windows Update Backups check and Windows System Scan DISM analysis targets while preserving the full 5-minute budget for actual cleanup and ResetBase operations.",
+        "Tracked and terminated timed-out or cancelled DISM analyze child processes cleanly via taskkill (/T /F /PID) so zombie runs can no longer block subsequent scans.",
+        "Added live elapsed-second counter in the floating progress widget and automatic backend abort on renderer timeout across both background checks and System Clean scans."
+      ],
+      "fixes": [
+        "Fixed Windows Update Backup Check and System Clean SCANNING 7/9 stalling when Windows Update servicing was busy.",
+        "Fixed analyzeTarget() bypassing the 60s DISM analyze timeout and falling back to 5 minutes.",
+        "Fixed actionHelpers.js analyzeTargetsConcurrently() leaving zombie DISM processes running after renderer timeout."
+      ]
+    },
+    {
       "version": "2.7.9",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.7.9 — 15-Item Polish, Fluid Transitions & Audit Release",
