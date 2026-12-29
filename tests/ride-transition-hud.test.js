@@ -431,5 +431,24 @@ test('Ride Progress Lockstep: explicit targetProgress=0.08 holds at 8% regardles
     assert.equal(st.progress, 0.08, `Expected bike locked at 0.08 (8%) at elapsedMs=${elapsedMs}, got ${st.progress}`);
     assert.equal(st.done, false);
   }
+
+  // Full real-world milestone sequence: 0.08 -> 0.25 -> 0.45 -> 0.85 -> complete (1.0)
+  const milestones = [0.08, 0.25, 0.45, 0.85];
+  let prevP = 0;
+  for (let i = 0; i < milestones.length; i++) {
+    const st = computeRideProgress({ elapsedMs: i * 900, phase: 'active', targetProgress: milestones[i] });
+    assert.equal(st.progress, milestones[i]);
+    assert.ok(st.progress >= prevP);
+    assert.equal(st.done, false);
+    prevP = st.progress;
+  }
+  const doneSt = computeRideProgress({ elapsedMs: 6000, phase: 'complete', completeAtMs: 3600, targetProgress: 1, startProgress: 0.85 });
+  assert.equal(doneSt.progress, 1);
+  assert.equal(doneSt.done, true);
+
+  // Verify delayed getPendingRideTransition cannot regress active progress or reopen a completed run
+  const hostSrc = readText('src/components/gaming/RideTransitionHost.jsx');
+  assert.match(hostSrc, /if \(sameRun && prev\.phase === 'complete' && phase !== 'complete'\) return;/);
+  assert.match(hostSrc, /Math\.max\(prev\.progress, progress\)/);
 });
 

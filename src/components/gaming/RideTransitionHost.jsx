@@ -72,11 +72,16 @@ export default function RideTransitionHost({ standalone = false }) {
 
         const prev = liveStateRef.current;
         const sameRun = prev && prev.mode === mode && prev.runSeq === runSeq;
+        // Reject stale backward progress (e.g. delayed getPendingRideTransition resolving after newer push)
+        if (sameRun && prev.phase === 'complete' && phase !== 'complete') return;
+        const nextProgress = progress !== null
+          ? (sameRun && phase === 'active' && prev.progress !== null ? Math.max(prev.progress, progress) : progress)
+          : (sameRun ? prev.progress : (phase === 'complete' ? 1 : null));
         liveStateRef.current = {
           mode,
           phase,
           runSeq,
-          progress: progress !== null ? progress : (sameRun ? prev.progress : (phase === 'complete' ? 1 : null))
+          progress: nextProgress
         };
 
         // Only trigger React state when starting a new run or transitioning to 'complete'
