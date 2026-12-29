@@ -176,8 +176,8 @@ test('Ride Transition Coordination: tracks live 0%->100% apply/revert progress s
   assert.match(launchpad, /revertPercent/);
 
   const routes = readText('electron/ipc-extended-routes.js');
-  assert.match(routes, /rideOverlay\.updateProgress\('launch'/);
-  assert.match(routes, /rideOverlay\.updateProgress\('exit'/);
+  assert.match(routes, /reportRideTaskProgress\('launch', 'launchpad'/);
+  assert.match(routes, /reportRideTaskProgress\('exit', 'launchpad'/);
 
   const shaders = readText('src/components/gaming/rideVfxShaders.js');
   assert.match(shaders, /acesFilmic/);
@@ -353,5 +353,48 @@ test('Ride Overlay Load Target & Pending Pull Handshake: never passes file:// UR
   assert.match(readText('electron/ipc-validator.js'), /'ride:getPending'/);
   assert.match(readText('electron/preload.js'), /getPendingRideTransition/);
   assert.match(readText('src/components/gaming/RideTransitionHost.jsx'), /getPendingRideTransition/);
+});
+
+test('Ride Sync Coordinator & HUD Tune Refresh: gates completion on all active tasks and refreshes HUD immediately', () => {
+  const { createRideSyncCoordinator } = require('../electron/ride-overlay.js');
+  const coord = createRideSyncCoordinator();
+
+  // Parallel profile + launchpad launch: must NOT complete until BOTH finish
+  coord.begin('launch', ['profile', 'launchpad'], 10);
+  const p1 = coord.reportProgress('launch', 'profile', 0.5, 10);
+  assert.equal(p1, 0.25);
+  const p2 = coord.reportProgress('launch', 'launchpad', 0.8, 10);
+  assert.equal(p2, 0.65);
+
+  // Stale runId is ignored
+  assert.equal(coord.reportProgress('launch', 'profile', 0.9, 9), null);
+  assert.deepEqual(coord.finishTask('launch', 'profile', 9), { matched: false, allDone: false, progress: null });
+
+  // Finishing launchpad alone keeps ride active until profile completes
+  const lpDone = coord.finishTask('launch', 'launchpad', 10);
+  assert.equal(lpDone.matched, true);
+  assert.equal(lpDone.allDone, false);
+  assert.ok(lpDone.progress >= 0.7 && lpDone.progress <= 0.95);
+
+  // Finishing profile completes the entire ride
+  const profDone = coord.finishTask('launch', 'profile', 10);
+  assert.deepEqual(profDone, { matched: true, allDone: true, progress: 1 });
+
+  // Profile-only exit completes immediately when profile finishes
+  coord.begin('exit', ['profile'], 11);
+  assert.equal(coord.reportProgress('exit', 'profile', 0.6, 11), 0.6);
+  assert.deepEqual(coord.finishTask('exit', 'profile', 11), { matched: true, allDone: true, progress: 1 });
+
+  // Wiring checks across main.js & ipc-extended-routes.js
+  const mainJs = readText('electron/main.js');
+  assert.match(mainJs, /pendingForce/);
+  assert.match(mainJs, /refreshSystemTuneState:\s*\(force = true\)\s*=>\s*refreshSystemTuneStateAsync\(force\)/);
+  assert.match(mainJs, /overlay\.updateOverlayStats\(enrichStatsForOverlay\(hw\)\)/);
+
+  const routes = readText('electron/ipc-extended-routes.js');
+  assert.match(routes, /createRideSyncCoordinator/);
+  assert.match(routes, /completeRideTask\('launch', 'profile'\)/);
+  assert.match(routes, /completeRideTask\('exit', 'profile'\)/);
+  assert.match(routes, /syncHudTuneWithTimeout/);
 });
 

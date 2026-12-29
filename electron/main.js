@@ -142,25 +142,47 @@ let cachedSystemTuneState = {
   activePriority: '',
   gamingUltraStatus: '',
   updatedAt: 0,
-  inFlight: false
+  inFlight: false,
+  pendingForce: false
 };
 const vramSampler = createVramSampler({ pollIntervalMs: 2500 });
 function refreshSystemTuneStateAsync(force = false) {
-  if (cachedSystemTuneState.inFlight || isQuitting || isSystemIdle()) return;
+  if (isQuitting || isSystemIdle()) return Promise.resolve(null);
+  if (cachedSystemTuneState.inFlight) {
+    if (force) cachedSystemTuneState.pendingForce = true;
+    return Promise.resolve(null);
+  }
   const now = Date.now();
-  if (!force && (now - cachedSystemTuneState.updatedAt) < 15000) return;
+  if (!force && (now - cachedSystemTuneState.updatedAt) < 15000) return Promise.resolve(null);
   cachedSystemTuneState.inFlight = true;
-  Promise.resolve(optimizer.getGamingUltraModeStatus?.(force ? { forceRefresh: true } : undefined))
+  cachedSystemTuneState.pendingForce = false;
+  return Promise.resolve(optimizer.getGamingUltraModeStatus?.(force ? { forceRefresh: true } : undefined))
     .then((st) => {
-      if (!st || typeof st !== 'object') return;
+      if (!st || typeof st !== 'object') return null;
       cachedSystemTuneState.activePowerPlan = formatPowerPlanLabel(st.powerScheme || '');
       cachedSystemTuneState.activePriority = formatPriorityLabel(st.prioritySeparation);
       cachedSystemTuneState.gamingUltraStatus = formatGamingUltraLabel(st);
       cachedSystemTuneState.updatedAt = Date.now();
+      // Immediately push fresh OS tune state to the live HUD so it stays synced with apply/revert
+      try {
+        const hw = hardware.getLatest?.();
+        if (hw && overlay.getOverlayState?.()?.visible) {
+          overlay.updateOverlayStats(enrichStatsForOverlay(hw));
+        }
+      } catch {}
+      return {
+        activePowerPlan: cachedSystemTuneState.activePowerPlan,
+        activePriority: cachedSystemTuneState.activePriority,
+        gamingUltraStatus: cachedSystemTuneState.gamingUltraStatus
+      };
     })
-    .catch(() => {})
+    .catch(() => null)
     .finally(() => {
       cachedSystemTuneState.inFlight = false;
+      if (cachedSystemTuneState.pendingForce && !isQuitting && !isSystemIdle()) {
+        cachedSystemTuneState.pendingForce = false;
+        void refreshSystemTuneStateAsync(true);
+      }
     });
 }
 
@@ -1740,6 +1762,7 @@ function setupIpc() {
     getTrayManager: () => trayManager,
     enrichStatsForOverlay,
     syncBackgroundMonitors,
+    refreshSystemTuneState: (force = true) => refreshSystemTuneStateAsync(force),
     deps: {
       systemInfo,
       cleaner,

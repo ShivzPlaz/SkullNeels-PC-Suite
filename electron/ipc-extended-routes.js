@@ -17,7 +17,7 @@ const pregameLaunchpadModule = require('./engines/pregame-launchpad');
 const automationRulesModule = require('./engines/automation-rules');
 const configLedger = require('./engines/config-ledger');
 const path = require('path');
-const { createRideOverlayController } = require('./ride-overlay');
+const { createRideOverlayController, createRideSyncCoordinator } = require('./ride-overlay');
 
 /**
  * Modular registration for Hardware Health, Disk Visualizer, Crash Doctor,
@@ -34,6 +34,7 @@ function registerExtendedIpcRoutes({
   getTrayManager,
   enrichStatsForOverlay,
   syncBackgroundMonitors,
+  refreshSystemTuneState,
   deps
 }) {
   const {
@@ -70,6 +71,7 @@ function registerExtendedIpcRoutes({
       return '';
     }
   });
+  const rideSync = createRideSyncCoordinator();
   let activeRideMode = null;
   let activeRideRunId = 0;
   let rideFallbackTimer = null;
@@ -79,7 +81,22 @@ function registerExtendedIpcRoutes({
       rideFallbackTimer = null;
     }
   };
-  const triggerRide = (mode, phase = 'active', autoCompleteMs = 0) => {
+  const syncHudTuneWithTimeout = async (timeoutMs = 2500) => {
+    if (typeof refreshSystemTuneState !== 'function') return;
+    let timer = null;
+    try {
+      await Promise.race([
+        Promise.resolve(refreshSystemTuneState(true)).catch(() => null),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, timeoutMs);
+          timer.unref?.();
+        })
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+  const triggerRide = (mode, phase = 'active', autoCompleteMs = 0, tasks = []) => {
     clearRideFallback();
     activeRideMode = phase === 'complete' ? null : mode;
     const runSeq = Date.now();
@@ -89,15 +106,40 @@ function registerExtendedIpcRoutes({
       capturedRunId = Number(res?.runId) || 0;
     } catch {}
     activeRideRunId = capturedRunId;
+    if (phase === 'active' && Array.isArray(tasks) && tasks.length > 0) {
+      rideSync.begin(mode, tasks, capturedRunId);
+    } else {
+      rideSync.reset();
+    }
     if (autoCompleteMs > 0 && phase === 'active') {
       rideFallbackTimer = setTimeout(() => {
         rideFallbackTimer = null;
         if (activeRideMode === mode && capturedRunId === activeRideRunId) {
           activeRideMode = null;
+          rideSync.reset();
           try { rideOverlay.complete(mode, capturedRunId); } catch {}
         }
       }, autoCompleteMs);
       rideFallbackTimer.unref?.();
+    }
+  };
+  const reportRideTaskProgress = (mode, task, progress) => {
+    if (activeRideMode !== mode) return;
+    const agg = rideSync.reportProgress(mode, task, progress, activeRideRunId);
+    if (agg !== null) {
+      try { rideOverlay.updateProgress(mode, agg, activeRideRunId); } catch {}
+    }
+  };
+  const completeRideTask = (mode, task) => {
+    if (activeRideMode !== mode) return;
+    const res = rideSync.finishTask(mode, task, activeRideRunId);
+    if (!res.matched) return;
+    if (res.allDone) {
+      clearRideFallback();
+      activeRideMode = null;
+      try { rideOverlay.complete(mode, activeRideRunId); } catch {}
+    } else if (res.progress !== null) {
+      try { rideOverlay.updateProgress(mode, res.progress, activeRideRunId); } catch {}
     }
   };
   let recoveryTimer = null;
@@ -324,7 +366,16 @@ function registerExtendedIpcRoutes({
         }
       };
 
-      const results = await Promise.allSettled([applyHudTask(), applySystemTask()]);
+      const hudTask = applyHudTask().then(() => {
+        reportRideTaskProgress('launch', 'profile', 0.25);
+      });
+      const sysTask = Promise.resolve().then(() => {
+        reportRideTaskProgress('launch', 'profile', 0.45);
+        return applySystemTask();
+      }).then(() => {
+        reportRideTaskProgress('launch', 'profile', 0.85);
+      });
+      const results = await Promise.allSettled([hudTask, sysTask]);
       for (const r of results) {
         if (r.status === 'rejected') {
           const msg = r.reason?.message || String(r.reason);
@@ -332,6 +383,9 @@ function registerExtendedIpcRoutes({
           suiteLogger.warn('game-watcher', `Partial profile apply error: ${msg}`);
         }
       }
+      // Refresh cached OS tune state & push immediate HUD update BEFORE marking ride complete
+      await syncHudTuneWithTimeout(2500);
+      completeRideTask('launch', 'profile');
       return { applied, baseline, error: errors.filter(Boolean).join('; ') };
     },
     onRevertProfile: async (_profile, baseline) => {
@@ -408,7 +462,16 @@ function registerExtendedIpcRoutes({
         }
       };
 
-      const results = await Promise.allSettled([revertHudTask(), revertSystemTask()]);
+      const hudRevert = revertHudTask().then(() => {
+        reportRideTaskProgress('exit', 'profile', 0.25);
+      });
+      const sysRevert = Promise.resolve().then(() => {
+        reportRideTaskProgress('exit', 'profile', 0.45);
+        return revertSystemTask();
+      }).then(() => {
+        reportRideTaskProgress('exit', 'profile', 0.85);
+      });
+      const results = await Promise.allSettled([hudRevert, sysRevert]);
       for (const r of results) {
         if (r.status === 'rejected') {
           const msg = r.reason?.message || String(r.reason);
@@ -416,6 +479,9 @@ function registerExtendedIpcRoutes({
           suiteLogger.warn('game-watcher', `Profile revert error: ${msg}`);
         }
       }
+      // Refresh cached OS tune state & push immediate HUD update BEFORE marking exit ride complete
+      await syncHudTuneWithTimeout(2500);
+      completeRideTask('exit', 'profile');
       return { reverted: revertErrors.length === 0, error: revertErrors.filter(Boolean).join('; ') };
     },
     onStateChange: (status) => {
@@ -436,7 +502,10 @@ function registerExtendedIpcRoutes({
         if ((isNowActive && !wasWatcherActive) || switchedProfile) {
           const hasProfile = Boolean(status?.activeProfile);
           if (rideEnabled && (autoTrig || hasProfile)) {
-            triggerRide('launch', 'active', autoTrig ? 30000 : 3400);
+            const launchTasks = [];
+            if (hasProfile) launchTasks.push('profile');
+            if (autoTrig && isNowActive && !wasWatcherActive) launchTasks.push('launchpad');
+            triggerRide('launch', 'active', 18000, launchTasks);
           }
           if (isNowActive && !wasWatcherActive) {
             void pregameLaunchpad?.handleAutoGameEvent('game-started', { gameName: nextActiveName }).catch(() => {});
@@ -444,8 +513,15 @@ function registerExtendedIpcRoutes({
           }
         } else if (!isNowActive && wasWatcherActive) {
           const hadProfile = Boolean(wasWatcherProfileActive);
-          if (rideEnabled && (autoTrig || hadProfile)) {
-            triggerRide('exit', 'active', lpState.autoRestoreOnExit !== false ? 30000 : 3400);
+          const hasLpSession = Boolean(
+            lpState.autoRestoreOnExit !== false &&
+            (lpState.activeSession || (Array.isArray(lpState.appliedSteps) && lpState.appliedSteps.length > 0))
+          );
+          if (rideEnabled && (autoTrig || hadProfile || hasLpSession)) {
+            const exitTasks = [];
+            if (hadProfile) exitTasks.push('profile');
+            if (hasLpSession) exitTasks.push('launchpad');
+            triggerRide('exit', 'active', 18000, exitTasks);
           }
           void pregameLaunchpad?.handleAutoGameEvent('game-exited', { gameName: lastWatcherGameName }).catch(() => {});
           void automationRules?.handleEvent('game_exit', { gameName: lastWatcherGameName, gameActive: false }).catch(() => {});
@@ -593,19 +669,15 @@ function registerExtendedIpcRoutes({
       try {
         if (activeRideMode === 'launch') {
           if (payload?.phase === 'ready') {
-            clearRideFallback();
-            activeRideMode = null;
-            rideOverlay.complete('launch', activeRideRunId);
+            completeRideTask('launch', 'launchpad');
           } else if (Number.isFinite(Number(payload?.readinessPercent))) {
-            rideOverlay.updateProgress('launch', Math.max(0, Math.min(0.96, Number(payload.readinessPercent) / 100)), activeRideRunId);
+            reportRideTaskProgress('launch', 'launchpad', Math.max(0, Math.min(0.95, Number(payload.readinessPercent) / 100)));
           }
         } else if (activeRideMode === 'exit') {
           if (payload?.phase === 'restored') {
-            clearRideFallback();
-            activeRideMode = null;
-            rideOverlay.complete('exit', activeRideRunId);
+            completeRideTask('exit', 'launchpad');
           } else if (payload?.phase === 'reverting' && Number.isFinite(Number(payload?.revertPercent))) {
-            rideOverlay.updateProgress('exit', Math.max(0, Math.min(0.96, Number(payload.revertPercent) / 100)), activeRideRunId);
+            reportRideTaskProgress('exit', 'launchpad', Math.max(0, Math.min(0.95, Number(payload.revertPercent) / 100)));
           }
         }
       } catch {}

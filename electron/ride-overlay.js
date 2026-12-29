@@ -256,9 +256,85 @@ function createRideOverlayController(options = {}) {
   };
 }
 
+/**
+ * Coordinates parallel apply/revert tasks (e.g. 'profile' and 'launchpad')
+ * with the active taskbar ride run so the ride starts when changes begin,
+ * advances smoothly with real progress, and completes only when all active
+ * tasks finish (or safety timeout triggers).
+ */
+function createRideSyncCoordinator() {
+  let runId = 0;
+  let mode = null;
+  const pending = new Set();
+  const taskProgress = new Map();
+
+  const begin = (nextMode, tasks = [], nextRunId = 0) => {
+    mode = nextMode === 'exit' ? 'exit' : 'launch';
+    runId = Number(nextRunId) || 0;
+    pending.clear();
+    taskProgress.clear();
+    for (const t of tasks) {
+      if (t) {
+        pending.add(t);
+        taskProgress.set(t, 0);
+      }
+    }
+    return { mode, runId, pendingCount: pending.size };
+  };
+
+  const reportProgress = (expectedMode, task, progress, expectedRunId = null) => {
+    if (!mode || mode !== expectedMode) return null;
+    if (expectedRunId !== null && expectedRunId !== undefined && Number(expectedRunId) !== runId) return null;
+    if (task && pending.has(task)) {
+      const clamped = Math.max(0, Math.min(0.95, Number(progress) || 0));
+      taskProgress.set(task, Math.max(taskProgress.get(task) || 0, clamped));
+    }
+    if (taskProgress.size === 0) return null;
+    let sum = 0;
+    for (const v of taskProgress.values()) sum += v;
+    return Math.max(0, Math.min(0.95, sum / taskProgress.size));
+  };
+
+  const finishTask = (expectedMode, task, expectedRunId = null) => {
+    if (!mode || mode !== expectedMode) return { matched: false, allDone: false, progress: null };
+    if (expectedRunId !== null && expectedRunId !== undefined && Number(expectedRunId) !== runId) {
+      return { matched: false, allDone: false, progress: null };
+    }
+    if (task && pending.has(task)) {
+      pending.delete(task);
+      taskProgress.set(task, 1);
+    }
+    const allDone = pending.size === 0;
+    let sum = 0;
+    for (const v of taskProgress.values()) sum += v;
+    const progress = allDone ? 1 : (taskProgress.size > 0 ? Math.min(0.95, sum / taskProgress.size) : 0);
+    if (allDone) {
+      mode = null;
+      taskProgress.clear();
+    }
+    return { matched: true, allDone, progress };
+  };
+
+  const reset = () => {
+    mode = null;
+    runId = 0;
+    pending.clear();
+    taskProgress.clear();
+  };
+
+  const getState = () => ({
+    mode,
+    runId,
+    pendingTasks: [...pending]
+  });
+
+  return { begin, reportProgress, finishTask, reset, getState };
+}
+
 module.exports = {
   RIDE_STRIP_HEIGHT_PX,
   computeOverlayBounds,
   resolveOverlayLoadTarget,
-  createRideOverlayController
+  createRideOverlayController,
+  createRideSyncCoordinator
 };
