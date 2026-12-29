@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.8",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.7.8 — Maintenance & Feature Release",
+      "changes": [
+        "Hardened RAM trimming and Launchpad auto-trigger: unified fail-closed tasklist.exe anti-cheat and background FPS/esports guard across Launchpad and Automation Rules, added flushRamWorkingSet in-flight coalescing mutex, queued early-exit auto-revert, honest 0 MB reporting, and passed userDataPath/skipLedger to Automation Rules Gaming Ultra calls."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.7.7",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.7.7 — Maintenance & Feature Release",
