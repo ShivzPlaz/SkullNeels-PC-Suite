@@ -307,3 +307,77 @@ test('Pre-Game Launchpad: auto-restore respects autoRestoreOnExit=false and hand
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Non-FPS Background RAM Trim Guard & Launchpad Auto-Trigger Coordination', async () => {
+  const {
+    isFpsOrEsportsGame,
+    isLiveAntiCheatRunning,
+    canAllowBackgroundRamTrim
+  } = require('../electron/engines/anticheat-guard');
+
+  // FPS / esports titles are always hard-blocked
+  for (const name of ['cs2.exe', 'Counter-Strike 2', 'VALORANT-Win64-Shipping.exe', 'r5apex.exe', 'FortniteClient-Win64-Shipping.exe', 'RainbowSix.exe']) {
+    assert.equal(isFpsOrEsportsGame(name), true, `Expected FPS lock for ${name}`);
+    const check = canAllowBackgroundRamTrim({ name, processName: name, allowBackgroundRamTrim: true });
+    assert.equal(check.allowed, false, `Expected trim blocked for ${name}`);
+  }
+
+  // Non-FPS single-player titles can opt in when no anti-cheat is running
+  const bg3 = { name: "Baldur's Gate 3", processName: 'bg3_dx11.exe', allowBackgroundRamTrim: true };
+  assert.equal(isFpsOrEsportsGame(bg3.processName), false);
+  assert.equal(canAllowBackgroundRamTrim(bg3, { runningProcessNames: ['chrome.exe', 'discord.exe'] }).allowed, true);
+  // Default (not opted in) stays blocked
+  assert.equal(canAllowBackgroundRamTrim({ ...bg3, allowBackgroundRamTrim: false }).allowed, false);
+  // Live anti-cheat running blocks even opted-in non-FPS games
+  assert.equal(isLiveAntiCheatRunning(['EasyAntiCheat_EOS.exe']), true);
+  assert.equal(canAllowBackgroundRamTrim(bg3, { runningProcessNames: ['EasyAntiCheat_EOS.exe'] }).allowed, false);
+
+  // Pre-Game Launchpad auto-trigger runs BOTH trims for opted-in non-FPS, and skips duplicate Gaming Ultra
+  const dir = makeTempDir();
+  try {
+    let sysTrimCalls = 0;
+    let brTrimCalls = 0;
+    let ultraSetCalls = 0;
+    const lp = createPreGameLaunchpad({
+      userDataPath: dir,
+      isGameActive: async () => ({
+        active: true,
+        gameName: 'Witcher 3',
+        antiCheatRunning: false,
+        isFpsGame: false,
+        allowBackgroundRamTrim: true
+      }),
+      trimSystemRam: async () => { sysTrimCalls++; return { ok: true, freedMb: 640, beforeMb: 10240, afterMb: 9600 }; },
+      trimBrowserRam: async () => { brTrimCalls++; return { ok: true, totalFreedMb: 320, totalBeforeMb: 1600, totalAfterMb: 1280, trimmedProcessCount: 5 }; },
+      getGamingUltraStatus: async () => ({ active: false, powerScheme: 'Balanced' }),
+      setGamingUltraMode: async () => { ultraSetCalls++; return { success: true }; },
+      probeDnsLatency: async () => ({ ok: true, beforeMs: 20, afterMs: 18 }),
+      setFocusShield: async () => ({ success: true })
+    });
+    lp.configure({ autoTriggerEnabled: true });
+
+    const res = await lp.handleAutoGameEvent('game-started', {
+      gameName: 'Witcher 3',
+      allowBackgroundRamTrim: true,
+      profileHandledUltra: true
+    });
+    assert.equal(res.success, true);
+    assert.equal(sysTrimCalls, 1, 'Opted-in non-FPS auto-trigger must run system RAM trim');
+    assert.equal(brTrimCalls, 1, 'Opted-in non-FPS auto-trigger must run browser RAM trim');
+    assert.equal(ultraSetCalls, 0, 'Must not double-toggle Gaming Ultra when profile already handles it');
+
+    const ramStep = res.state.activeSession.steps.find((s) => s.id === 'ram_headroom');
+    const brStep = res.state.activeSession.steps.find((s) => s.id === 'browser_trim');
+    const ultraStep = res.state.activeSession.steps.find((s) => s.id === 'gaming_ultra');
+    assert.equal(ramStep.status, 'done');
+    assert.equal(brStep.status, 'done');
+    assert.equal(ultraStep.afterLabel, 'Handled by Profile');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  // Regression: ipc-extended-routes.js must call real optimizer.flushRamWorkingSet() (never flushStandbyList)
+  const routesSrc = fs.readFileSync(path.join(root, 'electron/ipc-extended-routes.js'), 'utf8');
+  assert.doesNotMatch(routesSrc, /flushStandbyList/, 'Non-existent optimizer.flushStandbyList must not be referenced');
+  assert.match(routesSrc, /optimizer\.flushRamWorkingSet/, 'Must wire real optimizer.flushRamWorkingSet');
+});

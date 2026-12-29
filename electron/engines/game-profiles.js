@@ -3,6 +3,7 @@ const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 const appPaths = require('./app-paths');
 const { writeJsonAtomicSync, readJsonResilientSync, resolveSystemBinary, suiteLogger } = require('./engine-utils');
+const { isFpsOrEsportsGame } = require('./anticheat-guard');
 const sessionHistory = require('./session-history');
 
 function isManifestPathInsideRoot(candidatePath, rootDir) {
@@ -194,14 +195,19 @@ function normalizeGameProfile(raw, idx = 0) {
     ? false
     : (raw.autoShowHud !== undefined ? Boolean(raw.autoShowHud) : true);
 
+  const displayName = String(raw.name || baseProc).trim().slice(0, 80);
+  const fpsLocked = isFpsOrEsportsGame(baseProc) || isFpsOrEsportsGame(displayName);
+  const allowBackgroundRamTrim = fpsLocked ? false : Boolean(raw.allowBackgroundRamTrim);
+
   return {
     id: String(raw.id || `gp-${baseProc.toLowerCase()}-${idx}`).slice(0, 64),
-    name: String(raw.name || baseProc).trim().slice(0, 80),
+    name: displayName,
     processName: `${baseProc}.exe`,
     enabled: raw.enabled !== false,
     powerPlan,
     priorityMode,
     gamingUltraMode,
+    allowBackgroundRamTrim,
     hudCorner,
     hudMode,
     dnsPresetId: String(raw.dnsPresetId || 'unchanged').trim().slice(0, 64),

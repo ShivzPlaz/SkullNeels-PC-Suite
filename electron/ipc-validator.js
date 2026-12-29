@@ -1436,7 +1436,7 @@ const CHANNEL_VALIDATORS = {
         if (p.priorityMode !== undefined && !VALID_PROFILE_PRIORITY_MODES.has(p.priorityMode)) {
           return fail('profile.priorityMode is invalid.');
         }
-        for (const bk of ['enabled', 'autoShowHud', 'gamingUltraMode']) {
+        for (const bk of ['enabled', 'autoShowHud', 'gamingUltraMode', 'allowBackgroundRamTrim']) {
           if (p[bk] !== undefined && typeof p[bk] !== 'boolean') {
             return fail(`profile.${bk} must be a boolean.`);
           }

@@ -277,6 +277,8 @@ function createPreGameLaunchpad(options = {}) {
     const triggerSource = runOptions.triggerSource === 'auto-game-launch' ? 'auto-game-launch' : 'manual';
     const requestedGameName = typeof runOptions.gameName === 'string' ? runOptions.gameName.trim().slice(0, 80) : '';
     const isAutoTrigger = triggerSource === 'auto-game-launch';
+    const requestedAllowTrim = Boolean(runOptions.allowBackgroundRamTrim);
+    const profileHandledUltra = Boolean(runOptions.profileHandledUltra);
 
     runInFlight = true;
     const startedAtMs = nowFn();
@@ -312,7 +314,9 @@ function createPreGameLaunchpad(options = {}) {
 
     try {
       let gameActiveDetected = isAutoTrigger;
+      let allowTrimWhileGaming = requestedAllowTrim;
       let detectedGameName = requestedGameName;
+      let trimGuardReason = '';
 
       for (const step of session.steps) {
         const enabled = state.enabledSteps[step.id] !== false;
@@ -333,7 +337,17 @@ function createPreGameLaunchpad(options = {}) {
           if (step.id === 'anti_cheat_guard') {
             const guardRes = await isGameActiveFn().catch(() => ({ active: false, gameName: '' }));
             const active = Boolean(guardRes?.active) || isAutoTrigger;
+            const antiCheatRunning = Boolean(guardRes?.antiCheatRunning);
+            const isFpsGame = Boolean(guardRes?.isFpsGame);
+            const optedInTrim = guardRes?.allowBackgroundRamTrim === true || requestedAllowTrim;
             gameActiveDetected = active;
+            allowTrimWhileGaming = Boolean(active && optedInTrim && !antiCheatRunning && !isFpsGame);
+            trimGuardReason = guardRes?.trimGuardReason
+              || (antiCheatRunning
+                ? 'Active anti-cheat service detected in background.'
+                : (isFpsGame
+                  ? 'Blocked for FPS / esports titles to protect frame pacing and anti-cheat.'
+                  : 'Per-game background RAM trim is off (enable it on this Game Profile for non-FPS games).'));
             session.gameActiveDetected = active;
             if (!detectedGameName && guardRes?.gameName) {
               detectedGameName = String(guardRes.gameName).trim().slice(0, 80);
@@ -342,10 +356,14 @@ function createPreGameLaunchpad(options = {}) {
             step.status = 'done';
             step.beforeLabel = active ? 'Game Active' : 'Idle Desktop';
             step.afterLabel = 'User-Mode Safe';
-            step.savedLabel = active ? 'RAM Trim Guarded' : 'All Steps Safe';
-            step.detail = active
-              ? `Detected active session${detectedGameName ? ` (${detectedGameName})` : ''}. Automatic RAM/browser trimming will be skipped to protect gameplay.`
-              : 'No active game or anti-cheat conflict detected. Full pre-game preparation cleared.';
+            step.savedLabel = !active
+              ? 'All Steps Safe'
+              : (allowTrimWhileGaming ? 'BG Trim Opt-In' : 'RAM Trim Guarded');
+            step.detail = !active
+              ? 'No active game or anti-cheat conflict detected. Full pre-game preparation cleared.'
+              : (allowTrimWhileGaming
+                ? `Active non-FPS game${detectedGameName ? ` (${detectedGameName})` : ''} with opt-in background trim enabled. Game, foreground window, and protected apps are skipped.`
+                : `Detected active session${detectedGameName ? ` (${detectedGameName})` : ''}. ${trimGuardReason}`);
           } else if (step.id === 'health_driver_check') {
             const hdRes = await checkHealthDriversFn().catch((err) => ({ ok: false, warnings: [], error: err?.message }));
             const warnings = Array.isArray(hdRes?.warnings) ? hdRes.warnings.filter(Boolean) : [];
@@ -365,15 +383,15 @@ function createPreGameLaunchpad(options = {}) {
                 : (hdRes?.summary || 'Thermals, free RAM, reboot flags, and GPU telemetry look ready.');
             }
           } else if (step.id === 'ram_headroom') {
-            // Non-negotiable invariant: ZERO automatic RAM flushing while a game is running
-            if (gameActiveDetected || isAutoTrigger) {
+            // Skip mid-game RAM trimming unless explicitly opted in for a non-FPS / non-anti-cheat game
+            if (gameActiveDetected && !allowTrimWhileGaming) {
               step.status = 'skipped';
               step.beforeLabel = 'Game Running';
               step.afterLabel = 'Untouched';
               step.savedLabel = 'Anti-Cheat Safe';
-              step.detail = 'Skipped automatically while a game is active (zero mid-game RAM flushing policy).';
+              step.detail = trimGuardReason || 'Skipped automatically while a game is active.';
             } else {
-              const res = await trimSystemRamFn().catch((err) => ({ ok: false, error: err?.message }));
+              const res = await trimSystemRamFn({ allowWhileGaming: allowTrimWhileGaming }).catch((err) => ({ ok: false, error: err?.message }));
               const freedMb = Number(res?.freedMb ?? res?.reclaimedMb ?? 0) || 0;
               const beforeMb = Number(res?.beforeMb ?? 0) || 0;
               const afterMb = Number(res?.afterMb ?? 0) || (beforeMb > 0 ? Math.max(0, beforeMb - freedMb) : 0);
@@ -387,18 +405,20 @@ function createPreGameLaunchpad(options = {}) {
                 step.beforeLabel = beforeMb > 0 ? `${(beforeMb / 1024).toFixed(1)} GB` : 'Active';
                 step.afterLabel = afterMb > 0 ? `${(afterMb / 1024).toFixed(1)} GB` : 'Trimmed';
                 step.savedLabel = freedMb > 0 ? `-${freedMb.toFixed(0)} MB` : 'Trimmed';
-                step.detail = 'Reclaimed stale background working sets without touching protected processes.';
+                step.detail = allowTrimWhileGaming
+                  ? 'Trimmed idle background memory during non-FPS game (skipped game, foreground window, and protected apps).'
+                  : 'Reclaimed stale background working sets without touching protected processes.';
               }
             }
           } else if (step.id === 'browser_trim') {
-            if (gameActiveDetected || isAutoTrigger) {
+            if (gameActiveDetected && !allowTrimWhileGaming) {
               step.status = 'skipped';
               step.beforeLabel = 'Game Running';
               step.afterLabel = 'Untouched';
               step.savedLabel = 'Anti-Cheat Safe';
-              step.detail = 'Skipped automatically while a game is active to keep foreground gameplay uninterrupted.';
+              step.detail = trimGuardReason || 'Skipped automatically while a game is active to keep foreground gameplay uninterrupted.';
             } else {
-              const res = await trimBrowserRamFn().catch((err) => ({ ok: false, error: err?.message }));
+              const res = await trimBrowserRamFn({ allowWhileGaming: allowTrimWhileGaming }).catch((err) => ({ ok: false, error: err?.message }));
               const freedMb = Number(res?.totalFreedMb ?? res?.freedMb ?? 0) || 0;
               const beforeMb = Number(res?.totalBeforeMb ?? res?.beforeMb ?? 0) || 0;
               const afterMb = Number(res?.totalAfterMb ?? res?.afterMb ?? 0) || 0;
@@ -419,13 +439,15 @@ function createPreGameLaunchpad(options = {}) {
             const prev = await getGamingUltraFn().catch(() => ({ active: false, powerScheme: 'Balanced' }));
             const prevActive = Boolean(prev?.active);
             const prevScheme = prev?.powerScheme || prev?.powerPlan || 'Balanced';
-            if (prevActive) {
+            if (prevActive || profileHandledUltra) {
               step.status = 'done';
               step.reversible = false;
               step.beforeLabel = prevScheme;
-              step.afterLabel = 'Already Engaged';
+              step.afterLabel = profileHandledUltra ? 'Handled by Profile' : 'Already Engaged';
               step.savedLabel = 'Active';
-              step.detail = 'Gaming Ultra Mode was already active before Launchpad ran — left unchanged.';
+              step.detail = profileHandledUltra
+                ? 'Gaming Ultra Mode is managed by your active Game Profile (auto-reverts on exit) — avoided duplicate toggle.'
+                : 'Gaming Ultra Mode was already active before Launchpad ran — left unchanged.';
             } else {
               const applied = await setGamingUltraFn(true).catch((err) => ({ success: false, error: err?.message }));
               if (applied?.success === false) {
@@ -659,7 +681,12 @@ function createPreGameLaunchpad(options = {}) {
   async function handleAutoGameEvent(event, payload = {}) {
     if (event === 'game-started' && state.autoTriggerEnabled) {
       if (runInFlight) return { handled: false, reason: 'in-flight' };
-      return await runLaunchpad({ triggerSource: 'auto-game-launch', gameName: payload.gameName || '' });
+      return await runLaunchpad({
+        triggerSource: 'auto-game-launch',
+        gameName: payload.gameName || '',
+        allowBackgroundRamTrim: Boolean(payload.allowBackgroundRamTrim),
+        profileHandledUltra: Boolean(payload.profileHandledUltra)
+      });
     }
     if (event === 'game-exited' && state.autoRestoreOnExit && state.activeSession?.status === 'ready') {
       return await revertAll('auto-game-exit');

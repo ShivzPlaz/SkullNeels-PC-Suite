@@ -18,6 +18,7 @@ const automationRulesModule = require('./engines/automation-rules');
 const configLedger = require('./engines/config-ledger');
 const path = require('path');
 const { createRideOverlayController, createRideSyncCoordinator } = require('./ride-overlay');
+const { canAllowBackgroundRamTrim, isFpsOrEsportsGame, isLiveAntiCheatRunning } = require('./engines/anticheat-guard');
 
 /**
  * Modular registration for Hardware Health, Disk Visualizer, Crash Doctor,
@@ -537,8 +538,21 @@ function registerExtendedIpcRoutes({
             pushTuneFlow('launch', 0.08, false);
           }
           if (isNowActive && !wasWatcherActive) {
-            void pregameLaunchpad?.handleAutoGameEvent('game-started', { gameName: nextActiveName }).catch(() => {});
-            void automationRules?.handleEvent('game_launch', { gameName: nextActiveName, gameActive: true }).catch(() => {});
+            const prof = status?.activeProfile || null;
+            const trimCheck = canAllowBackgroundRamTrim(prof, { gameName: nextActiveName });
+            const profileHandledUltra = Boolean(
+              prof && (prof.gamingUltraMode !== undefined ? prof.gamingUltraMode : prof.powerPlan === 'ultimate_performance')
+            );
+            void pregameLaunchpad?.handleAutoGameEvent('game-started', {
+              gameName: nextActiveName,
+              allowBackgroundRamTrim: trimCheck.allowed,
+              profileHandledUltra
+            }).catch(() => {});
+            void automationRules?.handleEvent('game_launch', {
+              gameName: nextActiveName,
+              gameActive: true,
+              allowBackgroundRamTrim: trimCheck.allowed
+            }).catch(() => {});
           }
         } else if (!isNowActive && wasWatcherActive) {
           const hadProfile = Boolean(wasWatcherProfileActive);
@@ -582,10 +596,32 @@ function registerExtendedIpcRoutes({
     isGameActive: async () => {
       try {
         const st = gameProfileWatcher?.getStatus?.() || {};
-        const active = Boolean(st?.activeProfile || st?.active);
-        return { active, gameName: st?.activeProfile?.name || '' };
+        const prof = st?.activeProfile || null;
+        const active = Boolean(prof || st?.active);
+        const gameName = prof?.name || st?.activeGameName || '';
+        let runningNames = [];
+        if (active && prof?.allowBackgroundRamTrim) {
+          try {
+            const procs = await gameProfiles.listRunningProcesses?.().catch(() => []);
+            if (Array.isArray(procs)) {
+              runningNames = procs.map((p) => (typeof p === 'string' ? p : (p?.processName || p?.name || ''))).filter(Boolean);
+            }
+          } catch {}
+        }
+        const antiCheatRunning = active && isLiveAntiCheatRunning(runningNames);
+        const isFpsGame = active && (isFpsOrEsportsGame(prof?.processName) || isFpsOrEsportsGame(prof?.name) || isFpsOrEsportsGame(gameName));
+        const trimCheck = active ? canAllowBackgroundRamTrim(prof, { runningProcessNames: runningNames, gameName }) : { allowed: false, reason: '' };
+        return {
+          active,
+          gameName,
+          activeProfile: prof,
+          antiCheatRunning,
+          isFpsGame,
+          allowBackgroundRamTrim: trimCheck.allowed,
+          trimGuardReason: trimCheck.reason
+        };
       } catch {
-        return { active: false, gameName: '' };
+        return { active: false, gameName: '', antiCheatRunning: false, isFpsGame: false, allowBackgroundRamTrim: false, trimGuardReason: '' };
       }
     },
     checkSystemHealthAndDrivers: async () => {
@@ -648,13 +684,17 @@ function registerExtendedIpcRoutes({
       }
     },
     trimSystemRam: async () => {
-      if (typeof optimizer.flushStandbyList === 'function') {
-        const r = await optimizer.flushStandbyList();
+      const trimFn = typeof optimizer.flushRamWorkingSet === 'function'
+        ? optimizer.flushRamWorkingSet
+        : null;
+      if (trimFn) {
+        const r = await trimFn();
         return {
           ok: Boolean(r?.success !== false),
-          freedMb: Number(r?.freedMB ?? r?.freedMb ?? 0) || 0,
+          freedMb: Number(r?.freedMB ?? r?.freedMb ?? r?.reclaimedMB ?? r?.reclaimedMb ?? 0) || 0,
           beforeMb: Number(r?.beforeMB ?? r?.beforeMb ?? 0) || 0,
-          afterMb: Number(r?.afterMB ?? r?.afterMb ?? 0) || 0
+          afterMb: Number(r?.afterMB ?? r?.afterMb ?? 0) || 0,
+          reason: r?.error || r?.message || ''
         };
       }
       return { ok: false, skipped: true, reason: 'System RAM trim helper unavailable.' };

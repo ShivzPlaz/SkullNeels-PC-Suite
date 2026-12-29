@@ -29,12 +29,27 @@ const EMPTY_FORM = {
   powerPlan: 'unchanged',
   priorityMode: 'unchanged',
   gamingUltraMode: false,
+  allowBackgroundRamTrim: false,
   hudCorner: 'middle-left',
   hudMode: 'compact',
   dnsPresetId: 'unchanged',
   autoShowHud: true,
   notes: ''
 };
+
+// Client-side mirror of electron/engines/anticheat-guard.js PROTECTED_FPS_ESPORTS_REGEX
+const FPS_ESPORTS_CLIENT_RE = /^(?:cs2|csgo|counter[-_\s]?strike(?:\s*2)?|valorant|valorant[-_\s]?win64[-_\s]?shipping|r5apex|apex[-_\s]?legends|fortnite|fortniteclient[-_\s]?win64[-_\s]?shipping|rainbowsix|rainbowsix[-_\s]?vulkan|rainbow[-_\s]?six|r6s?|cod|modernwarfare|mw2|mw3|warzone|blackops|bo6|overwatch|overwatch2|pubg|tslgame|escapefromtarkov|tarkov|dota2|league[-_\s]?of[-_\s]?legends|leagueclient|rocketleague|rocket[-_\s]?league|marvel[-_\s]?win64[-_\s]?shipping|marvel[-_\s]?rivals|deadlock|project8|bf2042|bfv|bf1|bf4|battlefield|destiny2|haloinfinite|rustclient|dayz|huntgame|thefinals|discovery|deltaforce|fragpunk|spectre|xdefiant|squad|hellletloose|insurgency|paladins|smite|naraka|pubglite)$/i;
+
+function isFpsOrEsportsClient(name = '', exe = '') {
+  const check = (raw) => {
+    const base = String(raw || '').trim().split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase();
+    if (!base) return false;
+    if (FPS_ESPORTS_CLIENT_RE.test(base)) return true;
+    const compact = base.replace(/[^a-z0-9]/g, '');
+    return Boolean(compact && FPS_ESPORTS_CLIENT_RE.test(compact));
+  };
+  return check(name) || check(exe);
+}
 
 const HUD_POSITION_OPTIONS = [
   { value: 'top-left', label: 'Top Left' },
@@ -346,6 +361,7 @@ export default function GameProfilesPanel({ onLog }) {
     const newId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? `gp-${crypto.randomUUID()}`
       : `gp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const fpsLocked = isFpsOrEsportsClient(cleanName, normalizedProc);
     const newProfile = {
       id: newId,
       name: cleanName,
@@ -354,6 +370,7 @@ export default function GameProfilesPanel({ onLog }) {
       powerPlan: form.powerPlan,
       priorityMode: form.priorityMode,
       gamingUltraMode: Boolean(form.gamingUltraMode),
+      allowBackgroundRamTrim: fpsLocked ? false : Boolean(form.allowBackgroundRamTrim),
       hudCorner: form.hudCorner,
       hudMode: form.hudCorner === 'hidden' ? 'off' : form.hudMode,
       dnsPresetId: form.dnsPresetId,
@@ -381,6 +398,13 @@ export default function GameProfilesPanel({ onLog }) {
   const handleToggleAutoShowHud = async (id) => {
     const next = profiles.map((p) => (p.id === id ? { ...p, autoShowHud: !(p.autoShowHud !== false) } : p));
     await persistProfiles(next, 'Per-Game Auto-HUD Updated');
+  };
+
+  const handleToggleBackgroundRamTrim = async (id) => {
+    const target = profiles.find((p) => p.id === id);
+    if (!target || isFpsOrEsportsClient(target.name, target.processName)) return;
+    const next = profiles.map((p) => (p.id === id ? { ...p, allowBackgroundRamTrim: !p.allowBackgroundRamTrim } : p));
+    await persistProfiles(next, 'Background RAM Trim Updated');
   };
 
   const handleDelete = async (id) => {
@@ -840,6 +864,31 @@ export default function GameProfilesPanel({ onLog }) {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
+            {(() => {
+              const formFpsLocked = isFpsOrEsportsClient(form.name, form.processName);
+              return (
+                <>
+                  <label className={`inline-flex items-center gap-2 text-[11px] font-sans select-none ${formFpsLocked ? 'text-slate-500 cursor-not-allowed' : 'text-slate-200 cursor-pointer'}`}>
+                    <input
+                      type="checkbox"
+                      checked={!formFpsLocked && Boolean(form.allowBackgroundRamTrim)}
+                      disabled={formFpsLocked}
+                      onChange={(e) => setForm((f) => ({ ...f, allowBackgroundRamTrim: e.target.checked }))}
+                      className="accent-[var(--th-accent)] w-3.5 h-3.5 rounded cursor-pointer disabled:opacity-40"
+                    />
+                    <span>
+                      <strong className={formFpsLocked ? 'text-slate-400' : 'text-white'}>Allow background RAM trim while playing</strong> (non-FPS games only; skips game & anti-cheat)
+                    </span>
+                  </label>
+                  <span className={`text-[10px] font-mono ${formFpsLocked ? 'text-amber-300' : (form.allowBackgroundRamTrim ? 'text-emerald-300' : 'text-slate-400')}`}>
+                    {formFpsLocked ? 'Locked for FPS / anti-cheat games' : (form.allowBackgroundRamTrim ? 'BG trim opt-in ON' : 'Safe default: OFF')}
+                  </span>
+                </>
+              );
+            })()}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="inline-flex items-center gap-2 text-[11px] font-sans text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -931,6 +980,32 @@ export default function GameProfilesPanel({ onLog }) {
                     <Flame className="w-3 h-3" />
                     <span>ULTRA: {(prof.gamingUltraMode !== undefined ? prof.gamingUltraMode : prof.powerPlan === 'ultimate_performance') ? 'ON' : 'OFF'}</span>
                   </button>
+                  {(() => {
+                    const cardFpsLocked = isFpsOrEsportsClient(prof.name, prof.processName);
+                    const trimOn = !cardFpsLocked && Boolean(prof.allowBackgroundRamTrim);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBackgroundRamTrim(prof.id)}
+                        disabled={saving || cardFpsLocked}
+                        aria-pressed={trimOn}
+                        title={
+                          cardFpsLocked
+                            ? 'Hard-blocked for FPS / esports / anti-cheat titles to protect frame pacing and anti-cheat'
+                            : 'Toggle opt-in background system & browser RAM trimming while playing this non-FPS game'
+                        }
+                        className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border transition whitespace-nowrap ${
+                          cardFpsLocked
+                            ? 'bg-amber-950/35 border-amber-500/30 text-amber-300/80 cursor-not-allowed opacity-75'
+                            : trimOn
+                              ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200 hover:bg-emerald-900/60 cursor-pointer'
+                              : 'bg-slate-900/60 border-white/15 text-slate-400 hover:text-white cursor-pointer'
+                        }`}
+                      >
+                        {cardFpsLocked ? 'RAM TRIM: FPS LOCKED' : (trimOn ? 'RAM TRIM: ON' : 'RAM TRIM: OFF')}
+                      </button>
+                    );
+                  })()}
                   {prof.hudCorner !== 'hidden' && (
                     <button
                       type="button"

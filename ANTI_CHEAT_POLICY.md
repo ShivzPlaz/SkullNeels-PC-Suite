@@ -28,6 +28,7 @@ No feature, optimization, telemetry collector, or UI overlay may violate any rul
   - Request only `PROCESS_SET_QUOTA (0x0100) | PROCESS_QUERY_LIMITED_INFORMATION (0x1000)`.
   - Skip `PID <= 4`, the current process PID, the active foreground window PID, and every process/path matched by `electron/engines/anticheat-guard.js`.
   - Never execute automatically when **Gaming Ultra Mode** is activated or during scheduled gameplay (to avoid in-game page-fault stutter and anti-cheat handle scans).
+  - **Narrow Opt-In Exception (Non-FPS / Non-Anti-Cheat Only):** Background-only working-set and idle browser memory trimming MAY run during an active game **only** when the user explicitly opts in per Game Profile (`allowBackgroundRamTrim: true`), the game does NOT match `PROTECTED_FPS_ESPORTS_REGEX` or `PROTECTED_PROCESS_REGEX`, and a live running-process check confirms no kernel anti-cheat process is active. Even under this opt-in, `PID <= 4`, self PID, the active foreground window, the active game process, OS core, launchers, and every `anticheat-guard.js` entry MUST still be skipped.
 
 ## 4. Mandatory Centralized Anti-Cheat & Game Denylist
 - `electron/engines/anticheat-guard.js` is the **single source of truth** for protected process names, service names, registry keys, and filesystem paths.

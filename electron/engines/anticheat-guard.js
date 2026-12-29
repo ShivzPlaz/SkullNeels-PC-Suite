@@ -54,6 +54,45 @@ const PROTECTED_PATH_REGEX = new RegExp(PS_PROTECTED_PATH_PATTERN, 'i');
 const PROTECTED_SERVICE_REGEX = new RegExp(PS_PROTECTED_SERVICE_PATTERN, 'i');
 const PROTECTED_REGISTRY_REGEX = new RegExp(PS_PROTECTED_REGISTRY_PATTERN, 'i');
 
+// Known FPS, tactical shooter, battle royale, MOBA, and competitive anti-cheat game executables/titles.
+// Background RAM trimming during gameplay is ALWAYS hard-blocked for these titles.
+const PROTECTED_FPS_ESPORTS_REGEX = new RegExp(
+  '^(?:' +
+  'cs2|csgo|counter[-_\\s]?strike(?:\\s*2)?|' +
+  'valorant|valorant[-_\\s]?win64[-_\\s]?shipping|' +
+  'r5apex|apex[-_\\s]?legends|' +
+  'fortnite|fortniteclient[-_\\s]?win64[-_\\s]?shipping|' +
+  'rainbowsix|rainbowsix[-_\\s]?vulkan|rainbow[-_\\s]?six|r6s?|' +
+  'cod|modernwarfare|mw2|mw3|warzone|blackops|bo6|' +
+  'overwatch|overwatch2|' +
+  'pubg|tslgame|' +
+  'escapefromtarkov|tarkov|' +
+  'dota2|league[-_\\s]?of[-_\\s]?legends|leagueclient|' +
+  'rocketleague|rocket[-_\\s]?league|' +
+  'marvel[-_\\s]?win64[-_\\s]?shipping|marvel[-_\\s]?rivals|' +
+  'deadlock|project8|' +
+  'bf2042|bfv|bf1|bf4|battlefield|' +
+  'destiny2|haloinfinite|rustclient|dayz|huntgame|' +
+  'thefinals|discovery|deltaforce|fragpunk|spectre|xdefiant|' +
+  'squad|hellletloose|insurgency|paladins|smite|naraka|pubglite' +
+  ')$',
+  'i'
+);
+
+const LIVE_ANTICHEAT_PROCESS_REGEX = new RegExp(
+  '^(?:' +
+  'vgc|vgk|vgtray|vanguard.*|faceit.*|easyanticheat.*|eac.*|' +
+  'beservice.*|bedaisy.*|beclient.*|battleye.*|ricochet.*|randgrid.*|' +
+  'pnkbstr.*|punkbuster.*|nprotect.*|gameguard.*|npgg.*|gamemon.*|' +
+  'xhunter.*|wellbia.*|xigncode.*|hoyokprotect.*|mhyprot.*|sguard.*|' +
+  'tenprotect.*|ace-guard.*|anti-cheat-expert.*|equ8.*|neac.*|akros.*|' +
+  'esportal.*|challengermode.*|fairfight.*|eaanticheat.*|javelin.*|' +
+  'blackcipher.*|nexonguard.*|denuvo.*|esea.*|eseadriver.*|hyperion.*|byfron.*|' +
+  '.*anti[-_]?cheat.*' +
+  ')$',
+  'i'
+);
+
 function normalizeProcessToken(name) {
   if (typeof name !== 'string') return '';
   const trimmed = name.trim();
@@ -128,11 +167,51 @@ function isProtectedRegistryPath(regPath) {
   return PROTECTED_REGISTRY_REGEX.test(norm);
 }
 
+function isFpsOrEsportsGame(nameOrExe) {
+  const token = normalizeProcessToken(nameOrExe);
+  if (!token) return false;
+  if (PROTECTED_FPS_ESPORTS_REGEX.test(token)) return true;
+  // Also match human-readable titles containing spaces/punctuation (e.g. "Counter-Strike 2")
+  const compact = token.replace(/[^a-z0-9]/g, '');
+  return Boolean(compact && PROTECTED_FPS_ESPORTS_REGEX.test(compact));
+}
+
+function isLiveAntiCheatRunning(runningProcessNames = []) {
+  if (!Array.isArray(runningProcessNames)) return false;
+  for (const raw of runningProcessNames) {
+    const token = normalizeProcessToken(raw);
+    if (token && LIVE_ANTICHEAT_PROCESS_REGEX.test(token)) return true;
+  }
+  return false;
+}
+
+/**
+ * Evaluates whether background-only RAM & browser memory trimming may run safely
+ * during an active game session. Strictly fails closed (allowed: false).
+ */
+function canAllowBackgroundRamTrim(profile, { runningProcessNames = [], gameName = '' } = {}) {
+  if (!profile || profile.allowBackgroundRamTrim !== true) {
+    return { allowed: false, reason: 'Per-game background RAM trim is off (opt-in required).' };
+  }
+  if (isProtectedProcessName(profile.processName) || isProtectedProcessName(profile.name)) {
+    return { allowed: false, reason: 'Blocked: protected game/launcher/anti-cheat process.' };
+  }
+  if (isFpsOrEsportsGame(profile.processName) || isFpsOrEsportsGame(profile.name) || isFpsOrEsportsGame(gameName)) {
+    return { allowed: false, reason: 'Blocked for FPS / esports titles to protect frame pacing and anti-cheat.' };
+  }
+  if (isLiveAntiCheatRunning(runningProcessNames)) {
+    return { allowed: false, reason: 'Blocked: active anti-cheat service detected in background.' };
+  }
+  return { allowed: true, reason: 'Opt-in enabled for non-FPS game (skips game, foreground window & protected apps).' };
+}
+
 module.exports = {
   PROTECTED_PROCESS_REGEX,
   PROTECTED_PATH_REGEX,
   PROTECTED_SERVICE_REGEX,
   PROTECTED_REGISTRY_REGEX,
+  PROTECTED_FPS_ESPORTS_REGEX,
+  LIVE_ANTICHEAT_PROCESS_REGEX,
   PS_PROTECTED_PROCESS_PATTERN,
   PS_PROTECTED_PATH_PATTERN,
   PS_PROTECTED_SERVICE_PATTERN,
@@ -140,5 +219,8 @@ module.exports = {
   isProtectedProcessName,
   isProtectedPath,
   isProtectedService,
-  isProtectedRegistryPath
+  isProtectedRegistryPath,
+  isFpsOrEsportsGame,
+  isLiveAntiCheatRunning,
+  canAllowBackgroundRamTrim
 };
