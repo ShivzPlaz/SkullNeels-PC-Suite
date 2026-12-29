@@ -616,44 +616,46 @@ function registerExtendedIpcRoutes({
   let lastWatcherGameName = '';
   let focusShieldActive = false;
 
+  const checkGameActiveAndTrimSafety = async () => {
+    try {
+      const st = gameProfileWatcher?.getStatus?.() || {};
+      const prof = st?.activeProfile || null;
+      const active = Boolean(prof || st?.active);
+      const gameName = prof?.name || st?.activeGameName || '';
+      let runningNames = [];
+      let procScanFailed = false;
+      if (active && prof?.allowBackgroundRamTrim) {
+        const scanned = await queryAllRunningProcessNames(gameProfiles.parseTasklistCsvNames, 3000);
+        if (scanned === null) {
+          procScanFailed = true;
+        } else {
+          runningNames = scanned;
+        }
+      }
+      const antiCheatRunning = active && (procScanFailed || isLiveAntiCheatRunning(runningNames));
+      const isFpsGame = active && (isFpsOrEsportsGame(prof?.processName) || isFpsOrEsportsGame(prof?.name) || isFpsOrEsportsGame(gameName));
+      const trimCheck = active
+        ? (procScanFailed
+          ? { allowed: false, reason: 'Blocked: could not verify running processes for anti-cheat safety.' }
+          : canAllowBackgroundRamTrim(prof, { runningProcessNames: runningNames, gameName }))
+        : { allowed: false, reason: '' };
+      return {
+        active,
+        gameName,
+        activeProfile: prof,
+        antiCheatRunning,
+        isFpsGame,
+        allowBackgroundRamTrim: trimCheck.allowed,
+        trimGuardReason: trimCheck.reason
+      };
+    } catch {
+      return { active: false, gameName: '', antiCheatRunning: false, isFpsGame: false, allowBackgroundRamTrim: false, trimGuardReason: '' };
+    }
+  };
+
   const pregameLaunchpad = pregameLaunchpadModule.createPreGameLaunchpad({
     userDataPath,
-    isGameActive: async () => {
-      try {
-        const st = gameProfileWatcher?.getStatus?.() || {};
-        const prof = st?.activeProfile || null;
-        const active = Boolean(prof || st?.active);
-        const gameName = prof?.name || st?.activeGameName || '';
-        let runningNames = [];
-        let procScanFailed = false;
-        if (active && prof?.allowBackgroundRamTrim) {
-          const scanned = await queryAllRunningProcessNames(gameProfiles.parseTasklistCsvNames, 3000);
-          if (scanned === null) {
-            procScanFailed = true;
-          } else {
-            runningNames = scanned;
-          }
-        }
-        const antiCheatRunning = active && (procScanFailed || isLiveAntiCheatRunning(runningNames));
-        const isFpsGame = active && (isFpsOrEsportsGame(prof?.processName) || isFpsOrEsportsGame(prof?.name) || isFpsOrEsportsGame(gameName));
-        const trimCheck = active
-          ? (procScanFailed
-            ? { allowed: false, reason: 'Blocked: could not verify running processes for anti-cheat safety.' }
-            : canAllowBackgroundRamTrim(prof, { runningProcessNames: runningNames, gameName }))
-          : { allowed: false, reason: '' };
-        return {
-          active,
-          gameName,
-          activeProfile: prof,
-          antiCheatRunning,
-          isFpsGame,
-          allowBackgroundRamTrim: trimCheck.allowed,
-          trimGuardReason: trimCheck.reason
-        };
-      } catch {
-        return { active: false, gameName: '', antiCheatRunning: false, isFpsGame: false, allowBackgroundRamTrim: false, trimGuardReason: '' };
-      }
-    },
+    isGameActive: checkGameActiveAndTrimSafety,
     checkSystemHealthAndDrivers: async () => {
       try {
         const osMod = require('os');
@@ -803,16 +805,9 @@ function registerExtendedIpcRoutes({
 
   const automationRules = automationRulesModule.createAutomationRulesEngine({
     userDataPath,
-    isGameActive: async () => {
-      try {
-        const st = gameProfileWatcher?.getStatus?.() || {};
-        return { active: Boolean(st?.activeProfile || st?.active), gameName: st?.activeProfile?.name || '' };
-      } catch {
-        return { active: false };
-      }
-    },
+    isGameActive: checkGameActiveAndTrimSafety,
     getGamingUltraStatus: async () => await optimizer.getGamingUltraModeStatus(),
-    setGamingUltraMode: async (enable) => await optimizer.setGamingUltraMode(Boolean(enable)),
+    setGamingUltraMode: async (enable) => await optimizer.setGamingUltraMode(Boolean(enable), { userDataPath, skipLedger: true }),
     restoreDefaults: async (reason) => await pregameLaunchpad.revertAll(reason || 'automation-rule'),
     trimIdleRam: async () => {
       if (typeof optimizer.flushRamWorkingSet === 'function') {

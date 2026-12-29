@@ -360,6 +360,12 @@ function createAutomationRulesEngine(options = {}) {
     const isGameLaunchEvent = triggerSource === 'game_launch' || runContext.gameActive === true;
     const guardState = await isGameActiveFn().catch(() => ({ active: false }));
     const gameActive = isGameLaunchEvent || Boolean(guardState?.active);
+    const allowBgTrimWhileGaming = Boolean(
+      gameActive &&
+      (guardState?.allowBackgroundRamTrim === true || runContext.allowBackgroundRamTrim === true) &&
+      !guardState?.antiCheatRunning &&
+      !guardState?.isFpsGame
+    );
 
     const stepResults = [];
     let anyReversible = false;
@@ -367,7 +373,7 @@ function createAutomationRulesEngine(options = {}) {
     for (const action of rule.actions) {
       const meta = ACTION_META_MAP.get(action.type) || { label: action.type, reversible: false, gameGuarded: false };
 
-      if (meta.gameGuarded && gameActive) {
+      if (meta.gameGuarded && gameActive && !allowBgTrimWhileGaming) {
         stepResults.push({
           type: action.type,
           label: meta.label,
