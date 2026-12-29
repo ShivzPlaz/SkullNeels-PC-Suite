@@ -113,6 +113,19 @@ const STATUS_STYLES = {
   }
 };
 
+function humanizeLockedFileChip(rawName) {
+  const s = String(rawName || '').trim();
+  if (!s) return 'File in use';
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(s)) {
+    return 'Temporary app file';
+  }
+  if (/\.sys$/i.test(s)) return 'System driver file';
+  if (/\.tmp$/i.test(s)) return 'Temporary file';
+  if (/\.(log|etl|evtx)$/i.test(s)) return 'System log file';
+  if (/\.db(-wal|-shm)?$/i.test(s)) return 'App database file';
+  return s.length > 36 ? 'Open app file' : s;
+}
+
 export default function ActionExecutionModal() {
   const ctx = useActionModal();
   const dialogRef = useRef(null);
@@ -603,21 +616,24 @@ export default function ActionExecutionModal() {
                   {item.message}
                 </p>
 
-                {/* Locked Sample Handles */}
-                {Array.isArray(item.sampleLocked) && item.sampleLocked.length > 0 && (
-                  <div className="pl-6 flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-amber-300/90">
-                    <FileWarning className="w-3 h-3 shrink-0 text-amber-400" />
-                    <span>Held open by active process/service:</span>
-                    {item.sampleLocked.map((fname, fIdx) => (
-                      <span
-                        key={`${item.id}-lock-${fIdx}`}
-                        className="px-1.5 py-0.5 rounded bg-black/60 border border-amber-500/25 text-amber-200 truncate max-w-[240px]"
-                      >
-                        {fname}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                {/* Locked Files Summary (plain English, no raw GUIDs or driver codes) */}
+                {Array.isArray(item.sampleLocked) && item.sampleLocked.length > 0 && (() => {
+                  const uniqueLabels = [...new Set(item.sampleLocked.map(humanizeLockedFileChip))];
+                  return (
+                    <div className="pl-6 flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-amber-300/90">
+                      <FileWarning className="w-3 h-3 shrink-0 text-amber-400" />
+                      <span>In use by open apps or Windows:</span>
+                      {uniqueLabels.map((label, fIdx) => (
+                        <span
+                          key={`${item.id}-lock-${fIdx}`}
+                          className="px-1.5 py-0.5 rounded bg-black/60 border border-amber-500/25 text-amber-200 truncate max-w-[240px]"
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Reasoning & Recommended Solution (Always detailed after step completion) */}
                 {item.state === 'done' && (
@@ -663,8 +679,8 @@ export default function ActionExecutionModal() {
               : (footerNote || (hasAdminRequired && !isAdmin
                   ? 'One or more steps require Administrator privileges. Click ELEVATE ADMIN to restart elevated.'
                   : hasLocked
-                    ? 'Active file handles cannot be unlinked while open in running software or Windows services.'
-                    : 'All actioned tasks completed with full verification details above.'))}
+                    ? 'Files that are currently open cannot be deleted while apps or Windows are using them.'
+                    : 'All tasks finished with details above.'))}
           </div>
 
           <div className="flex items-center space-x-2.5 shrink-0">

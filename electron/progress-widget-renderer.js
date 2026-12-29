@@ -3,6 +3,12 @@
   const currentEl = document.getElementById('pw-current');
   const pctEl = document.getElementById('pw-pct');
   const barEl = document.getElementById('pw-bar');
+  const singleTrackEl = document.getElementById('pw-single-track');
+  const dualBarsEl = document.getElementById('pw-dual-bars');
+  const dlBarEl = document.getElementById('pw-dl-bar');
+  const dlPctEl = document.getElementById('pw-dl-pct');
+  const instBarEl = document.getElementById('pw-inst-bar');
+  const instPctEl = document.getElementById('pw-inst-pct');
   const queueEl = document.getElementById('pw-queue');
   const failEl = document.getElementById('pw-fail');
   const dotEl = document.getElementById('pw-dot');
@@ -29,6 +35,26 @@
     const pct = Math.max(0, Math.min(100, Math.round(Number(data.progressPct) || 0)));
     const currentName = String(data.currentName || 'Working...').trim();
     const nextItem = Array.isArray(data.nextItems) && data.nextItems.length > 0 ? String(data.nextItems[0]).trim() : '';
+
+    const hasDual = data.downloadPct !== undefined || data.installPct !== undefined;
+    if (singleTrackEl) singleTrackEl.classList.toggle('hidden', hasDual);
+    if (dualBarsEl) dualBarsEl.classList.toggle('hidden', !hasDual);
+
+    if (hasDual) {
+      const dlPct = Math.max(0, Math.min(100, Math.round(Number(data.downloadPct) || 0)));
+      const instRaw = data.installPct;
+      const instIndeterminate = Boolean(data.installIndeterminate);
+      const instPct = Math.max(0, Math.min(100, Math.round(Number(instRaw) || 0)));
+      if (dlBarEl) dlBarEl.style.transform = `scaleX(${(dlPct / 100).toFixed(4)})`;
+      if (dlPctEl) dlPctEl.textContent = `${dlPct}%`;
+      if (instBarEl) {
+        instBarEl.classList.toggle('is-indeterminate', instIndeterminate);
+        if (!instIndeterminate) {
+          instBarEl.style.transform = `scaleX(${(instPct / 100).toFixed(4)})`;
+        }
+      }
+      if (instPctEl) instPctEl.textContent = instIndeterminate ? 'Working…' : `${instPct}%`;
+    }
 
     if (titleEl) titleEl.textContent = title;
     if (currentEl) currentEl.textContent = pct >= 100 && failed === 0 ? 'Complete' : currentName;

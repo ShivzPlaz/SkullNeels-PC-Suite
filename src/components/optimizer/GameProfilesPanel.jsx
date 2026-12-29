@@ -16,7 +16,8 @@ import {
   Loader2,
   Play,
   Square,
-  CheckCircle2
+  CheckCircle2,
+  Pencil
 } from 'lucide-react';
 import Icon3D from '../Icon3D';
 import SafetyTierBadge from '../SafetyTierBadge';
@@ -107,6 +108,7 @@ export default function GameProfilesPanel({ onLog }) {
   const { showToast } = useActionModal();
   const [profiles, setProfiles] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState('');
   const [saving, setSaving] = useState(false);
   const [engagingId, setEngagingId] = useState('');
   const [watcherStatus, setWatcherStatus] = useState({
@@ -348,7 +350,9 @@ export default function GameProfilesPanel({ onLog }) {
     const cleanProc = form.processName.trim();
     if (!cleanName || !cleanProc) return;
     const normalizedProc = (cleanProc.toLowerCase().endsWith('.exe') ? cleanProc : `${cleanProc}.exe`).toLowerCase();
-    const duplicate = profiles.some((p) => String(p?.processName || '').trim().toLowerCase() === normalizedProc);
+    const duplicate = profiles.some(
+      (p) => p.id !== editingId && String(p?.processName || '').trim().toLowerCase() === normalizedProc
+    );
     if (duplicate) {
       showToast?.({
         title: 'Duplicate Game Process',
@@ -358,10 +362,34 @@ export default function GameProfilesPanel({ onLog }) {
       });
       return;
     }
+    const fpsLocked = isFpsOrEsportsClient(cleanName, normalizedProc);
+    if (editingId) {
+      const next = profiles.map((p) => (p.id === editingId
+        ? {
+            ...p,
+            name: cleanName,
+            processName: normalizedProc,
+            powerPlan: form.powerPlan,
+            priorityMode: form.priorityMode,
+            gamingUltraMode: Boolean(form.gamingUltraMode),
+            allowBackgroundRamTrim: fpsLocked ? false : Boolean(form.allowBackgroundRamTrim),
+            hudCorner: form.hudCorner,
+            hudMode: form.hudCorner === 'hidden' ? 'off' : form.hudMode,
+            dnsPresetId: form.dnsPresetId,
+            autoShowHud: Boolean(form.autoShowHud && form.hudMode !== 'off'),
+            notes: form.notes.trim()
+          }
+        : p));
+      const ok = await persistProfiles(next, 'Game Profile Updated');
+      if (ok) {
+        setEditingId('');
+        setForm(EMPTY_FORM);
+      }
+      return;
+    }
     const newId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? `gp-${crypto.randomUUID()}`
       : `gp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const fpsLocked = isFpsOrEsportsClient(cleanName, normalizedProc);
     const newProfile = {
       id: newId,
       name: cleanName,
@@ -379,6 +407,29 @@ export default function GameProfilesPanel({ onLog }) {
     };
     const ok = await persistProfiles([...profiles, newProfile], 'Game Profile Added');
     if (ok) setForm(EMPTY_FORM);
+  };
+
+  const handleStartEdit = (prof) => {
+    if (!prof) return;
+    setEditingId(prof.id);
+    setForm({
+      name: prof.name || '',
+      processName: prof.processName || '',
+      powerPlan: prof.powerPlan || 'unchanged',
+      priorityMode: prof.priorityMode || 'unchanged',
+      gamingUltraMode: prof.gamingUltraMode !== undefined ? Boolean(prof.gamingUltraMode) : prof.powerPlan === 'ultimate_performance',
+      allowBackgroundRamTrim: Boolean(prof.allowBackgroundRamTrim),
+      hudCorner: prof.hudCorner || 'middle-left',
+      hudMode: prof.hudMode || 'compact',
+      dnsPresetId: prof.dnsPresetId || 'unchanged',
+      autoShowHud: prof.autoShowHud !== false,
+      notes: prof.notes || ''
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId('');
+    setForm(EMPTY_FORM);
   };
 
   const handleToggleEnabled = async (id) => {
@@ -830,16 +881,27 @@ export default function GameProfilesPanel({ onLog }) {
               ))}
             </select>
           </div>
-          <div className="md:col-span-1">
+          <div className="md:col-span-1 flex items-center gap-1">
             <button
               type="submit"
               disabled={saving}
-              title="Add per-game profile"
+              title={editingId ? 'Save changes to this profile' : 'Add per-game profile'}
               className="w-full px-2.5 py-2 rounded-lg chrono-btn text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
-              {saving ? <Save className="w-3.5 h-3.5 animate-pulse" /> : <Plus className="w-3.5 h-3.5" />}
-              <span>ADD</span>
+              {saving ? <Save className="w-3.5 h-3.5 animate-pulse" /> : (editingId ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />)}
+              <span>{editingId ? 'SAVE' : 'ADD'}</span>
             </button>
+            {editingId && (
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                title="Cancel editing"
+                aria-label="Cancel editing game profile"
+                className="p-2 rounded-lg chrono-btn-subtle text-slate-300 hover:text-white cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -1056,6 +1118,16 @@ export default function GameProfilesPanel({ onLog }) {
                   >
                     <Power className="w-3 h-3" />
                     <span>{prof.enabled ? 'AUTO ON' : 'PAUSED'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStartEdit(prof)}
+                    disabled={saving}
+                    title="Edit game profile"
+                    aria-label={`Edit game profile ${prof.name}`}
+                    className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-300 hover:bg-cyan-950/40 cursor-pointer transition"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"

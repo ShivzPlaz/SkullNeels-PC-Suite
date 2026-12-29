@@ -551,7 +551,8 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
         </form>
       )}
 
-      {/* System Protection Health Banner */}
+      {/* System Protection Health Banner — shown strictly inside Windows Restore Points view */}
+      {activeView === 'timeline' && (
       <div className="chrono-plate rounded-2xl p-4 shadow-xl space-y-3 font-mono text-xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center space-x-4">
@@ -595,8 +596,10 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
           showToast={showToast}
         />
       </div>
+      )}
 
-      {/* Suite Config Ledger & Instant Rollback Banner */}
+      {/* Suite Config Ledger & Instant Rollback Banner — shown strictly inside Suite Config Ledger view */}
+      {activeView === 'ledger' && (
       <div data-search-target="security-config-ledger" className="chrono-plate rounded-2xl p-4 shadow-xl border-t border-t-cyan-500/40 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start space-x-3">
@@ -681,6 +684,7 @@ export default function CheckpointsTab({ onLog, isAdmin, embedded = false, autoP
           />
         </div>
       </div>
+      )}
 
       {/* Guarded Dry-Run Confirmation Strip */}
       {revertPlan && (

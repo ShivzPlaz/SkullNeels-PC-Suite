@@ -233,12 +233,25 @@ function convertBpsUnits(bytesPerSec) {
 
 function computeStreamStats(samplesBps, steadyAvgBps) {
   const valid = (samplesBps || []).filter(v => Number.isFinite(v) && v > 0);
+  // Discard TCP slow-start warmup (initial 20%) to align closer with Ookla / Fast.com
   const steadySlice = valid.length >= 6 ? valid.slice(Math.floor(valid.length * 0.2)) : valid;
-  const rawPeak = valid.length ? Math.max(...valid) : steadyAvgBps;
-  const rawMin = steadySlice.length ? Math.min(...steadySlice) : steadyAvgBps;
+  const sorted = [...steadySlice].sort((a, b) => a - b);
+  // Trimmed mean (drop bottom 10% and top 5% spikes when enough samples exist)
+  let trimmedAvg = steadyAvgBps;
+  if (sorted.length >= 8) {
+    const lo = Math.floor(sorted.length * 0.1);
+    const hi = Math.max(lo + 1, Math.ceil(sorted.length * 0.95));
+    const core = sorted.slice(lo, hi);
+    trimmedAvg = core.reduce((acc, v) => acc + v, 0) / core.length;
+  }
+  // 90th-percentile peak sustained throughput (like Fast.com / Ookla peak burst)
+  const p90 = sorted.length
+    ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))]
+    : steadyAvgBps;
+  const rawMin = sorted.length ? sorted[0] : steadyAvgBps;
   return {
-    avgBps: quantizeBytesPerSec(steadyAvgBps),
-    peakBps: quantizeBytesPerSec(Math.max(rawPeak, steadyAvgBps || 0)),
+    avgBps: quantizeBytesPerSec(Math.max(steadyAvgBps || 0, trimmedAvg || 0)),
+    peakBps: quantizeBytesPerSec(Math.max(p90 || 0, trimmedAvg || 0, steadyAvgBps || 0)),
     minBps: quantizeBytesPerSec(rawMin)
   };
 }
@@ -790,7 +803,7 @@ async function runSpeedtest(userDataPath, onProgress = () => {}, options = {}) {
         maxPingMs,
         currentBps: 0,
         waveformPoint: 0,
-        message: `Running 6-stream parallel download on ${endpointHost}...`
+        message: `Running 8-stream parallel download on ${endpointHost}...`
       });
 
       const dlTicker = trackTimer(setInterval(() => {
@@ -836,7 +849,7 @@ async function runSpeedtest(userDataPath, onProgress = () => {}, options = {}) {
         }
       }, dlDurationMs));
 
-      const dlWorkerCount = Math.round(clamp(options.dlWorkerCount, 1, 12, 6));
+      const dlWorkerCount = Math.round(clamp(options.dlWorkerCount, 1, 12, 8));
       const dlWorker = async () => {
         while (!dlStop && !runState.aborted) {
           await new Promise((resolve) => {

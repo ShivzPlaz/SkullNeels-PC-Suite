@@ -38,7 +38,7 @@ test('automation-rules exposes required trigger types, action types, and starter
   assert.ok(actionIds.includes('dns_latency_check'));
   assert.ok(actionIds.includes('quick_clean_temp'));
 
-  assert.equal(STARTER_TEMPLATES.length, 7);
+  assert.equal(STARTER_TEMPLATES.length, 11);
   for (const tpl of STARTER_TEMPLATES) {
     assert.ok(tpl.templateId);
     assert.ok(tpl.name);

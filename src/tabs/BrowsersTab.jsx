@@ -1131,27 +1131,30 @@ export default function BrowsersTab({ onLog, isAdmin, onRestartAdmin, initialSub
                       <button
                         type="button"
                         disabled={Boolean(busyKey)}
+                        aria-pressed={b.activePreset === 'safe_balanced'}
                         onClick={() => handleRequestApplyPreset(b, 'safe_balanced')}
-                        className={`px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider rounded-xl border transition cursor-pointer whitespace-nowrap disabled:opacity-45 ${
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider rounded-xl border transition cursor-pointer whitespace-nowrap disabled:opacity-45 ${
                           b.activePreset === 'safe_balanced'
-                            ? 'sn-tone-success'
+                            ? 'sn-tone-success ring-2 ring-emerald-400/60 shadow-[0_0_12px_rgba(52,211,153,0.28)]'
                             : 'chrono-btn-subtle text-slate-300 hover:text-white'
                         }`}
                       >
-                        Safe Balanced
+                        {b.activePreset === 'safe_balanced' && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+                        <span>{b.activePreset === 'safe_balanced' ? 'Safe Balanced · Active' : 'Safe Balanced'}</span>
                       </button>
                       <button
                         type="button"
                         disabled={Boolean(busyKey)}
+                        aria-pressed={b.activePreset === 'pro'}
                         onClick={() => handleRequestApplyPreset(b, 'pro')}
                         className={`inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider rounded-xl border transition cursor-pointer whitespace-nowrap disabled:opacity-45 ${
                           b.activePreset === 'pro'
-                            ? 'sn-tone-warn'
+                            ? 'sn-tone-warn ring-2 ring-amber-400/65 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
                             : 'sn-tone-info hover:brightness-110'
                         }`}
                       >
-                        <Zap className="h-3 w-3" />
-                        <span>Pro</span>
+                        {b.activePreset === 'pro' ? <CheckCircle2 className="h-3 w-3 shrink-0" /> : <Zap className="h-3 w-3" />}
+                        <span>{b.activePreset === 'pro' ? 'Pro · Active' : 'Pro'}</span>
                       </button>
                     </>
                   )}

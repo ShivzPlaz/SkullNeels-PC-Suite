@@ -671,6 +671,18 @@ function getSystemTargets() {
   return targets.map(t => attachSafetyMetadata(t, 'system'));
 }
 
+const CHROMIUM_CACHE_DIRS = Object.freeze([
+  'Cache',
+  'Code Cache',
+  'GPUCache',
+  'DawnCache',
+  'DawnGraphiteCache',
+  'DawnWebGPUCache',
+  'ShaderCache',
+  'GrShaderCache',
+  path.join('Service Worker', 'CacheStorage')
+]);
+
 /**
  * Definition of Browser Targets - AUTO-DETECTS INSTALLED BROWSERS ONLY!
  */
@@ -1007,7 +1019,7 @@ async function analyzeTarget(target, options = {}) {
           if (fs.existsSync(p)) {
             exists = true;
             if (target.itemType === 'cache') {
-              const cacheParts = await Promise.all(['Cache', 'Code Cache', 'GPUCache'].map(c => getDirSizeAsync(path.join(p, c))));
+              const cacheParts = await Promise.all(CHROMIUM_CACHE_DIRS.map(c => getDirSizeAsync(path.join(p, c))));
               for (const res of cacheParts) {
                 size += res.size;
                 count += res.count;
@@ -1565,8 +1577,7 @@ async function cleanTarget(target, options = {}) {
       } else {
         status = 'locked';
         actionStatus = 'IN USE / LOCKED';
-        const sampleHint = sampleLocked.length > 0 ? ` (${sampleLocked.slice(0, 3).join(', ')})` : '';
-        message = `0 B removed — ${lockedCount.toLocaleString()} file(s) (${formatBytes(lockedSize)}) are actively held open by running software or Windows services${sampleHint}.`;
+        message = `0 B removed — ${lockedCount.toLocaleString()} file(s) (${formatBytes(lockedSize)}) are currently in use by open apps or Windows.`;
       }
     } else {
       status = 'skipped';
@@ -2102,7 +2113,7 @@ async function cleanTarget(target, options = {}) {
           for (const p of b.profiles) {
             if (fs.existsSync(p)) {
               if (target.itemType === 'cache') {
-                for (const c of ['Cache', 'Code Cache', 'GPUCache']) {
+                for (const c of CHROMIUM_CACHE_DIRS) {
                   const res = await cleanDirectoryContentsAsync(path.join(p, c));
                   freedSize += res.freedSize;
                   deletedCount += res.deletedCount;

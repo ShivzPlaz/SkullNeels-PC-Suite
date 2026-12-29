@@ -332,8 +332,24 @@ function AreaTrendChart({
             />
           </svg>
         ) : (
-          <div className="h-14 flex items-center justify-center text-[10px] font-mono text-slate-400">
-            Waiting for live sensor ticks ({clean.length}/2)
+          <div className="relative h-14 rounded-lg overflow-hidden flex flex-col items-center justify-center gap-1 select-none">
+            <svg viewBox="0 0 240 48" className="absolute inset-0 w-full h-full opacity-45 pointer-events-none" aria-hidden="true">
+              <line x1="0" y1="12" x2="240" y2="12" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 4" />
+              <line x1="0" y1="24" x2="240" y2="24" stroke={stroke} strokeOpacity="0.32" strokeDasharray="4 4" />
+              <line x1="0" y1="36" x2="240" y2="36" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 4" />
+              <circle cx="120" cy="24" r="2.2" fill={stroke} opacity="0.8" />
+            </svg>
+            <div className="relative flex items-center gap-1.5 text-[10px] font-mono text-slate-300">
+              <span
+                className="w-1.5 h-1.5 rounded-full animate-pulse"
+                style={{ backgroundColor: stroke }}
+                aria-hidden="true"
+              />
+              <span>Listening for live telemetry ({clean.length}/2)</span>
+            </div>
+            <span className="relative text-[9px] font-mono text-slate-500">
+              Open a game or wait one poll tick to begin tracing
+            </span>
           </div>
         )}
       </div>

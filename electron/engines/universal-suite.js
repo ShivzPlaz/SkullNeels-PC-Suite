@@ -89,7 +89,34 @@ const OUI_VENDOR_MAP = {
   '98:B6:E9': 'Nintendo',
   '00:17:AB': 'Nintendo',
   '64:CC:2E': 'Xiaomi',
-  '78:11:DC': 'Xiaomi'
+  '78:11:DC': 'Xiaomi',
+  '30:15:77': 'D-Link / Router',
+  '34:5A:60': 'MSI / Realtek PC',
+  'A0:91:A2': 'OnePlus / Smart Device',
+  '68:B6:91': 'Amazon / Echo',
+  '6C:99:9D': 'Apple / iOS',
+  'B0:BE:76': 'TP-Link',
+  '54:AF:97': 'TP-Link',
+  '14:CC:20': 'TP-Link',
+  '84:D8:1B': 'TP-Link',
+  '9C:A2:F4': 'TP-Link',
+  '78:8A:20': 'Ubiquiti',
+  '18:E8:29': 'Ubiquiti',
+  '24:0A:C4': 'Espressif / IoT',
+  '30:AE:A4': 'Espressif / IoT',
+  '7C:9E:BD': 'Espressif / IoT',
+  '00:11:32': 'Synology NAS',
+  '24:5E:BE': 'QNAP NAS',
+  'AC:67:84': 'Roku',
+  'D8:31:34': 'Roku',
+  '00:05:CD': 'Denon / Audio',
+  'B8:E9:37': 'Sonos',
+  '94:9F:3E': 'Sonos',
+  'E0:B6:F5': 'OnePlus',
+  'C0:EE:FB': 'OnePlus',
+  '64:A2:F9': 'OnePlus',
+  '40:4E:36': 'HTC / Android',
+  'D0:37:45': 'TP-Link'
 };
 
 function normalizeMac(mac) {
@@ -326,13 +353,36 @@ async function scanLanDevices() {
     });
   }
 
-  // Enrich up to 24 discovered devices with bounded concurrency for reverse DNS + latency
+async function resolveNetbiosNameWindows(ip) {
+  if (process.platform !== 'win32' || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return '';
+  try {
+    const bin = resolveSystemBinary('nbtstat.exe');
+    const { stdout } = await execFileAsync(bin, ['-A', ip], { timeout: 1100, windowsHide: true });
+    const m = String(stdout || '').match(/^\s*([A-Za-z0-9_.-]{2,32})\s+<00>\s+UNIQUE/m);
+    return m ? m[1].trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+  // Enrich up to 24 discovered devices with bounded concurrency for reverse DNS + NetBIOS + latency
   await runBoundedConcurrency(devices.slice(0, 24), 6, async (dev) => {
     if (!dev.isLocalHost) {
       const [ms, hosts] = await Promise.all([
         probePingOnce(dev.ip),
         dns.reverse(dev.ip).catch(() => [])
       ]);
+      if (!hosts || hosts.length === 0) {
+        const nb = await resolveNetbiosNameWindows(dev.ip);
+        if (nb) dev.hostname = nb;
+        else if (!dev.hostname) {
+          if (dev.isGateway) dev.hostname = 'Router / Gateway';
+          else if (/Randomized \/ Private/i.test(dev.vendor || '')) dev.hostname = 'Private Phone / Tablet';
+          else if (dev.vendor && dev.vendor !== 'Generic Network Device' && dev.vendor !== 'Unknown Vendor') {
+            dev.hostname = `${dev.vendor} (${dev.deviceClass || 'Device'})`;
+          }
+        }
+      }
       if (ms !== null) dev.latencyMs = ms;
       if (Array.isArray(hosts) && hosts[0]) {
         dev.hostname = String(hosts[0]).replace(/\.local\.?$/i, '');

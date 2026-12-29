@@ -54,31 +54,30 @@ export function resolveActionDiagnostics({
 
   if (finalStatus === 'ADMIN REQUIRED') {
     reasoning = rawMsg
-      ? `${rawMsg} Windows UAC blocks standard user tokens from modifying protected HKLM registry policies, services, network interfaces, or system folders.`
-      : `Protected Windows operation "${name}" requires Administrator token privileges.`;
-    solution = 'Click "ELEVATE ADMIN" below (or RESTART ADMIN in the top bar) to relaunch SkullNeel\'s PC Suite with elevated permissions, then re-run this action.';
+      ? `${rawMsg} Windows needs Administrator permission before changing protected system settings or folders.`
+      : `This action ("${name}") needs Administrator permission to continue.`;
+    solution = 'Click "ELEVATE ADMIN" below (or restart as Admin from the top bar), then run this step again.';
   } else if (finalStatus === 'IN USE / LOCKED' || finalStatus === 'PARTIAL') {
-    const sampleText = sampleLocked.length > 0 ? ` (including ${sampleLocked.slice(0, 3).join(', ')})` : '';
     if (category === 'browser') {
-      reasoning = `Browser cache/database handles${sampleText} are currently locked by background browser processes still running in memory.`;
-      solution = 'Close all open browser windows and background tray instances cleanly, then click Clean Now again.';
+      reasoning = 'Some browser cache files are currently in use by an open browser window or background browser process.';
+      solution = 'Close all open browser windows (including any tray icon), then click Clean Now again.';
     } else {
       reasoning = finalStatus === 'PARTIAL'
-        ? `Unlocked items were safely deleted, while ${lockedCount.toLocaleString()} remaining file(s)${sampleText} hold active exclusive Windows OS or application handles.`
-        : `${lockedCount > 0 ? `${lockedCount.toLocaleString()} item(s)` : 'Files'}${sampleText} are actively locked open by running software or Windows core servicing, so SkullNeel's safe cleaner skipped them to prevent instability.`;
-      solution = 'Close background applications holding these temp files, or restart Windows once so OS service handles (e.g. CBS.log / .sys driver logs) are released cleanly.';
+        ? `Available files were cleaned safely, while ${lockedCount.toLocaleString()} remaining file(s) are currently in use by open apps or Windows.`
+        : `${lockedCount > 0 ? `${lockedCount.toLocaleString()} file(s)` : 'These files'} are currently in use by open apps or Windows, so they were skipped to keep your PC stable.`;
+      solution = 'Close any open apps using these files, or restart your PC once and run the cleanup again.';
     }
   } else if (finalStatus === 'FAILED') {
     if (category === 'checkpoint') {
-      reasoning = rawMsg || 'Windows System Protection rejected restore point creation.';
+      reasoning = rawMsg || 'Windows System Protection could not create a restore point right now.';
       solution = !isAdmin
-        ? 'Relaunch as Administrator and verify System Protection is turned ON for drive C:.'
-        : 'Open Windows "Create a restore point", ensure Protection is Enabled for Drive C:, allocate >= 3% disk space, or bypass if Windows enforced a 24-hour snapshot cooldown.';
+        ? 'Relaunch as Administrator and make sure System Protection is turned ON for drive C:.'
+        : 'Open Windows "Create a restore point", confirm Protection is ON for drive C: with at least 3% space available, or try again later if Windows recently created one.';
     } else if (category === 'network' || category === 'dns') {
-      reasoning = rawMsg || 'Network interface configuration or Windows DNS/WinSock command could not complete.';
+      reasoning = rawMsg || 'Your network or DNS settings could not be updated right now.';
       solution = (!isAdmin && ADMIN_REGEX.test(rawMsg))
-        ? 'Relaunch as Administrator so netsh / Set-DnsClientServerAddress can write adapter settings.'
-        : 'Confirm your selected physical adapter is connected, disconnect conflicting VPN clients temporarily if overriding DNS, and retry.';
+        ? 'Relaunch as Administrator so your network adapter settings can be updated.'
+        : 'Make sure your network adapter is connected, pause any active VPN briefly if changing DNS, and try again.';
     } else if (category === 'scheduler') {
       reasoning = rawMsg || 'Windows Task Scheduler (schtasks) refused task registration or removal.';
       solution = !isAdmin

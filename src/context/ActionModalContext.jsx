@@ -367,6 +367,7 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
     title = 'Background Task',
     currentName = 'Working...',
     run,
+    timeoutMs = 90000,
     onSuccessToast,
     onErrorToast
   }) => {
@@ -376,25 +377,62 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
       ...prev,
       [id]: { running: true, result: prev[id]?.result || null, error: null, title, currentName }
     }));
-    window.electronAPI?.updateProgressWidget?.({
-      active: true,
-      minimized: true,
-      title,
-      currentName,
-      total: 1,
-      completed: 0,
-      failed: 0,
-      queuedCount: 0,
-      progressPct: 35,
-      nextItems: []
-    });
+
+    let progressPct = 20;
+    let settled = false;
+    const pushWidget = (pct, nameOverride) => {
+      if (settled) return;
+      window.electronAPI?.updateProgressWidget?.({
+        active: true,
+        minimized: true,
+        title,
+        currentName: nameOverride || currentName,
+        total: 1,
+        completed: pct >= 100 ? 1 : 0,
+        failed: 0,
+        queuedCount: 0,
+        progressPct: Math.round(pct),
+        nextItems: []
+      });
+    };
+    pushWidget(progressPct, currentName);
+
+    // Smooth monotonic heartbeat so the floating widget never appears frozen at 35%
+    const heartbeat = setInterval(() => {
+      if (settled) return;
+      progressPct = Math.min(88, progressPct + (progressPct < 55 ? 7 : 3));
+      pushWidget(progressPct, currentName);
+    }, 1200);
+
+    let timeoutId = null;
+    const timeoutPromise = timeoutMs > 0
+      ? new Promise((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error(`${title} timed out. Windows may be busy right now.`)), timeoutMs);
+        })
+      : null;
+
     try {
-      const result = await run();
+      const result = await (timeoutPromise ? Promise.race([Promise.resolve(run()), timeoutPromise]) : run());
+      settled = true;
+      clearInterval(heartbeat);
+      if (timeoutId) clearTimeout(timeoutId);
       setBackgroundTasks((prev) => ({
         ...prev,
         [id]: { running: false, result, error: null, title, currentName: 'Completed' }
       }));
-      window.electronAPI?.hideProgressWidget?.();
+      window.electronAPI?.updateProgressWidget?.({
+        active: true,
+        minimized: true,
+        title,
+        currentName: 'Complete',
+        total: 1,
+        completed: 1,
+        failed: 0,
+        queuedCount: 0,
+        progressPct: 100,
+        nextItems: []
+      });
+      setTimeout(() => { window.electronAPI?.hideProgressWidget?.(); }, 450);
       const toastInfo = typeof onSuccessToast === 'function' ? onSuccessToast(result) : null;
       if (toastInfo) {
         showToast(toastInfo);
@@ -403,6 +441,9 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
       }
       return result;
     } catch (err) {
+      settled = true;
+      clearInterval(heartbeat);
+      if (timeoutId) clearTimeout(timeoutId);
       const msg = err?.message || 'Task failed.';
       setBackgroundTasks((prev) => ({
         ...prev,
@@ -413,6 +454,9 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
       showToast(toastInfo || { title: `${title} Failed`, message: msg, type: 'error' });
       return null;
     } finally {
+      settled = true;
+      clearInterval(heartbeat);
+      if (timeoutId) clearTimeout(timeoutId);
       bgTasksRef.current.delete(id);
     }
   }, [showToast]);

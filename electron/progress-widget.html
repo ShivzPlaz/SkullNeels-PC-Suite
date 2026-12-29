@@ -25,8 +25,29 @@
       <span class="pct" id="pw-pct">0%</span>
     </div>
 
-    <div class="bar-track">
+    <div class="bar-track" id="pw-single-track">
       <div class="bar-fill" id="pw-bar"></div>
+    </div>
+
+    <div class="dual-bars hidden" id="pw-dual-bars">
+      <div class="dual-row">
+        <div class="dual-meta">
+          <span>Download</span>
+          <span class="pct" id="pw-dl-pct">0%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="pw-dl-bar"></div>
+        </div>
+      </div>
+      <div class="dual-row">
+        <div class="dual-meta">
+          <span>Installing</span>
+          <span class="pct is-install" id="pw-inst-pct">0%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill is-install" id="pw-inst-bar"></div>
+        </div>
+      </div>
     </div>
 
     <div class="footer">

@@ -108,6 +108,49 @@ const STARTER_TEMPLATES = Object.freeze([
       { type: 'dns_latency_check' }
     ],
     cooldownMinutes: 5
+  },
+  {
+    templateId: 'tpl-desktop-resume',
+    name: 'Quiet Desktop Resume',
+    description: 'Reverts power tweaks and restores automatic DHCP DNS when you finish a gaming session.',
+    trigger: { type: 'game_exit', gameName: '' },
+    actions: [
+      { type: 'restore_defaults' },
+      { type: 'switch_dns', preset: 'dhcp' }
+    ],
+    cooldownMinutes: 2
+  },
+  {
+    templateId: 'tpl-deep-memory-relief',
+    name: 'Deep Memory Cool-Down',
+    description: 'Frees idle background RAM and browser tab memory together when browser usage passes 6 GB.',
+    trigger: { type: 'browser_ram_threshold', thresholdMb: 6144 },
+    actions: [
+      { type: 'trim_browsers' },
+      { type: 'trim_idle_ram' }
+    ],
+    cooldownMinutes: 20
+  },
+  {
+    templateId: 'tpl-thermal-browser-ease',
+    name: 'Thermal Relief & Trim',
+    description: 'Drops back to Balanced power and trims idle background memory if GPU hits 86°C.',
+    trigger: { type: 'gpu_temp_threshold', thresholdC: 86 },
+    actions: [
+      { type: 'restore_defaults' },
+      { type: 'trim_browsers' }
+    ],
+    cooldownMinutes: 10
+  },
+  {
+    templateId: 'tpl-idle-temp-sweep',
+    name: 'Idle Temp Sweep Only',
+    description: 'Quietly cleans leftover temporary files after 30 minutes idle on AC power (keeps RAM untouched).',
+    trigger: { type: 'idle_ac', idleMinutes: 30 },
+    actions: [
+      { type: 'quick_clean_temp' }
+    ],
+    cooldownMinutes: 120
   }
 ]);
 

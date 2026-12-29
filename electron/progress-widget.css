@@ -142,6 +142,56 @@ html, body {
   will-change: transform;
 }
 
+.bar-fill.is-install {
+  background: linear-gradient(90deg, #06b6d4, #34d399);
+}
+
+.bar-fill.is-indeterminate {
+  transform-origin: left center;
+  animation: pw-indeterminate 1.25s ease-in-out infinite;
+}
+
+@keyframes pw-indeterminate {
+  0% { transform: translateX(-45%) scaleX(0.45); }
+  50% { transform: translateX(35%) scaleX(0.55); }
+  100% { transform: translateX(100%) scaleX(0.45); }
+}
+
+.dual-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dual-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dual-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pct.is-install {
+  color: #34d399;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-fill,
+  .bar-fill.is-indeterminate {
+    transition: none;
+    animation: none;
+  }
+}
+
 .footer {
   display: flex;
   align-items: center;

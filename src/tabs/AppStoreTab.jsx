@@ -112,10 +112,38 @@ export default function AppStoreTab({
     pendingProgressRef.current = null;
     lastProgressTsRef.current = 0;
     setWingetProgress(null);
+    window.electronAPI?.hideProgressWidget?.();
   }, []);
 
   useEffect(() => {
     const THROTTLE_MS = 120;
+    const pushDualWidget = (prog) => {
+      const stage = String(prog.stage || '').toLowerCase();
+      const rawPct = typeof prog.percent === 'number' && Number.isFinite(prog.percent)
+        ? Math.max(0, Math.min(100, Math.round(prog.percent)))
+        : null;
+      const isInstallStage = /install|upgrad|verify|extract|apply/i.test(stage);
+      const isDone = stage === 'done' || stage === 'complete' || (rawPct !== null && rawPct >= 100);
+      const downloadPct = isDone ? 100 : (isInstallStage ? 100 : (rawPct ?? 0));
+      const installPct = isDone ? 100 : (isInstallStage ? (rawPct ?? 0) : 0);
+      const installIndeterminate = Boolean(isInstallStage && !isDone && (rawPct === null || rawPct === 0));
+      const overallPct = Math.round((downloadPct * 0.5) + (installPct * 0.5));
+      window.electronAPI?.updateProgressWidget?.({
+        active: true,
+        minimized: true,
+        title: prog.id ? `AppStore · ${prog.id}` : 'AppStore Operation',
+        currentName: prog.message || stage || 'Working...',
+        total: 1,
+        completed: isDone ? 1 : 0,
+        failed: stage === 'error' ? 1 : 0,
+        queuedCount: 0,
+        progressPct: overallPct,
+        downloadPct,
+        installPct,
+        installIndeterminate,
+        nextItems: []
+      });
+    };
     const unsub = window.electronAPI?.onWingetProgress?.((prog) => {
       if (!prog || typeof prog !== 'object') return;
       const now = Date.now();
@@ -137,6 +165,7 @@ export default function AppStoreTab({
         lastProgressTsRef.current = now;
         pendingProgressRef.current = null;
         setWingetProgress(prog);
+        pushDualWidget(prog);
       } else if (!progressThrottleTimerRef.current) {
         progressThrottleTimerRef.current = setTimeout(() => {
           progressThrottleTimerRef.current = null;
@@ -146,6 +175,7 @@ export default function AppStoreTab({
           if (next) {
             lastProgressTsRef.current = Date.now();
             setWingetProgress(next);
+            pushDualWidget(next);
           }
         }, Math.max(0, THROTTLE_MS - elapsed));
       }

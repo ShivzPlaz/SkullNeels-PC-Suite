@@ -392,7 +392,7 @@ export default function PreGameLaunchpadPanel({ onLog }) {
                     Auto-trigger on game launch
                   </div>
                   <div className={`text-[11px] leading-snug mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                    Skips RAM &amp; browser trim automatically when a game is already running.
+                    Runs your checklist automatically on game launch (RAM &amp; browser trim run only for opted-in non-FPS games with no anti-cheat).
                   </div>
                 </div>
               </label>
