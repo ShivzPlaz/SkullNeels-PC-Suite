@@ -471,10 +471,16 @@ export default function ActionExecutionModal() {
             mode={mode}
             items={items}
             progressPct={progressPct}
-            metricValue={mode === 'clean' ? (totalFreedBytes > 0 ? totalFreedBytes / (1024 * 1024) : deletedCount) : progressPct}
-            metricUnit={mode === 'clean' ? (totalFreedBytes > 0 ? 'MB' : 'items') : '%'}
+            metricValue={mode === 'clean'
+              ? (totalFreedBytes >= 1024 * 100
+                  ? totalFreedBytes / (1024 * 1024)
+                  : (totalFreedBytes > 0 ? Math.max(1, totalFreedBytes / 1024) : deletedCount))
+              : progressPct}
+            metricUnit={mode === 'clean'
+              ? (totalFreedBytes >= 1024 * 100 ? 'MB' : (totalFreedBytes > 0 ? 'KB' : 'items'))
+              : '%'}
             metricLabel={mode === 'clean' ? (totalFreedBytes > 0 ? 'Reclaimed' : 'Items') : 'Progress'}
-            metricDecimals={mode === 'clean' && totalFreedBytes > 0 ? 1 : 0}
+            metricDecimals={mode === 'clean' && totalFreedBytes >= 1024 * 100 ? 1 : 0}
             statusLabel={liveNote || (isRunning ? 'Executing...' : 'Finalized')}
             compact
           />

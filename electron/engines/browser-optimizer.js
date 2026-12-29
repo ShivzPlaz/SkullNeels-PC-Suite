@@ -14,8 +14,8 @@ const MANAGED_USERJS_START = '// >>> SKULLNEEL_BROWSER_OPT_START (managed - do n
 const MANAGED_USERJS_END = '// <<< SKULLNEEL_BROWSER_OPT_END';
 
 const CHROMIUM_CACHE_SUBDIRS = {
-  http: ['Cache\\Cache_Data', 'Cache', 'Media Cache', 'Code Cache\\wasm'],
-  codeCache: ['Code Cache\\js', 'Code Cache'],
+  http: ['Cache', 'Media Cache'],
+  codeCache: ['Code Cache'],
   gpuShader: ['GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache'],
   serviceWorker: ['Service Worker\\CacheStorage'],
   crashReports: ['Crashpad\\reports']
@@ -424,14 +424,14 @@ async function computeCacheBreakdown(browser) {
     }
     return sizes;
   }
-  const seen = new Set();
+  const seen = [];
   for (const p of browser.profilePaths) {
     for (const [bucket, rels] of Object.entries(CHROMIUM_CACHE_SUBDIRS)) {
       for (const rel of rels) {
         const full = path.join(p, rel);
-        const key = full.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
+        const key = path.resolve(full).toLowerCase();
+        if (seen.some((prev) => key === prev || key.startsWith(prev + path.sep))) continue;
+        seen.push(key);
         sizes[bucket] += await getDirectorySizeBytes(full, 6000);
       }
     }

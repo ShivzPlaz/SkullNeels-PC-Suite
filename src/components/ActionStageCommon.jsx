@@ -108,7 +108,7 @@ export function ActionStageOverlayHud({
           style={{ backgroundColor: surfaceBg, borderColor: surfaceBorder }}
         >
           <span
-            className="w-1.5 h-3 rounded-sm shrink-0"
+            className={`w-1.5 h-3 rounded-sm shrink-0 ${reducedMotion ? '' : 'transition-colors duration-250 ease-out'}`}
             style={{ backgroundColor: activeTone }}
           />
           <span
@@ -135,7 +135,7 @@ export function ActionStageOverlayHud({
           </button>
         ) : (
           <span
-            className="px-2.5 py-0.5 rounded-lg text-[9.5px] font-mono font-extrabold uppercase tracking-[0.12em] border shrink-0"
+            className={`px-2.5 py-0.5 rounded-lg text-[9.5px] font-mono font-extrabold uppercase tracking-[0.12em] border shrink-0 ${reducedMotion ? '' : 'transition-[color,border-color,background-color] duration-250 ease-out'}`}
             style={{
               backgroundColor: surfaceBg,
               borderColor: activeTone,
@@ -190,10 +190,11 @@ export function ActionStageOverlayHud({
           style={{ backgroundColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.09)' }}
         >
           <div
-            className="h-full w-full rounded-full origin-left"
+            className={`h-full w-full rounded-full origin-left ${reducedMotion ? '' : 'transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform'}`}
             style={{
               transform: `scaleX(${(clampedPct / 100).toFixed(4)})`,
-              background: 'linear-gradient(90deg, var(--th-accent), var(--th-secondary))'
+              background: 'linear-gradient(90deg, var(--th-accent), var(--th-secondary))',
+              boxShadow: isLight ? 'none' : '0 0 8px color-mix(in srgb, var(--th-secondary) 45%, transparent)'
             }}
           />
         </div>

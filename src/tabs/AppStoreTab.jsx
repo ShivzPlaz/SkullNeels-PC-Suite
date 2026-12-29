@@ -123,7 +123,7 @@ export default function AppStoreTab({
         ? Math.max(0, Math.min(100, Math.round(prog.percent)))
         : null;
       const isInstallStage = /install|upgrad|verify|extract|apply/i.test(stage);
-      const isDone = stage === 'done' || stage === 'complete' || (rawPct !== null && rawPct >= 100);
+      const isDone = stage === 'done' || stage === 'complete' || (isInstallStage && rawPct !== null && rawPct >= 100);
       const downloadPct = isDone ? 100 : (isInstallStage ? 100 : (rawPct ?? 0));
       const installPct = isDone ? 100 : (isInstallStage ? (rawPct ?? 0) : 0);
       const installIndeterminate = Boolean(isInstallStage && !isDone && (rawPct === null || rawPct === 0));

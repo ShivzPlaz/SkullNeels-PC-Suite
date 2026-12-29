@@ -56,6 +56,7 @@ export default function ActionStageHost({
 
   const prevActiveRef = useRef(active);
   const activeRef = useRef(active);
+  const displayProgressRef = useRef(active ? Math.max(6, Number(progressPct || 0)) : 0);
   const firstFrameAtRef = useRef(null);
   const pendingCompleteRef = useRef(false);
   const timersRef = useRef({ runHold: 0, completeHold: 0, exit: 0, safety: 0, rampRaf: 0 });
@@ -182,22 +183,29 @@ export default function ActionStageHost({
     }
   }, [visualSleep, effectiveVisualMode]);
 
-  // Keep displayProgress monotonic and smoothly ramped up to 96% while in 'running' phase
+  // Keep displayProgress monotonic and smoothly ramped up to 94% while in 'running' phase
   useEffect(() => {
     if (stagePhase !== 'running') return undefined;
     const timers = timersRef.current;
-    const targetFromParent = Math.max(6, Math.min(96, Number(progressPct || 0)));
-    setDisplayProgress((prev) => Math.max(prev, targetFromParent));
+    const targetFromParent = Math.max(6, Math.min(98, Number(progressPct || 0)));
+    const nextFloor = Math.max(displayProgressRef.current, targetFromParent);
+    displayProgressRef.current = nextFloor;
+    setDisplayProgress(nextFloor);
 
-    const startVal = Math.max(6, targetFromParent);
+    const startVal = nextFloor;
+    const rampCeiling = Math.max(94, targetFromParent);
+    if (startVal >= rampCeiling - 0.1) return undefined;
+
     const startMs = performance.now();
     const tick = (now) => {
       if (stagePhase !== 'running') return;
       const elapsed = now - startMs;
-      const eased = 1 - Math.exp(-elapsed / 900);
-      const syntheticPct = Math.min(96, startVal + (96 - startVal) * eased);
-      setDisplayProgress((prev) => Math.max(prev, syntheticPct));
-      if (syntheticPct < 95.8) {
+      const eased = 1 - Math.exp(-elapsed / 1800);
+      const syntheticPct = Math.min(rampCeiling, startVal + (rampCeiling - startVal) * eased);
+      const monotonic = Math.max(displayProgressRef.current, syntheticPct);
+      displayProgressRef.current = monotonic;
+      setDisplayProgress(monotonic);
+      if (monotonic < rampCeiling - 0.2) {
         timers.rampRaf = requestAnimationFrame(tick);
       }
     };
@@ -215,7 +223,9 @@ export default function ActionStageHost({
       clearAllTimers();
       pendingCompleteRef.current = false;
       firstFrameAtRef.current = null;
+      displayProgressRef.current = 0;
       setIsExiting(false);
+      setIsStageRevealed(false);
       setStagePhase('idle');
       setDisplayProgress(0);
       prevActiveRef.current = active;
@@ -229,7 +239,9 @@ export default function ActionStageHost({
       if (!prevActiveRef.current) {
         firstFrameAtRef.current = effectiveVisualMode === 'lite' ? performance.now() : null;
         setIsStageRevealed(effectiveVisualMode === 'lite');
-        setDisplayProgress(Math.max(6, Math.min(90, Number(progressPct || 0))));
+        const initialPct = Math.max(6, Math.min(90, Number(progressPct || 0)));
+        displayProgressRef.current = initialPct;
+        setDisplayProgress(initialPct);
       }
       setStagePhase('running');
     } else if (prevActiveRef.current && !active) {
