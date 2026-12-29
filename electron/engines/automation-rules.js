@@ -489,24 +489,26 @@ function createAutomationRulesEngine(options = {}) {
           undone: false
         });
       } else if (action.type === 'trim_idle_ram') {
-        const res = await trimRamFn().catch((e) => ({ ok: false, error: e?.message }));
+        const res = await trimRamFn({ allowWhileGaming: allowBgTrimWhileGaming }).catch((e) => ({ ok: false, error: e?.message }));
         const mb = Math.round(Number(res?.freedMb ?? res?.freedMB ?? 0) || 0);
+        const skipped = Boolean(res?.skipped || res?.ok === false);
         stepResults.push({
           type: action.type,
           label: meta.label,
-          status: res?.ok === false ? 'skipped' : 'done',
-          summary: res?.ok === false ? (res?.error || 'Unavailable.') : `Reclaimed ${mb} MB idle working set.`,
+          status: skipped ? 'skipped' : 'done',
+          summary: skipped ? (res?.reason || res?.error || 'Unavailable.') : `Reclaimed ${mb} MB idle working set.`,
           reversible: false,
           undone: false
         });
       } else if (action.type === 'trim_browsers') {
-        const res = await trimBrowsersFn().catch((e) => ({ ok: false, error: e?.message }));
+        const res = await trimBrowsersFn({ allowWhileGaming: allowBgTrimWhileGaming }).catch((e) => ({ ok: false, error: e?.message }));
         const mb = Math.round(Number(res?.totalFreedMb ?? res?.freedMb ?? 0) || 0);
+        const skipped = Boolean(res?.skipped || res?.ok === false);
         stepResults.push({
           type: action.type,
           label: meta.label,
-          status: res?.ok === false ? 'skipped' : 'done',
-          summary: res?.ok === false ? (res?.error || 'No eligible browser tabs.') : `Trimmed ${mb} MB across background browsers.`,
+          status: skipped ? 'skipped' : 'done',
+          summary: skipped ? (res?.reason || res?.error || 'No eligible browser tabs.') : `Trimmed ${mb} MB across background browsers.`,
           reversible: false,
           undone: false
         });
