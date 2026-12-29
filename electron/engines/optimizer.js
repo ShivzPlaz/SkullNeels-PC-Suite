@@ -1249,41 +1249,52 @@ async function measureHiberfilSize(hiberfilPath = 'C:\\hiberfil.sys') {
   return 0;
 }
 
+let ramTrimInFlightPromise = null;
+
 async function flushRamWorkingSet() {
-  const initialMem = os.freemem();
-  const res = await telemetryService.runOneShot(['--trim-ram'], { timeoutMs: 20000 });
-  if (!res.ok) {
-    return {
-      success: false,
-      freedBytes: 0,
-      freedFormatted: formatBytes(0),
-      initialFreeGB: (initialMem / (1024 ** 3)).toFixed(2),
-      newFreeGB: (initialMem / (1024 ** 3)).toFixed(2),
-      trimmedCount: 0,
-      skippedCount: 0,
-      error: res.stderr || 'Verified native helper unavailable or failed integrity check.'
-    };
+  if (ramTrimInFlightPromise) {
+    return await ramTrimInFlightPromise;
   }
+  ramTrimInFlightPromise = (async () => {
+    const initialMem = os.freemem();
+    const res = await telemetryService.runOneShot(['--trim-ram'], { timeoutMs: 20000 });
+    if (!res.ok) {
+      return {
+        success: false,
+        freedBytes: 0,
+        freedFormatted: formatBytes(0),
+        initialFreeGB: (initialMem / (1024 ** 3)).toFixed(2),
+        newFreeGB: (initialMem / (1024 ** 3)).toFixed(2),
+        trimmedCount: 0,
+        skippedCount: 0,
+        error: res.stderr || 'Verified native helper unavailable or failed integrity check.'
+      };
+    }
 
-  let parsed = {};
-  try {
-    parsed = JSON.parse(res.stdout || '{}');
-  } catch {}
+    let parsed = {};
+    try {
+      const candidate = JSON.parse(res.stdout || '{}');
+      if (candidate && typeof candidate === 'object') parsed = candidate;
+    } catch {}
 
-  // Wait brief moment for memory manager to update
-  await new Promise(r => setTimeout(r, 400));
-  const postMem = os.freemem();
-  const freedBytes = Math.max(0, postMem - initialMem);
+    // Wait brief moment for memory manager to update
+    await new Promise(r => setTimeout(r, 400));
+    const postMem = os.freemem();
+    const freedBytes = Math.max(0, postMem - initialMem);
 
-  return {
-    success: true,
-    freedBytes,
-    freedFormatted: formatBytes(freedBytes),
-    initialFreeGB: (initialMem / (1024 ** 3)).toFixed(2),
-    newFreeGB: (postMem / (1024 ** 3)).toFixed(2),
-    trimmedCount: Number(parsed.trimmedCount) || 0,
-    skippedCount: Number(parsed.skippedCount) || 0
-  };
+    return {
+      success: true,
+      freedBytes,
+      freedFormatted: formatBytes(freedBytes),
+      initialFreeGB: (initialMem / (1024 ** 3)).toFixed(2),
+      newFreeGB: (postMem / (1024 ** 3)).toFixed(2),
+      trimmedCount: Math.max(0, Number(parsed.trimmedCount) || 0),
+      skippedCount: Math.max(0, Number(parsed.skippedCount) || 0)
+    };
+  })().finally(() => {
+    ramTrimInFlightPromise = null;
+  });
+  return await ramTrimInFlightPromise;
 }
 
 /**

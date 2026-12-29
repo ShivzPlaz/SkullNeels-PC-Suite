@@ -202,6 +202,7 @@ function createPreGameLaunchpad(options = {}) {
 
   let state = readStateSync(statePath);
   let runInFlight = false;
+  let pendingExitReason = null;
 
   function persist() {
     saveStateSync(statePath, state);
@@ -400,14 +401,18 @@ function createPreGameLaunchpad(options = {}) {
                 step.savedLabel = 'Skipped';
                 step.detail = res?.reason || res?.error || 'System RAM trim unavailable in this environment.';
               } else {
+                const trimmedCnt = Number(res?.trimmedCount);
+                const hasTrimCount = Number.isFinite(trimmedCnt);
                 step.status = 'done';
                 step.reclaimedMb = Number(freedMb.toFixed(1));
                 step.beforeLabel = beforeMb > 0 ? `${(beforeMb / 1024).toFixed(1)} GB` : 'Active';
-                step.afterLabel = afterMb > 0 ? `${(afterMb / 1024).toFixed(1)} GB` : 'Trimmed';
-                step.savedLabel = freedMb > 0 ? `-${freedMb.toFixed(0)} MB` : 'Trimmed';
-                step.detail = allowTrimWhileGaming
-                  ? 'Trimmed idle background memory during non-FPS game (skipped game, foreground window, and protected apps).'
-                  : 'Reclaimed stale background working sets without touching protected processes.';
+                step.afterLabel = afterMb > 0 ? `${(afterMb / 1024).toFixed(1)} GB` : (freedMb > 0 || (hasTrimCount && trimmedCnt > 0) ? 'Trimmed' : 'No Idle RAM');
+                step.savedLabel = freedMb > 0 ? `-${freedMb.toFixed(0)} MB` : (hasTrimCount && trimmedCnt === 0 ? '0 MB' : 'Trimmed');
+                step.detail = freedMb <= 0 && hasTrimCount && trimmedCnt === 0
+                  ? 'No eligible idle background processes had reclaimable working-set memory.'
+                  : (allowTrimWhileGaming
+                    ? 'Trimmed idle background memory during non-FPS game (skipped game, foreground window, and protected apps).'
+                    : 'Reclaimed stale background working sets without touching protected processes.');
               }
             }
           } else if (step.id === 'browser_trim') {
@@ -543,6 +548,13 @@ function createPreGameLaunchpad(options = {}) {
       };
     } finally {
       runInFlight = false;
+      if (pendingExitReason && state.autoRestoreOnExit && state.activeSession?.status === 'ready') {
+        const queuedReason = pendingExitReason;
+        pendingExitReason = null;
+        await revertAll(queuedReason).catch(() => {});
+      } else {
+        pendingExitReason = null;
+      }
     }
   }
 
@@ -680,6 +692,7 @@ function createPreGameLaunchpad(options = {}) {
 
   async function handleAutoGameEvent(event, payload = {}) {
     if (event === 'game-started' && state.autoTriggerEnabled) {
+      pendingExitReason = null;
       if (runInFlight) return { handled: false, reason: 'in-flight' };
       return await runLaunchpad({
         triggerSource: 'auto-game-launch',
@@ -688,8 +701,15 @@ function createPreGameLaunchpad(options = {}) {
         profileHandledUltra: Boolean(payload.profileHandledUltra)
       });
     }
-    if (event === 'game-exited' && state.autoRestoreOnExit && state.activeSession?.status === 'ready') {
-      return await revertAll('auto-game-exit');
+    if (event === 'game-exited' && state.autoRestoreOnExit) {
+      if (runInFlight) {
+        // Game closed before auto-trigger finished: queue automatic revert right after completion
+        pendingExitReason = 'auto-game-exit';
+        return { handled: true, queued: true, reason: 'queued-until-run-finishes' };
+      }
+      if (state.activeSession?.status === 'ready') {
+        return await revertAll('auto-game-exit');
+      }
     }
     return { handled: false };
   }

@@ -202,6 +202,13 @@ function canAllowBackgroundRamTrim(profile, { runningProcessNames = [], gameName
   if (isLiveAntiCheatRunning(runningProcessNames)) {
     return { allowed: false, reason: 'Blocked: active anti-cheat service detected in background.' };
   }
+  if (Array.isArray(runningProcessNames)) {
+    for (const raw of runningProcessNames) {
+      if (isFpsOrEsportsGame(raw)) {
+        return { allowed: false, reason: 'Blocked: FPS / esports game detected running in background.' };
+      }
+    }
+  }
   return { allowed: true, reason: 'Opt-in enabled for non-FPS game (skips game, foreground window & protected apps).' };
 }
 

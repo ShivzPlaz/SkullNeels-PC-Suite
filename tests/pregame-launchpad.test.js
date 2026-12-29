@@ -388,4 +388,40 @@ test('Non-FPS Background RAM Trim Guard & Launchpad Auto-Trigger Coordination', 
   assert.match(routesSrc, /r\?\.newFreeGB/, 'Must map real flushRamWorkingSet newFreeGB field');
   assert.match(routesSrc, /queryAllRunningProcessNames\(gameProfiles\.parseTasklistCsvNames/, 'Must scan all running processes including anti-cheat services');
   assert.match(routesSrc, /optimizer\.setGamingUltraMode\(Boolean\(enable\), \{ userDataPath, skipLedger: true \}\)/, 'Must pass userDataPath to Launchpad setGamingUltraMode');
+
+  // Hardening: minimized FPS/esports game in background blocks even opted-in non-FPS trim
+  assert.equal(canAllowBackgroundRamTrim(bg3, { runningProcessNames: ['cs2.exe', 'chrome.exe'] }).allowed, false);
+
+  // Hardening: flushRamWorkingSet coalesces concurrent invocations via in-flight promise
+  const optSrc = fs.readFileSync(path.join(root, 'electron/engines/optimizer.js'), 'utf8');
+  assert.match(optSrc, /let ramTrimInFlightPromise = null;/);
+
+  // Hardening: game-exited arriving while auto-trigger run is still in-flight queues automatic revert
+  const dir2 = makeTempDir();
+  let releaseCheck;
+  const checkGate = new Promise((resolve) => { releaseCheck = resolve; });
+  try {
+    const lp2 = createPreGameLaunchpad({
+      userDataPath: dir2,
+      isGameActive: async () => {
+        await checkGate;
+        return { active: true, gameName: 'Stardew', antiCheatRunning: false, isFpsGame: false, allowBackgroundRamTrim: true };
+      },
+      trimSystemRam: async () => ({ ok: true, freedMb: 0, beforeMb: 8192, afterMb: 8192, trimmedCount: 0 }),
+      trimBrowserRam: async () => ({ ok: true, totalFreedMb: 0, totalBeforeMb: 0, totalAfterMb: 0, trimmedProcessCount: 0 }),
+      getGamingUltraStatus: async () => ({ active: false, powerScheme: 'Balanced' }),
+      setGamingUltraMode: async () => ({ success: true, powerScheme: 'Gaming Ultra' }),
+      probeDnsLatency: async () => ({ ok: true, beforeMs: 20, afterMs: 20 }),
+      setFocusShield: async () => ({ success: true })
+    });
+    lp2.configure({ autoTriggerEnabled: true, autoRestoreOnExit: true });
+    const runPromise = lp2.handleAutoGameEvent('game-started', { gameName: 'Stardew', allowBackgroundRamTrim: true });
+    const exitQueued = await lp2.handleAutoGameEvent('game-exited', { gameName: 'Stardew' });
+    assert.equal(exitQueued.queued, true, 'Early game-exited must queue revert until in-flight run completes');
+    releaseCheck();
+    await runPromise;
+    assert.equal(lp2.getState().activeSession.status, 'restored', 'Queued exit must auto-restore session cleanly');
+  } finally {
+    fs.rmSync(dir2, { recursive: true, force: true });
+  }
 });
