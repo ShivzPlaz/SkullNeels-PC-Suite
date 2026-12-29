@@ -88,7 +88,7 @@ export async function analyzeTargetsConcurrently({
   onTargetError,
   concurrency = 4,
   timeoutMs = 0,
-  dismTimeoutMs = 210000,
+  dismTimeoutMs = 65000,
   isStale
 }) {
   const results = {};
@@ -122,6 +122,9 @@ export async function analyzeTargetsConcurrently({
           onTargetDone?.(target, null, { completed, total, results: { ...results } });
         }
       } catch (e) {
+        if (isDismTarget && /timed out/i.test(String(e?.message || ''))) {
+          try { window.electronAPI?.abortActiveClean?.(); } catch {}
+        }
         if (typeof isStale === 'function' && isStale()) return;
         completed += 1;
         onTargetError?.(target, e, { completed, total });

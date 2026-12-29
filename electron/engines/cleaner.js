@@ -921,7 +921,10 @@ async function analyzeTarget(target, options = {}) {
         exists = count > 0;
       }
     } else if (target.type === 'special_dism' || target.type === 'special_dism_reset_base') {
-      const dism = await analyzeDismComponentStore(options);
+      const dism = await analyzeDismComponentStore({
+        timeoutMs: DEFAULT_DISM_ANALYZE_TIMEOUT_MS,
+        ...options
+      });
       size = dism.estimatedReclaimableBytes || 0;
       count = dism.reclaimablePackages || 0;
       exists = size > 0;

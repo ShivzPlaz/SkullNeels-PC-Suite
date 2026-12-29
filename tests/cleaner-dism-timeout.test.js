@@ -40,3 +40,18 @@ test('DISM analyze reports clean plain-English timeout error', async () => {
   assert.match(res.error, /timed out/i);
   assert.doesNotMatch(res.error, /dism\.exe|5 minutes/i);
 });
+
+test('analyzeTarget passes 60s analyze timeout to DISM component store', async () => {
+  const dismTarget = cleaner.getSystemTargets().find((t) => t.id === 'dism_cleanup');
+  let capturedTimeout = null;
+  const res = await cleaner.analyzeTarget(dismTarget, {
+    isAdmin: true,
+    checkLockFn: async () => ({ isLocked: false, activeProcesses: [] }),
+    execFileFn: (_bin, _args, opts, cb) => {
+      capturedTimeout = opts.timeout;
+      cb(null, '', '');
+    }
+  });
+  assert.equal(capturedTimeout, 60000);
+  assert.equal(res.isEstimate, true);
+});
