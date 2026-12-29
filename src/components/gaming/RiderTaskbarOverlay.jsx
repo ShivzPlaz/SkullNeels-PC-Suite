@@ -30,7 +30,8 @@ function hash1(n) {
 function buildTransparentCutout(img, options = {}) {
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
-  const targetH = Math.min(360, h);
+  // Crisp HD cutout (~4x supersampled for 130px taskbar strip so leather, chrome & skull teeth stay razor sharp!)
+  const targetH = Math.min(480, h);
   const scale = targetH / h;
   const cw = Math.max(1, Math.round(w * scale));
   const ch = Math.max(1, Math.round(h * scale));
@@ -172,11 +173,16 @@ function buildTransparentCutout(img, options = {}) {
         }
       }
 
-      // Dissolve cool neutral gray studio smoke cloud strictly behind Ghost Rider (preserve bright orange flames & leather!)
-      if (featherRear && x < Math.round(cw * 0.35) && maxC < 74 && warmth < 18) {
-        const rx = x / (cw * 0.35);
-        const fade = rx * rx * rx; // smooth zero far left -> subtle near wheel/exhaust
-        d[p + 3] = Math.round(d[p + 3] * fade * 0.08);
+      // Completely dissolve baked neutral-gray studio smoke behind rear wheel/skull (zero dirty blob edge!)
+      if (featherRear && x < Math.round(cw * 0.385) && maxC < 102 && warmth < 26) {
+        const isRearFlame = maxC > 120 || warmth >= 26;
+        if (!isRearFlame) {
+          d[p + 3] = 0;
+        }
+      }
+      // Dissolve hazy gray smoke floating inside the empty gap between engine & front fork
+      if (featherRear && x > Math.round(cw * 0.585) && x < Math.round(cw * 0.745) && y > Math.round(ch * 0.44) && y < Math.round(ch * 0.78) && maxC < 44 && warmth < 14) {
+        d[p + 3] = Math.round(d[p + 3] * Math.max(0, (maxC - 16) / 28));
       }
 
       // Smoothly feather baked ground flame strictly left of the rear tire hub (~0.325)
@@ -453,6 +459,7 @@ export default function RiderTaskbarOverlay({
   mode = 'launch',
   phase = 'active',
   progress = null,
+  liveStateRef = null,
   runSeq = 0,
   embedded = false,
   paused = false,
@@ -487,9 +494,6 @@ export default function RiderTaskbarOverlay({
 
   useEffect(() => {
     progressRef.current = progress;
-    if (canvasElRef.current && Number.isFinite(Number(progress)) && progress !== null) {
-      canvasElRef.current.setAttribute('data-ride-progress', String(Math.round(Math.max(0, Math.min(1, Number(progress))) * 100)));
-    }
   }, [progress]);
 
   useEffect(() => {
@@ -543,6 +547,7 @@ export default function RiderTaskbarOverlay({
     let stampParity = 0;
     let lastSpawnSimMs = 0;
     let smoothedProgress = 0;
+    let progressVel = 0;
     let simElapsedMs = 0;
     let gallopPhase01 = 0;
     let scrollX = 0;
@@ -669,11 +674,10 @@ export default function RiderTaskbarOverlay({
           applyResize();
         }
 
+        let smoothElapsedMs = 0;
+        let firstTickSeen = false;
         startTimeRef.current = performance.now();
         prevNow = startTimeRef.current;
-        if (phaseRef.current === 'complete' && completeAtRef.current === null) {
-          completeAtRef.current = 0;
-        }
 
         const schedule = (fn) => {
           if (vfxEngine) {
@@ -686,9 +690,18 @@ export default function RiderTaskbarOverlay({
 
         const tick = (now) => {
           if (cancelled) return;
+          if (!firstTickSeen) {
+            firstTickSeen = true;
+            startTimeRef.current = now;
+            prevNow = now;
+            if (phaseRef.current === 'complete' && completeAtRef.current === null) {
+              completeAtRef.current = 0;
+            }
+          }
           const rawDtMs = Math.min(48, Math.max(4, now - prevNow));
           prevNow = now;
           const isPaused = pausedRef.current;
+          if (!isPaused) smoothElapsedMs += rawDtMs;
 
           // Live 3-tier FPS governor (skip artificial software-GL pacing interval so shader visuals stay testable)
           if (fallbackPending && vfxEngine) {
@@ -727,22 +740,37 @@ export default function RiderTaskbarOverlay({
             smoothedProgress = targetP;
             trailAlpha = 1;
           } else {
+            const live = liveStateRef?.current;
+            const livePhase = (live && live.runSeq === runSeq) ? live.phase : phaseRef.current;
+            const liveProg = (live && live.runSeq === runSeq && live.progress !== null) ? live.progress : progressRef.current;
+            if (livePhase === 'complete' && completeAtRef.current === null) {
+              completeAtRef.current = smoothElapsedMs;
+            }
             const state = computeRideProgress({
-              elapsedMs: now - startTimeRef.current,
-              phase: phaseRef.current,
+              elapsedMs: smoothElapsedMs,
+              phase: livePhase,
               completeAtMs: completeAtRef.current,
-              targetProgress: progressRef.current
+              targetProgress: liveProg
             });
             targetP = state.progress;
             trailAlpha = state.trailAlpha;
             done = state.done;
 
-            const dampLambda = phaseRef.current === 'complete' ? 8.5 : 5.8;
             if (!isPaused) {
-              smoothedProgress = dampRideProgress(smoothedProgress, targetP, dampLambda, rawDtMs / 1000);
+              // Critically damped spring-velocity smoothing eliminates staircase braking/stutter!
+              const dtStep = Math.min(0.05, Math.max(0.004, rawDtMs / 1000));
+              const omega = phaseRef.current === 'complete' ? 11.5 : 8.2;
+              const diff = targetP - smoothedProgress;
+              const accel = (diff * omega * omega) - (2.0 * omega * progressVel);
+              progressVel += accel * dtStep;
+              smoothedProgress = Math.max(0, Math.min(1, smoothedProgress + progressVel * dtStep));
+              // Also keep gentle floor blend for huge frame skips
+              const fallback = dampRideProgress(smoothedProgress, targetP, 6.0, dtStep);
+              if (Math.abs(fallback - smoothedProgress) > 0.14) smoothedProgress = fallback;
             }
-            if (phaseRef.current === 'complete' && targetP >= 0.999) {
+            if (phaseRef.current === 'complete' && targetP >= 0.999 && Math.abs(1 - smoothedProgress) < 0.004) {
               smoothedProgress = 1;
+              progressVel = 0;
             }
           }
 
@@ -945,7 +973,7 @@ export default function RiderTaskbarOverlay({
                   for (let s = 0; s < strikes.length; s++) {
                     const legKey = strikes[s];
                     const hp = horseState.hoovesPx[legKey];
-                    if (hp && hp.x > -24 && hp.x < cssW + 24) {
+                    if (hp && hp.x > -24 && hp.x < cssW + 24 && !hoofprints.some((p) => Math.abs(p.x - hp.x) < 36)) {
                       hoofprints.push({
                         x: hp.x,
                         y: groundYTopDown - (legKey.endsWith('L') ? 1.8 : -0.6),
@@ -967,6 +995,47 @@ export default function RiderTaskbarOverlay({
                     }
                   }
                   if (hoofprints.length > 24) hoofprints.splice(0, hoofprints.length - 24);
+                }
+
+                // Rhythmically stamp distinct movie-style fiery horseshoe prints along the trail behind the horse
+                // (prevents overlapping clusters that blow out into yellow blobs and keeps treadmill mode alive!)
+                if (!isPaused && !hasScrub) {
+                  const leadX = riderCenterXPx + 58;
+                  let minStampedX = Infinity;
+                  for (let i = 0; i < hoofprints.length; i++) {
+                    if (hoofprints[i].x < minStampedX) minStampedX = hoofprints[i].x;
+                  }
+                  const trailEndX = Math.min(cssW - 14, cssW * 0.96);
+                  const stepPx = 68;
+                  if (isTreadmill) {
+                    if (minStampedX === Infinity || minStampedX > leadX + stepPx) {
+                      hoofprints.push({
+                        x: leadX,
+                        y: groundYTopDown - (stampParity % 2 ? 2.2 : -0.6),
+                        life: 1.0,
+                        maxLife: 3400,
+                        size: 11,
+                        seed: stampParity * 2.3 + 0.5
+                      });
+                      stampParity++;
+                      if (hoofprints.length > 14) hoofprints.splice(0, hoofprints.length - 14);
+                    }
+                  } else if (smoothedProgress > 0.04 && (minStampedX === Infinity || minStampedX - leadX >= stepPx)) {
+                    const startX = minStampedX === Infinity ? trailEndX : Math.min(trailEndX, minStampedX - stepPx);
+                    for (let sx = startX; sx >= leadX; sx -= stepPx) {
+                      const distFrac = Math.min(1, Math.max(0, (sx - leadX) / Math.max(180, cssW * 0.72)));
+                      hoofprints.push({
+                        x: sx,
+                        y: groundYTopDown - (stampParity % 2 ? 2.2 : -0.6),
+                        life: Math.max(0.24, 1 - distFrac * 0.68),
+                        maxLife: 4600,
+                        size: stampParity % 2 ? 11.2 : 10.6,
+                        seed: stampParity * 2.4 + 0.7
+                      });
+                      stampParity++;
+                    }
+                    if (hoofprints.length > 16) hoofprints.splice(0, hoofprints.length - 16);
+                  }
                 }
 
                 // When scrubbing backwards/forwards, seed realistic trailing crater line behind horse
@@ -1130,7 +1199,7 @@ export default function RiderTaskbarOverlay({
       canvasElRef.current = null;
       host.innerHTML = '';
     };
-  }, [mode, runSeq, embedded]);
+  }, [mode, runSeq, embedded, liveStateRef]);
 
   return (
     <div

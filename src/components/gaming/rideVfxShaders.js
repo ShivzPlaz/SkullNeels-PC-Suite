@@ -227,10 +227,10 @@ float sdHorseshoe(vec2 p, float r, float openRight) {
   return mix(dRing, dEnd, gap);
 }
 
-// Continuous ray-marched volumetric fire density field for the Hellcycle ribbon
+// Fast 2-octave volumetric fire density field for the Hellcycle ribbon (zero curlFlow stall!)
 float sampleTrackFireDensity(vec2 px, float trailEnd, float t) {
   float h = px.y - uGroundY;
-  if (h < -4.0 || h > 68.0) return 0.0;
+  if (h < -4.0 || h > 64.0) return 0.0;
   float maskX = smoothstep(-2.0, 22.0, px.x) * (1.0 - smoothstep(trailEnd - 4.0, trailEnd + 16.0, px.x));
   if (maskX <= 0.001) return 0.0;
 
@@ -239,38 +239,37 @@ float sampleTrackFireDensity(vec2 px, float trailEnd, float t) {
   float wakeBoost = 1.0 + exp(-distBehind * 0.0085) * 1.15;
   float baseHeight = 17.0 + 18.0 * wakeBoost;
 
-  vec2 uvBase = vec2(sx * 0.036 - t * 2.25, h * 0.052 - t * 3.8);
-  vec2 flow = curlFlow(vec2(sx * 0.022 - t * 0.62, h * 0.032 - t * 0.95), t);
-  float nA = fbm4(uvBase + flow * 0.44);
-  float nB = fbm3(vec2(sx * 0.078 - t * 3.9, h * 0.095 - t * 5.6) - flow * 0.30);
-  float turb = mix(nA, nB, 0.48);
+  vec2 warp = vec2(sin(h * 0.14 - t * 6.5 + sx * 0.045) * 0.35, cos(sx * 0.038 - t * 4.2) * 0.22);
+  float nA = vnoise(vec2(sx * 0.036 - t * 2.4, h * 0.056 - t * 4.0) + warp);
+  float nB = vnoise(vec2(sx * 0.082 - t * 4.2, h * 0.105 - t * 5.8) - warp * 0.65);
+  float turb = nA * 0.62 + nB * 0.38;
 
   float nh = clamp((h + 1.5) / baseHeight, 0.0, 2.0);
-  float shaped = smoothstep(0.26, 0.86, turb + (1.0 - nh) * 0.62);
-  float coreProfile = pow(clamp(1.0 - nh * 0.80, 0.0, 1.0), 1.32) * shaped;
-  float hotBottom = exp(-abs(h - 0.8) * 0.40) * 0.92;
-  return max(0.0, (coreProfile * 1.42 + hotBottom) * maskX);
+  float shaped = smoothstep(0.24, 0.84, turb + (1.0 - nh) * 0.64);
+  float coreProfile = pow(clamp(1.0 - nh * 0.80, 0.0, 1.0), 1.28) * shaped;
+  float hotBottom = exp(-abs(h - 0.8) * 0.40) * 0.96;
+  return max(0.0, (coreProfile * 1.48 + hotBottom) * maskX);
 }
 
-// Volumetric blazing fire plume rising from an individual horseshoe crater
+// Crisp movie-style licking flame plume rising from an individual horseshoe print
 float sampleHoofPlume(vec2 px, vec4 hoof, float t) {
   float life = hoof.z;
-  if (life <= 0.01) return 0.0;
+  if (life <= 0.02) return 0.0;
   vec2 d = px - vec2(hoof.x, hoof.y);
-  if (abs(d.x) > 38.0 || d.y < -5.0 || d.y > 56.0) return 0.0;
+  if (abs(d.x) > 26.0 || d.y < -3.0 || d.y > 38.0) return 0.0;
 
   float seed = hoof.w;
   float h = max(0.0, d.y);
-  float plumeH = 18.0 + 34.0 * life;
-  float spread = 6.8 + h * 0.26;
-  float xSkew = d.x - (h * 0.32) + sin(t * 15.0 + seed * 3.7 + h * 0.22) * (1.8 + h * 0.08);
+  float plumeH = 12.0 + 22.0 * life;
+  float spread = 4.6 + h * 0.16;
+  float xSkew = d.x - (h * 0.24) + sin(t * 14.0 + seed * 3.7 + h * 0.26) * (1.2 + h * 0.07);
   float horiz = exp(-(xSkew * xSkew) / (spread * spread));
 
-  vec2 fuv = vec2(d.x * 0.11 + seed * 4.1, h * 0.115 - t * 5.4 - seed * 1.3);
-  float n = fbm3(fuv + curlFlow(fuv * 0.72, t) * 0.32);
-  float licks = smoothstep(0.20, 0.84, n + (1.0 - h / plumeH) * 0.50);
-  float vert = pow(clamp(1.0 - h / plumeH, 0.0, 1.0), 1.12);
-  return max(0.0, horiz * vert * licks * 1.75 * life);
+  vec2 fuv = vec2(d.x * 0.16 + seed * 4.1, h * 0.16 - t * 6.0 - seed * 1.3);
+  float n = vnoise(fuv) * 0.65 + vnoise(fuv * 2.1 + vec2(3.1, -t * 2.0)) * 0.35;
+  float licks = smoothstep(0.28, 0.86, n + (1.0 - h / plumeH) * 0.42);
+  float vert = pow(clamp(1.0 - h / plumeH, 0.0, 1.0), 1.35);
+  return max(0.0, horiz * vert * licks * 1.15 * life);
 }
 
 // Sample the rotated rider cutout texture in px space
@@ -353,99 +352,109 @@ void main() {
         minCraterX = min(minCraterX, hp.x);
         maxCraterX = max(maxCraterX, hp.x);
         maxCraterLife = max(maxCraterLife, life);
-        vec2 dp = (px - hp.xy) * vec2(0.76, 2.35); // foreshortened ground perspective
-        float sd = sdHorseshoe(dp, 9.6, 1.0);
-        float rim = smoothstep(3.8, 0.0, sd) * life;
-        float pool = exp(-dot(dp, dp) * 0.0044) * life;
-        float fissurePool = exp(-dot(dp, dp) * 0.0024) * life;
+        // Distinct movie-style foreshortened C-shaped horseshoe cavity opening backward (right)
+        vec2 dp = (px - hp.xy) * vec2(0.84, 2.55);
+        float sd = sdHorseshoe(dp, 10.2, 1.0);
+        float rim = smoothstep(2.8, 0.0, sd) * life;
+        float pool = exp(-dot(dp, dp) * 0.0085) * life;
+        float fissurePool = exp(-dot(dp, dp) * 0.0034) * life;
         horseshoeCore = max(horseshoeCore, rim);
-        hoofBloom += pool * 0.56;
-        burnMask = max(burnMask, max(pool * 0.96, fissurePool * 0.82));
+        // Use max() instead of additive += so overlapping prints NEVER blow out into a yellow orb!
+        hoofBloom = max(hoofBloom, pool * 0.52);
+        burnMask = max(burnMask, max(pool * 0.90, fissurePool * 0.72));
       }
-      // Subtle continuous scorched-crack aura bridging adjacent fresh horseshoe craters
+      // Subtle scorched-crack track ribbon linking consecutive fiery hoofprints
       if (maxCraterLife > 0.01 && maxCraterX > minCraterX) {
-        float spanMask = smoothstep(minCraterX - 18.0, minCraterX + 12.0, px.x)
-          * (1.0 - smoothstep(maxCraterX - 12.0, maxCraterX + 20.0, px.x));
-        float lineBand = exp(-hFromGround * hFromGround * 0.095);
-        burnMask = max(burnMask, spanMask * lineBand * maxCraterLife * 0.44);
+        float spanMask = smoothstep(minCraterX - 16.0, minCraterX + 10.0, px.x)
+          * (1.0 - smoothstep(maxCraterX - 10.0, maxCraterX + 18.0, px.x));
+        float lineBand = exp(-hFromGround * hFromGround * 0.14);
+        burnMask = max(burnMask, spanMask * lineBand * maxCraterLife * 0.34);
       }
-      hoofBloom = min(hoofBloom, 1.65);
+      hoofBloom = min(hoofBloom, 0.68);
     }
 
-    // Procedural asphalt grain normal map (via finite differences) + world scroll
+    // Fast 2-octave asphalt grain normal map (skip expensive work on unburned pixels!)
     float worldX = px.x + uScrollX;
-    vec2 gUv = vec2(worldX * 0.14, hFromGround * 0.42);
-    float eps = 0.25;
-    float hC = fbm3(gUv);
-    float hX = fbm3(gUv + vec2(eps, 0.0));
-    float hY = fbm3(gUv + vec2(0.0, eps));
-    vec3 surfN = normalize(vec3((hC - hX) * 1.9, 1.0, (hC - hY) * 2.4));
+    vec3 surfN = vec3(0.0, 1.0, 0.0);
+    float fissureHeat = 0.0;
+    float fissureMask = 0.0;
+    float roughness = 0.88;
+    if (burnMask > 0.02 || horseshoeCore > 0.02) {
+      vec2 gUv = vec2(worldX * 0.15, hFromGround * 0.42);
+      float eps = 0.3;
+      float hC = vnoise(gUv);
+      float hX = vnoise(gUv + vec2(eps, 0.0));
+      float hY = vnoise(gUv + vec2(0.0, eps));
+      surfN = normalize(vec3((hC - hX) * 1.8, 1.0, (hC - hY) * 2.2));
 
-    // Shattered charred asphalt Voronoi fissures radiating molten orange-crimson magma
-    vec2 crackWarp = curlFlow(vec2(worldX * 0.032, hFromGround * 0.085), 0.0) * 0.42;
-    float crackDist = voronoiCracks(vec2(worldX * 0.072, hFromGround * 0.22) + crackWarp);
-    float crackFine = voronoiCracks(vec2(worldX * 0.16, hFromGround * 0.44) - crackWarp * 0.55);
-    float fissureMask = smoothstep(0.155, 0.012, crackDist) * 0.92 + smoothstep(0.105, 0.010, crackFine) * 0.48;
-    float fissureHeat = clamp(fissureMask * (burnMask * 1.15 + horseshoeCore * 0.95), 0.0, 1.35);
-
-    // Roughness mapping: wet melted tar near fire core (0.14) -> matte soot (0.88)
-    float noiseR = fbm3(gUv * 0.65 + vec2(19.3, 4.7));
-    float roughness = clamp(mix(0.88, 0.14, clamp(burnMask * 0.72 + noiseR * 0.32, 0.0, 1.0)), 0.12, 0.94);
+      // Shattered charred asphalt Voronoi fissures radiating strictly inside burned trail
+      vec2 crackWarp = vec2(sin(hFromGround * 0.18 + worldX * 0.028) * 0.26, cos(worldX * 0.032) * 0.20);
+      float crackDist = voronoiCracks(vec2(worldX * 0.078, hFromGround * 0.24) + crackWarp);
+      float microCrack = abs(sin((worldX * 0.21 + crackDist * 10.0) + cos(hFromGround * 0.52) * 1.4));
+      fissureMask = smoothstep(0.15, 0.015, crackDist) * 0.94 + smoothstep(0.10, 0.01, microCrack) * 0.28;
+      fissureHeat = clamp(fissureMask * (burnMask * 1.12 + horseshoeCore * 0.92), 0.0, 1.24);
+      roughness = clamp(mix(0.86, 0.18, clamp(burnMask * 0.72 + hC * 0.28, 0.0, 1.0)), 0.14, 0.92);
+    }
 
     // Ambient occlusion inside scorched tire groove / hoof cavity + fracture grooves
-    float grooveAO = mix(1.0, 0.24, smoothstep(4.6, 0.0, abs(hFromGround)) * burnMask);
-    grooveAO *= mix(1.0, 0.45, clamp(fissureMask * 0.55 * burnMask, 0.0, 0.6));
+    float grooveAO = mix(1.0, 0.28, smoothstep(4.4, 0.0, abs(hFromGround)) * burnMask);
+    grooveAO *= mix(1.0, 0.48, clamp(fissureMask * 0.50 * burnMask, 0.0, 0.55));
 
     // Soft directional contact shadow under bike / horse (expands & softens with airborne gallop height!)
     float riderCenterX = uRiderRect[0] + uRiderRect[2] * 0.48;
-    float shadowSpan = uRiderRect[2] * (0.36 + uBobNorm * 0.18);
+    float shadowSpan = uRiderRect[2] * (0.34 + uBobNorm * 0.16);
     float dxS = (px.x - riderCenterX) / max(18.0, shadowSpan);
-    float dyS = (hFromGround + 1.8) / (5.2 + uBobNorm * 3.4);
-    float contactShadow = exp(-(dxS * dxS + dyS * dyS * 1.35)) * (0.78 - uBobNorm * 0.32);
+    float dyS = (hFromGround + 1.8) / (4.8 + uBobNorm * 3.0);
+    float contactShadow = exp(-(dxS * dxS + dyS * dyS * 1.4)) * (0.72 - uBobNorm * 0.30);
 
-    // Cook-Torrance PBR lighting from active blaze
-    vec3 V = normalize(vec3(0.0, 0.36, 0.93));
-    vec3 L = normalize(vec3((activeLightPos.x - px.x) * 0.008, 0.42, 0.90));
-    vec3 H = normalize(L + V);
-    float NdotL = max(dot(surfN, L), 0.0);
-    float NdotV = max(dot(surfN, V), 0.001);
-    float NdotH = max(dot(surfN, H), 0.0);
+    // Cook-Torrance PBR lighting from active blaze (skipped on empty pixels)
+    vec3 pbrSpec = vec3(0.0);
+    vec3 caustCol = vec3(0.0);
+    vec3 reflCol = vec3(0.0);
+    if (burnMask > 0.02 || horseshoeCore > 0.02) {
+      vec3 V = normalize(vec3(0.0, 0.36, 0.93));
+      vec3 L = normalize(vec3((activeLightPos.x - px.x) * 0.008, 0.42, 0.90));
+      vec3 H = normalize(L + V);
+      float NdotL = max(dot(surfN, L), 0.0);
+      float NdotV = max(dot(surfN, V), 0.001);
+      float NdotH = max(dot(surfN, H), 0.0);
 
-    float D = distributionGGX(NdotH, roughness);
-    float G = geometrySmith(NdotV, NdotL, roughness);
-    float F = fresnelSchlick(max(dot(H, V), 0.0), 0.045);
-    float spec = (D * G * F) / max(4.0 * NdotV * NdotL, 0.001);
-    float fireDistAtten = exp(-abs(px.x - activeLightPos.x) * 0.0036);
-    vec3 lightCol = vec3(2.55, 0.62, 0.08) * (0.48 + fireDistAtten * 1.35);
-    vec3 pbrSpec = spec * lightCol * NdotL * burnMask * 0.36;
+      float D = distributionGGX(NdotH, roughness);
+      float G = geometrySmith(NdotV, NdotL, roughness);
+      float F = fresnelSchlick(max(dot(H, V), 0.0), 0.045);
+      float spec = (D * G * F) / max(4.0 * NdotV * NdotL, 0.001);
+      float fireDistAtten = exp(-abs(px.x - activeLightPos.x) * 0.0038);
+      vec3 lightCol = vec3(2.2, 0.52, 0.06) * (0.45 + fireDistAtten * 1.1);
+      pbrSpec = spec * lightCol * NdotL * burnMask * 0.28;
 
-    // Heat-wave refractive caustics shimmering across wet melted asphalt
-    float caust = heatCaustics(vec2(worldX * 0.036, hFromGround * 0.19), uTime) * burnMask * (1.0 - roughness * 0.65);
-    vec3 caustCol = vec3(2.05, 0.46, 0.05) * caust * 0.42;
+      // Fast heat shimmer caustics
+      float caust = heatCaustics(vec2(worldX * 0.036, hFromGround * 0.19), uTime) * burnMask * (1.0 - roughness * 0.65);
+      caustCol = vec3(1.85, 0.38, 0.04) * caust * 0.26;
 
-    // Planar ray-traced reflection of rider silhouette (when sprite-based) & fire mirrored below ground line
-    float reflY = uGroundY - hFromGround;
-    vec2 ripple = curlFlow(vec2(worldX * 0.04, hFromGround * 0.15 - uTime * 1.4), uTime) * (0.8 + roughness * 4.0);
-    vec2 reflPx = vec2(px.x + ripple.x, reflY + ripple.y * 0.35);
-    vec3 dummyN;
-    vec4 reflSprite = uSkipSprite < 0.5 ? sampleRiderSprite(reflPx, dummyN) : vec4(0.0);
-    float reflFire = uMode < 0.5
-      ? sampleTrackFireDensity(vec2(reflPx.x, max(uGroundY, reflPx.y)), uTrailEndX, uTime)
-      : 0.0;
-    float fresnelPlane = fresnelSchlick(clamp(1.0 - abs(hFromGround) / (uGroundY + 2.0), 0.0, 1.0), 0.08);
-    float reflAtten = smoothstep(-uGroundY, -1.0, hFromGround) * (1.0 - roughness * 0.58) * fresnelPlane;
-    vec3 reflCol = (reflSprite.rgb * reflSprite.a * 0.42 + blackbodyFire(reflFire * 0.62) * reflFire * 0.38) * reflAtten;
+      // Fast planar reflection ripple (zero curlFlow cost!)
+      float reflY = uGroundY - hFromGround;
+      float rippleX = sin(hFromGround * 0.45 + worldX * 0.08 - uTime * 3.8) * (1.0 + roughness * 2.5);
+      vec2 reflPx = vec2(px.x + rippleX, reflY);
+      vec3 dummyN;
+      vec4 reflSprite = uSkipSprite < 0.5 ? sampleRiderSprite(reflPx, dummyN) : vec4(0.0);
+      float reflFire = uMode < 0.5
+        ? sampleTrackFireDensity(vec2(reflPx.x, max(uGroundY, reflPx.y)), uTrailEndX, uTime)
+        : 0.0;
+      float fresnelPlane = fresnelSchlick(clamp(1.0 - abs(hFromGround) / (uGroundY + 2.0), 0.0, 1.0), 0.08);
+      float reflAtten = smoothstep(-uGroundY, -1.0, hFromGround) * (1.0 - roughness * 0.58) * fresnelPlane;
+      reflCol = (reflSprite.rgb * reflSprite.a * 0.32 + blackbodyFire(reflFire * 0.58) * reflFire * 0.26) * reflAtten;
+    }
 
-    // Deep scorched obsidian road crust + glowing magma cracks (bold on both dark & light desktops!)
-    vec3 scorchBase = vec3(0.020, 0.012, 0.010) * grooveAO;
-    vec3 magmaCracks = blackbodyFire(0.55 + fissureHeat * 0.68) * fissureHeat * 1.35;
-    float scorchAlpha = groundBandMask * clamp(burnMask * 0.72 + contactShadow * 0.76 + horseshoeCore * 0.62 + fissureHeat * 0.45, 0.0, 0.96);
+    // Deep scorched obsidian road crust + glowing molten orange-red cracks & crisp horseshoe rims
+    vec3 scorchBase = vec3(0.018, 0.010, 0.008) * grooveAO;
+    vec3 magmaCracks = blackbodyFire(0.52 + fissureHeat * 0.62) * fissureHeat * 1.18;
+    float scorchAlpha = groundBandMask * clamp(burnMask * 0.72 + contactShadow * 0.74 + horseshoeCore * 0.85 + fissureHeat * 0.48, 0.0, 0.96);
 
     vec3 groundHDR = scorchBase + pbrSpec + caustCol + reflCol + magmaCracks;
-    groundHDR += blackbodyFire(horseshoeCore * 1.08 + 0.18) * horseshoeCore * 1.48;
-    groundHDR += vec3(1.85, 0.36, 0.03) * hoofBloom * 0.28;
+    groundHDR += blackbodyFire(horseshoeCore * 0.98 + 0.16) * horseshoeCore * 1.38;
+    groundHDR += vec3(1.55, 0.26, 0.02) * hoofBloom * 0.24;
 
-    float gLightAlpha = clamp(dot(groundHDR, vec3(0.35, 0.45, 0.2)) * 0.56, 0.0, 0.95);
+    float gLightAlpha = clamp(dot(groundHDR, vec3(0.35, 0.45, 0.2)) * 0.52, 0.0, 0.95);
     hdrColor += groundHDR * groundBandMask;
     outAlpha = max(outAlpha, clamp(max(scorchAlpha, gLightAlpha * groundBandMask), 0.0, 1.0));
   }
@@ -453,25 +462,25 @@ void main() {
   // -------------------------------------------------------------------------
   // 2. RAY-MARCHED VOLUMETRIC FIRE, BEER-LAMBERT ABSORPTION & GOD-RAYS
   // -------------------------------------------------------------------------
-  int marchSteps = (uIsSoftware > 0.5 || uQualityLean > 0.5) ? 3 : 7;
+  int marchSteps = (uIsSoftware > 0.5 || uQualityLean > 0.5) ? 2 : 4;
   vec3 volFireAccum = vec3(0.0);
   float volTransmittance = 1.0;
 
   if (uMode < 0.5) {
-    if (hFromGround >= -4.0 && hFromGround < 68.0 && px.x <= uTrailEndX + 26.0) {
-      for (int s = 0; s < 7; s++) {
+    if (hFromGround >= -4.0 && hFromGround < 64.0 && px.x <= uTrailEndX + 26.0) {
+      for (int s = 0; s < 4; s++) {
         if (s >= marchSteps) break;
         float depthFrac = (float(s) + 0.5) / float(marchSteps);
         float zOff = (depthFrac - 0.5) * 14.0;
         vec2 sampleP = vec2(px.x - zOff * 0.75, px.y + abs(zOff) * 0.32);
         float d = sampleTrackFireDensity(sampleP, uTrailEndX, uTime + depthFrac * 0.12);
         if (d > 0.008) {
-          float stepAlpha = 1.0 - exp(-d * 0.46);
+          float stepAlpha = 1.0 - exp(-d * 0.62);
           // Balanced HDR temp preserves rich crimson/orange/amber instead of clipping to white!
-          float temp = clamp(d * 0.52 + (1.0 - depthFrac) * 0.18, 0.0, 1.24);
-          vec3 emission = blackbodyFire(temp) * 0.78;
+          float temp = clamp(d * 0.56 + (1.0 - depthFrac) * 0.20, 0.0, 1.24);
+          vec3 emission = blackbodyFire(temp) * 0.88;
           volFireAccum += volTransmittance * emission * stepAlpha;
-          volTransmittance *= (1.0 - stepAlpha * 0.72);
+          volTransmittance *= (1.0 - stepAlpha * 0.74);
           if (volTransmittance < 0.06) break;
         }
       }
@@ -482,43 +491,44 @@ void main() {
       volFireAccum += blackbodyFire(filamentHeat) * contactLine * maskL * 1.45;
     }
   } else {
-    // Exit mode: vivid blazing orange-amber volumetric plumes rising from every C-shaped horseshoe print
+    // Exit mode: crisp flickering orange-red flame tongues rising cleanly from each horseshoe print
     for (int i = 0; i < 24; i++) {
       if (i >= uHoofCount) break;
       vec4 hp = uHoofs[i];
-      if (hp.z <= 0.01) continue;
-      if (abs(px.x - hp.x) > 36.0 || px.y < hp.y - 6.0 || px.y > hp.y + 54.0) continue;
+      if (hp.z <= 0.02) continue;
+      if (abs(px.x - hp.x) > 26.0 || px.y < hp.y - 3.0 || px.y > hp.y + 38.0) continue;
       float d = sampleHoofPlume(px, hp, uTime);
       if (d > 0.01) {
-        float sa = 1.0 - exp(-d * 1.15);
-        float temp = clamp(d * 0.62 + hp.z * 0.22, 0.0, 1.18);
-        volFireAccum += volTransmittance * blackbodyFire(temp) * sa * 1.05;
-        volTransmittance *= (1.0 - sa * 0.68);
+        float sa = 1.0 - exp(-d * 0.92);
+        float temp = clamp(d * 0.48 + hp.z * 0.18, 0.0, 0.96);
+        volFireAccum += volTransmittance * blackbodyFire(temp) * sa * 0.85;
+        volTransmittance *= (1.0 - sa * 0.72);
       }
     }
   }
 
-  // Tight warm orange HDR bloom halo around active blaze (never washes trail white!)
+  // Tight restrained amber bloom (max() prevents overlapping prints from turning into a yellow sun orb!)
   float fireBloom = 0.0;
-  if (uMode < 0.5 && px.x <= uTrailEndX + 38.0 && hFromGround > -6.0 && hFromGround < 76.0) {
+  if (uMode < 0.5 && px.x <= uTrailEndX + 38.0 && hFromGround > -6.0 && hFromGround < 68.0) {
     float maskB = smoothstep(-10.0, 22.0, px.x) * (1.0 - smoothstep(uTrailEndX - 2.0, uTrailEndX + 34.0, px.x));
-    fireBloom += exp(-max(0.0, hFromGround) * 0.072) * maskB * 0.20;
+    fireBloom = exp(-max(0.0, hFromGround) * 0.088) * maskB * 0.14;
   } else if (uMode >= 0.5) {
     for (int i = 0; i < 24; i++) {
       if (i >= uHoofCount) break;
       vec4 hp = uHoofs[i];
-      vec2 dd = px - vec2(hp.x, hp.y + 7.0);
-      fireBloom += exp(-dot(dd, dd) / 980.0) * hp.z * 0.16;
+      if (hp.z <= 0.02) continue;
+      vec2 dd = px - vec2(hp.x, hp.y + 5.0);
+      fireBloom = max(fireBloom, exp(-dot(dd, dd) / 420.0) * hp.z * 0.11);
     }
   }
 
-  // Volumetric god-rays & low amber ground fog radiating from the rider's blazing core
+  // Subtle volumetric light shafts radiating from active blaze (never overpowering hero or hoofprints)
   vec2 rayDir = px - activeLightPos;
   float rayDist = length(rayDir);
   float rayAngle = atan(rayDir.y, rayDir.x);
-  float shafts = pow(0.5 + 0.5 * sin(rayAngle * 7.0 + fbm3(vec2(rayAngle * 3.0, uTime * 0.6)) * 3.2 - uTime * 0.8), 3.4);
-  float rayMask = exp(-rayDist * 0.011) * smoothstep(-4.0, 12.0, hFromGround) * (1.0 - smoothstep(uResolution.y * 0.48, uResolution.y, px.y));
-  vec3 volLight = vec3(1.85, 0.48, 0.06) * shafts * rayMask * 0.16;
+  float shafts = pow(0.5 + 0.5 * sin(rayAngle * 7.0 - uTime * 0.8), 3.6);
+  float rayMask = exp(-rayDist * 0.015) * smoothstep(-4.0, 12.0, hFromGround) * (1.0 - smoothstep(uResolution.y * 0.45, uResolution.y, px.y));
+  vec3 volLight = vec3(1.45, 0.34, 0.04) * shafts * rayMask * 0.08;
 
   // Low-hugging warm amber haze (kept clean and free of olive-gray desaturation!)
   float fogH = smoothstep(32.0, -4.0, hFromGround);
@@ -535,30 +545,52 @@ void main() {
   outAlpha = clamp(max(outAlpha, max(fireCoverage, fogAlpha * 0.45)), 0.0, 1.0);
 
   // -------------------------------------------------------------------------
-  // 3. HERO RIDER CUTOUT (Normal Map Lighting, Fiery Fresnel Rim, Wheel Core)
-  //    Skipped when real articulated 3D phantom horse renders on top!
+  // 3. HERO GHOST RIDER & HELLCYCLE (3D PBR Chrome/Leather/Iron Relief,
+  //    Moonlight Specular, Hellfire Bounce, Micro-Grain & Fiery Fresnel Rim)
+  //    Skipped when 3D phantom horse renders on top in Exit mode!
   // -------------------------------------------------------------------------
   if (uSkipSprite < 0.5) {
     vec3 riderN;
     vec4 sprite = sampleRiderSprite(px, riderN);
 
     if (sprite.a > 0.01) {
-      vec3 albedoLin = pow(max(sprite.rgb, vec3(0.0)), vec3(2.2));
+      vec3 srgbArt = clamp(sprite.rgb, 0.0, 1.0);
+      vec2 artUv = vec2((px.x - uRiderRect[0]) / max(1.0, uRiderRect[2]), (px.y - uRiderRect[1]) / max(1.0, uRiderRect[3]));
 
-      vec3 fireDir = normalize(vec3((activeLightPos.x - px.x) * 0.01, -0.58, 0.72));
-      float wrapDiff = clamp((dot(riderN, fireDir) + 0.45) / 1.45, 0.0, 1.0);
+      // Clean studio-faithful sRGB rendering — preserves razor-sharp leather spikes,
+      // gleaming chrome engine fins, skull teeth & tire fire (zero muddy brown/gray wash!)
+      vec3 bikeN = normalize(mix(vec3(0.0, 0.0, 1.0), riderN, 0.50));
+      float maxC = max(srgbArt.r, max(srgbArt.g, srgbArt.b));
+      float warm = max(0.0, srgbArt.r - srgbArt.b);
+      float isFlamePixel = smoothstep(0.32, 0.72, maxC) * smoothstep(0.16, 0.44, warm);
+      float chromeMask = smoothstep(0.32, 0.62, maxC) * (1.0 - smoothstep(0.08, 0.24, warm));
 
       vec3 V = vec3(0.0, 0.0, 1.0);
-      float rim = fresnelSchlick(max(dot(riderN, V), 0.0), 0.04) * smoothstep(0.05, 0.85, sprite.a);
-      float backRim = smoothstep(-0.2, 0.9, uMode < 0.5 ? -riderN.x : riderN.x);
+      vec3 Lmoon = normalize(vec3(-0.32, 0.80, 0.52));
+      vec3 Hmoon = normalize(Lmoon + V);
+      float moonDiff = max(dot(bikeN, Lmoon), 0.0);
+      float moonSpec = min(distributionGGX(max(dot(bikeN, Hmoon), 0.0), mix(0.42, 0.22, chromeMask)) * moonDiff, 0.9);
 
-      float lumArt = max(albedoLin.r, max(albedoLin.g, albedoLin.b));
-      float isFlamePixel = smoothstep(0.28, 0.95, lumArt) * smoothstep(0.05, 0.35, albedoLin.r - albedoLin.b);
-      vec3 litRider = albedoLin * (0.94 + wrapDiff * 0.24)
-                    + vec3(1.85, 0.52, 0.07) * rim * (0.28 + backRim * 0.34)
-                    + albedoLin * isFlamePixel * 0.78;
+      float firePulse = 0.92 + 0.14 * sin(uTime * 18.0 + px.x * 0.04);
+      vec3 Lfire = normalize(vec3((activeLightPos.x - px.x) * 0.008, -0.80, 0.58));
+      float fireDiff = max(dot(bikeN, Lfire), 0.0);
+      float lowerMask = smoothstep(0.68, 0.14, artUv.y);
 
-      hdrColor = mix(hdrColor, litRider, sprite.a);
+      float edgeRim = (1.0 - smoothstep(0.58, 0.96, sprite.a)) * smoothstep(0.18, 0.62, sprite.a);
+      float topRim = smoothstep(-0.08, 0.72, bikeN.y);
+      float botRim = smoothstep(0.12, -0.68, bikeN.y);
+
+      // Keep blacks obsidian and chrome silver while adding subtle directional sheen
+      vec3 crispArt = pow(srgbArt, vec3(1.06)) * 1.05;
+      vec3 litChassis = crispArt * (0.94 + moonDiff * 0.16 + fireDiff * 0.14 * lowerMask)
+                      + vec3(0.28, 0.42, 0.72) * (moonSpec * (0.08 + chromeMask * 0.18) + edgeRim * topRim * 0.22)
+                      + vec3(0.95, 0.28, 0.04) * firePulse * (fireDiff * 0.10 * lowerMask + edgeRim * botRim * 0.28);
+      vec3 richFlame = clamp(srgbArt * vec3(1.16, 1.04, 0.92), 0.0, 1.0);
+      vec3 finalRiderSRGB = mix(litChassis, richFlame, isFlamePixel);
+
+      // Convert gently to linear-ish before global ACES so the art stays vibrant & faithful
+      vec3 riderLin = pow(clamp(finalRiderSRGB, 0.0, 1.0), vec3(1.85));
+      hdrColor = mix(hdrColor, riderLin * 1.38, sprite.a);
       outAlpha = max(outAlpha, sprite.a);
     }
 

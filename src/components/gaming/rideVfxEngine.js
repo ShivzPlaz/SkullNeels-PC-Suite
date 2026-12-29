@@ -26,21 +26,29 @@ const _zAxis = new THREE.Vector3(0, 0, 1);
  * rendering cost scaling (DPR, ray-march steps, frame pacing) without changing
  * scene content or visual fidelity.
  */
+let _cachedWebGLProbe = null;
+
 export function detectSoftwareWebGL() {
+  if (_cachedWebGLProbe) return _cachedWebGLProbe;
   try {
     const probe = document.createElement('canvas');
     const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-    if (!gl) return { supported: false, isSoftwareGl: true };
+    if (!gl) {
+      _cachedWebGLProbe = { supported: false, isSoftwareGl: true };
+      return _cachedWebGLProbe;
+    }
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) || '');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return {
+    _cachedWebGLProbe = {
       supported: true,
       isSoftwareGl: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu)
     };
+    return _cachedWebGLProbe;
   } catch {
-    return { supported: false, isSoftwareGl: true };
+    _cachedWebGLProbe = { supported: false, isSoftwareGl: true };
+    return _cachedWebGLProbe;
   }
 }
 
@@ -50,29 +58,59 @@ export function detectSoftwareWebGL() {
  * around horse musculature, hat, duster, exhaust pipes, and tires).
  */
 function buildNormalTextureFromCutout(sourceCanvas) {
-  const w = sourceCanvas.width;
-  const h = sourceCanvas.height;
-  const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
-  const src = ctx.getImageData(0, 0, w, h).data;
-
+  // Always compute normal maps at <=256px height so startup stays instant even with crisp 480px HD albedo!
+  const scale = Math.min(1, 256 / Math.max(1, sourceCanvas.height));
+  const w = Math.max(1, Math.round(sourceCanvas.width * scale));
+  const h = Math.max(1, Math.round(sourceCanvas.height * scale));
   const normCanvas = document.createElement('canvas');
   normCanvas.width = w;
   normCanvas.height = h;
-  const nctx = normCanvas.getContext('2d');
+  const nctx = normCanvas.getContext('2d', { willReadFrequently: true });
+  nctx.drawImage(sourceCanvas, 0, 0, w, h);
+  const src = nctx.getImageData(0, 0, w, h).data;
   const out = nctx.createImageData(w, h);
   const dst = out.data;
+
+  // Build raw height field using smooth alpha + gentle luminance (no dark-noise power spike!)
+  const rawH = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const p = (row + x) * 4;
+      const a = src[p + 3] / 255;
+      if (a <= 0.02) {
+        rawH[row + x] = 0;
+        continue;
+      }
+      const lum = (src[p] * 0.299 + src[p + 1] * 0.587 + src[p + 2] * 0.114) / 255;
+      rawH[row + x] = a * 0.68 + lum * 0.32;
+    }
+  }
+
+  // Single fast weighted 3x3 Gaussian blur removes compression speckle while keeping crisp 3D anatomy
+  const smoothH = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - 1) * w;
+    const y1 = y * w;
+    const y2 = Math.min(h - 1, y + 1) * w;
+    for (let x = 0; x < w; x++) {
+      const xm = Math.max(0, x - 1);
+      const xp = Math.min(w - 1, x + 1);
+      smoothH[y1 + x] = (
+        rawH[y0 + xm] + rawH[y0 + x] * 2 + rawH[y0 + xp] +
+        rawH[y1 + xm] * 2 + rawH[y1 + x] * 4 + rawH[y1 + xp] * 2 +
+        rawH[y2 + xm] + rawH[y2 + x] * 2 + rawH[y2 + xp]
+      ) * (1 / 16);
+    }
+  }
 
   const heightAt = (x, y) => {
     const cx = Math.max(0, Math.min(w - 1, x));
     const cy = Math.max(0, Math.min(h - 1, y));
-    const p = (cy * w + cx) * 4;
-    const a = src[p + 3] / 255;
-    if (a <= 0.02) return 0;
-    const lum = (src[p] * 0.299 + src[p + 1] * 0.587 + src[p + 2] * 0.114) / 255;
-    return a * 0.65 + lum * 0.35;
+    return smoothH[cy * w + cx];
   };
 
-  const strength = 2.6;
+  const strength = 1.15;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const tl = heightAt(x - 1, y - 1);
@@ -335,8 +373,12 @@ export function createRideVfxEngine(canvas, sprites, options = {}) {
   smokeMesh.renderOrder = 1;
   scene.add(smokeMesh);
 
+  let lastCamKey = '';
   const updateHorseCamera = (cssW, cssH, groundYFromBottom) => {
     if (!horseCamera) return;
+    const key = `${cssW}|${cssH}|${groundYFromBottom}`;
+    if (key === lastCamKey) return;
+    lastCamKey = key;
     // Map world Y = 0 (hoof contact plane) to groundYFromBottom px,
     // and world Y = 2.48 (rider flaming hat crown) cleanly to ~94% of strip height!
     const horseTopWorldY = 2.48;
@@ -354,7 +396,7 @@ export function createRideVfxEngine(canvas, sprites, options = {}) {
   };
 
   const resize = (cssW, cssH) => {
-    const dpr = isSoftwareGl ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    const dpr = isSoftwareGl ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
     renderer.setPixelRatio(dpr);
     renderer.setSize(cssW, cssH, false);
     canvas.style.width = `${cssW}px`;
@@ -546,15 +588,15 @@ export function createRideVfxEngine(canvas, sprites, options = {}) {
         }
         const status = gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (status === gl.UNSIGNALED) {
-          timerId = window.setTimeout(poll, 6);
+          timerId = window.setTimeout(poll, 4);
         } else {
           gl.deleteSync(sync);
-          timerId = window.setTimeout(() => { if (alive) cb(performance.now()); }, 45);
+          timerId = window.setTimeout(() => { if (alive) cb(performance.now()); }, 16);
         }
       };
-      timerId = window.setTimeout(poll, 6);
+      timerId = window.setTimeout(poll, 4);
     } else {
-      timerId = window.setTimeout(() => { if (alive) cb(performance.now()); }, 65);
+      timerId = window.setTimeout(() => { if (alive) cb(performance.now()); }, 24);
     }
     return () => {
       alive = false;
