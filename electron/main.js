@@ -716,9 +716,10 @@ function enrichStatsForOverlay(hw) {
   const vramFreeGB = hasBaseVram ? base.vramFreeGB : vramSnap.vramFreeGB;
   const vramPercent = hasBaseVram ? base.vramPercent : vramSnap.vramPercent;
   const vramSource = hasBaseVram ? (base.vramSource || '') : vramSnap.vramSource;
-  const activePowerPlan = cachedSystemTuneState.activePowerPlan || formatPowerPlanLabel(activeProfileObj?.powerPlan || '');
-  const activePriority = cachedSystemTuneState.activePriority || formatPriorityLabel(activeProfileObj?.priorityMode || '');
-  const gamingUltraStatus = cachedSystemTuneState.gamingUltraStatus || (activeProfileObj?.gamingUltraMode ? 'Active' : '');
+  const isTransitioning = activeTuneTransition.phase !== 'idle';
+  const activePowerPlan = cachedSystemTuneState.activePowerPlan || (isTransitioning ? '' : formatPowerPlanLabel(activeProfileObj?.powerPlan || ''));
+  const activePriority = cachedSystemTuneState.activePriority || (isTransitioning ? '' : formatPriorityLabel(activeProfileObj?.priorityMode || ''));
+  const gamingUltraStatus = cachedSystemTuneState.gamingUltraStatus || (isTransitioning ? '' : (activeProfileObj?.gamingUltraMode ? 'Active' : ''));
   return {
     ...base,
     ramUsage,

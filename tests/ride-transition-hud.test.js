@@ -415,5 +415,21 @@ test('Ride Sync Coordinator & HUD Tune Refresh: gates completion on all active t
   assert.match(overlayJs, /Applying… /);
   assert.match(overlayJs, /Reverting… /);
   assert.match(overlayJs, /scaleX\(/);
+
+  // Regression: triggerRide MUST pass explicit initialProgress (never null) when tasks exist
+  // so the bike never sprints to 85% while the HUD displays 8%.
+  assert.match(routes, /const initialProgress = hasTasks \? 0\.08/);
+  assert.match(routes, /rideOverlay\.trigger\(\{\s*mode,\s*phase,\s*progress:\s*initialProgress,\s*runSeq\s*\}\)/);
+  // Regression: enrichStatsForOverlay must NOT spoof profile labels while transitioning
+  assert.match(mainJs, /const isTransitioning = activeTuneTransition\.phase !== 'idle';/);
+});
+
+test('Ride Progress Lockstep: explicit targetProgress=0.08 holds at 8% regardless of elapsed time (never sprints to 85%)', async () => {
+  const { computeRideProgress } = await loadStateHelper();
+  for (const elapsedMs of [0, 500, 1800, 5000, 12000]) {
+    const st = computeRideProgress({ elapsedMs, phase: 'active', targetProgress: 0.08 });
+    assert.equal(st.progress, 0.08, `Expected bike locked at 0.08 (8%) at elapsedMs=${elapsedMs}, got ${st.progress}`);
+    assert.equal(st.done, false);
+  }
 });
 

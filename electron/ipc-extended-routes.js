@@ -109,15 +109,17 @@ function registerExtendedIpcRoutes({
     clearRideFallback();
     activeRideMode = phase === 'complete' ? null : mode;
     const runSeq = Date.now();
+    const hasTasks = phase === 'active' && Array.isArray(tasks) && tasks.length > 0;
+    const initialProgress = hasTasks ? 0.08 : (phase === 'complete' ? 1 : null);
     let capturedRunId = 0;
     try {
-      const res = rideOverlay.trigger({ mode, phase, runSeq });
+      const res = rideOverlay.trigger({ mode, phase, progress: initialProgress, runSeq });
       capturedRunId = Number(res?.runId) || 0;
     } catch {}
     activeRideRunId = capturedRunId;
-    if (phase === 'active' && Array.isArray(tasks) && tasks.length > 0) {
+    if (hasTasks) {
       rideSync.begin(mode, tasks, capturedRunId);
-      pushTuneFlow(mode, 0.08, false);
+      pushTuneFlow(mode, initialProgress, false);
     } else {
       rideSync.reset();
       if (phase === 'complete') pushTuneFlow(mode, 1, true);
@@ -137,10 +139,14 @@ function registerExtendedIpcRoutes({
   };
   const reportRideTaskProgress = (mode, task, progress) => {
     const p = Math.max(0, Math.min(0.95, Number(progress) || 0));
-    pushTuneFlow(mode, p, false);
-    if (activeRideMode !== mode) return;
+    if (activeRideMode !== mode) {
+      // HUD-only scenario (ride toggle is OFF): advance HUD flow directly
+      pushTuneFlow(mode, p, false);
+      return;
+    }
     const agg = rideSync.reportProgress(mode, task, p, activeRideRunId);
     if (agg !== null) {
+      // Single source of truth: push the EXACT same aggregate value to BOTH HUD & Ride
       pushTuneFlow(mode, agg, false);
       try { rideOverlay.updateProgress(mode, agg, activeRideRunId); } catch {}
     }

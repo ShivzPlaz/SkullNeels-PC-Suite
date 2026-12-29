@@ -174,7 +174,7 @@ function createRideOverlayController(options = {}) {
     const runId = ++activeRunId;
     const mode = payload.mode === 'exit' ? 'exit' : 'launch';
     const phase = payload.phase === 'complete' ? 'complete' : 'active';
-    const progress = Number.isFinite(Number(payload.progress))
+    const progress = (payload.progress !== null && payload.progress !== undefined && Number.isFinite(Number(payload.progress)))
       ? Math.max(0, Math.min(1, Number(payload.progress)))
       : null;
     const nextPayload = {
