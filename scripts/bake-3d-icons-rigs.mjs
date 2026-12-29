@@ -8,7 +8,6 @@ import {
   ConeGeometry,
   CylinderGeometry,
   Group,
-  Mesh,
   OctahedronGeometry,
   SphereGeometry,
   TorusGeometry,

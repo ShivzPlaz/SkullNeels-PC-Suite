@@ -57,7 +57,6 @@ async function installCatalogApp(payload = {}, onProgress, options = {}) {
   const {
     appId = '',
     wingetId = '',
-    name = '',
     installPath = '',
     interactive = undefined
   } = payload && typeof payload === 'object' ? payload : {};

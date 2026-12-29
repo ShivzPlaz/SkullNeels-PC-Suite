@@ -35,7 +35,7 @@ function getOptionCSideEdgePreset(side = 'right') {
   };
 }
 const DEFAULT_HUD_OPACITY = 1.0;
-const MIN_HUD_OPACITY = 0.4;
+const MIN_HUD_OPACITY = 0.0;
 const MAX_HUD_OPACITY = 1.0;
 const MIN_HUD_OFFSET = 0;
 const MAX_HUD_OFFSET = 480;
@@ -838,7 +838,7 @@ function createHudWindowController({
   defaultCorner = 'top-right',
   defaultSize = { width: 260, height: 39 },
   getCorner = () => defaultCorner,
-  getOpacity = () => DEFAULT_HUD_OPACITY,
+  getOpacity: _getOpacity = () => DEFAULT_HUD_OPACITY,
   getMargins = () => ({ marginX: 14, marginY: 12 }),
   shouldBeVisible = () => false,
   onDomReady = /** @type {(...args: any[]) => any} */ (() => {}),

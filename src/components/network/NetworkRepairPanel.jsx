@@ -170,7 +170,7 @@ export default function NetworkRepairPanel({
             plainSummary: 'DNS Flush and ARP Clear are non-disruptive Safe & Recommended fixes. Renew IP drops internet for ~3–5s, while Winsock and TCP/IP resets rewrite socket/stack registry keys and require a reboot.',
             expectedImpact: 'Restores broken routing, stale DNS lookups, and corrupt VPN/proxy socket hooks.',
             sideEffects: 'Winsock/TCP/IP stack resets prompt for a Restore Point first and require a Windows restart to take full effect.',
-            nativeMethod: 'ipconfig & netsh standard Windows networking commands.',
+            nativeMethod: 'Uses built-in Windows network repair tools.',
             chips: []
           }}
           onLog={onLog}

@@ -111,7 +111,7 @@ function lookupMacVendor(mac) {
   return 'Generic Network Device';
 }
 
-function classifyLanDevice({ ip, vendor, hostname, isGateway, isLocalHost }) {
+function classifyLanDevice({ ip: _ip, vendor, hostname, isGateway, isLocalHost }) {
   if (isGateway) return 'Router / Gateway';
   if (isLocalHost) return 'This PC';
   const joined = `${vendor} ${hostname}`.toLowerCase();

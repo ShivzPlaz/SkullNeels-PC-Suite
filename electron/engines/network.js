@@ -765,12 +765,6 @@ async function restartAdapter(adapterName) {
   };
 }
 
-function toArray(val) {
-  if (!val) return [];
-  if (Array.isArray(val)) return val;
-  return [val];
-}
-
 /**
  * Fetches all network adapters using fast .NET NetworkInterface (~30ms) with Get-NetAdapter fallback,
  * returning detailed IP, Gateway, DNS (IPv4 & IPv6 separated), and connection status.
@@ -878,7 +872,7 @@ async function getNetworkAdapters() {
         DnsIPv4: safeStrArray(item.DnsIPv4),
         DnsIPv6: safeStrArray(item.DnsIPv6)
       }));
-    } catch (e) {
+    } catch {
       return [];
     }
   });

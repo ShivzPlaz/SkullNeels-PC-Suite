@@ -75,7 +75,6 @@ function createOverlayController(deps = {}) {
   let activeGraphTheme = { curveColor: '', pulseColor: '#fde047', gridColor: '#ffffff', gridOpacity: 0.12 };
   let isOccluded = false;
   let pendingOcclusionSync = false;
-  let appVersion = '';
   let latestStats = null;
   let ftHistory = [];
   let lastFtGameApp = '';
@@ -252,7 +251,6 @@ function createOverlayController(deps = {}) {
     offsetX,
     offsetY,
     hotkey,
-    version,
     stats
   } = {}) => {
     if (mode !== undefined) {
@@ -270,7 +268,6 @@ function createOverlayController(deps = {}) {
       const hv = validateHudHotkey(hotkey);
       if (hv.valid) activeHotkey = hv.hotkey;
     }
-    if (version !== undefined) appVersion = String(version || '');
     if (stats && typeof stats === 'object') {
       latestStats = stats;
       recordSample(stats);

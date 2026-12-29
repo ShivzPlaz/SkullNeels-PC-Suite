@@ -9,7 +9,6 @@ const { parseLastJsonPayload, resolveSystemBinary } = require('./engine-utils');
 const scanWorker = require('./scan-worker');
 const {
   KNOWN_CONFLICTING_APPS,
-  discoverChromiumProfiles,
   buildCandidateBrowsers,
   getGeckoCacheDirs
 } = require('./cleaner-browsers');
@@ -20,7 +19,6 @@ function buildReparseSafeWalkPs({
   skipProtected = true,
   skipClause = '',
   pruneEmptyDirs = false,
-  clearContentOnFail = false,
   mode = 'delete',
   countVar = '$count',
   freedVar = '$freed',
@@ -653,8 +651,8 @@ function getSystemTargets() {
     {
       id: 'dism_cleanup',
       category: 'system',
-      name: 'DISM Component Store (WinSxS)',
-      description: 'Runs /StartComponentCleanup to prune superseded Windows backups safely without removing update uninstallability.',
+      name: 'Old Windows Update Backups (Safe)',
+      description: 'Safely removes old replaced Windows update files while keeping recent updates removable.',
       type: 'special_dism',
       requiresAdmin: true,
       enabledDefault: false
@@ -662,8 +660,8 @@ function getSystemTargets() {
     {
       id: 'dism_reset_base',
       category: 'system',
-      name: 'DISM Component Store Deep Reset (/ResetBase)',
-      description: 'Runs /StartComponentCleanup /ResetBase to permanently purge superseded backups. Existing Windows updates can no longer be uninstalled.',
+      name: 'Deep Update Backup Purge',
+      description: 'Permanently removes all old replaced update files to free maximum space. Current Windows updates cannot be uninstalled afterward.',
       type: 'special_dism_reset_base',
       requiresAdmin: true,
       enabledDefault: false
@@ -908,6 +906,7 @@ async function analyzeTarget(target, options = {}) {
       size = dism.estimatedReclaimableBytes || 0;
       count = dism.reclaimablePackages || 0;
       exists = size > 0;
+      extraFields.isEstimate = true;
       extraFields.dismBreakdown = dism;
     } else if (target.type === 'special_panther_logs') {
       const pantherDir = target.path || path.join(process.env.SystemRoot || 'C:\\Windows', 'Panther');
@@ -1237,7 +1236,7 @@ function parseDismError(err, stdout = '', stderr = '') {
     return {
       requiresAdmin: true,
       code: 740,
-      message: 'DISM Error 740: Elevated Administrator privileges are required. Click Elevate Admin and retry.'
+      message: 'Administrator permission is needed to check old Windows update files. Click Elevate Admin and try again.'
     };
   }
 
@@ -1250,7 +1249,7 @@ function parseDismError(err, stdout = '', stderr = '') {
       requiresAdmin: false,
       timedOut: true,
       code: typeof err?.code === 'number' ? err.code : null,
-      message: 'DISM WinSxS servicing timed out after 5 minutes while Windows servicing was busy. Wait a moment and retry.'
+      message: 'Checking old Windows update files timed out after 5 minutes while Windows was busy. Wait a moment and try again.'
     };
   }
 
@@ -1258,30 +1257,14 @@ function parseDismError(err, stdout = '', stderr = '') {
     return {
       requiresAdmin: false,
       code: typeof err?.code === 'number' ? err.code : null,
-      message: 'Windows Component Store (CBS/TrustedInstaller) is busy or locked by a pending update. Wait for Windows Update to finish or reboot, then retry.'
+      message: 'Windows is currently updating or using these files. Wait for Windows Update to finish or restart your PC, then try again.'
     };
   }
 
-  // Extract meaningful DISM error lines from stdout/stderr, stripping Node's "Command failed: dism.exe ..." wrapper
-  const lines = `${out}\n${errOut}`
-    .split(/\r?\n/)
-    .map(l => l.trim())
-    .filter(l => l && !/^Deployment Image Servicing/i.test(l) && !/^Version:/i.test(l) && !/^Image Version:/i.test(l) && !/^\[=+\s*[\d.]+%?\s*=*\]$/i.test(l));
-
-  const explicitErrLine = lines.find(l => /^(Error:|0x[0-9a-f]+)/i.test(l)) || lines[lines.length - 1];
-  if (explicitErrLine) {
-    return {
-      requiresAdmin: false,
-      code: typeof err?.code === 'number' ? err.code : null,
-      message: `DISM WinSxS analysis failed: ${explicitErrLine}`
-    };
-  }
-
-  const cleanedErrMsg = errMsg.replace(/^Command failed:\s*dism(?:\.exe)?[^\r\n]*/i, '').trim();
   return {
     requiresAdmin: false,
     code: typeof err?.code === 'number' ? err.code : null,
-    message: cleanedErrMsg || 'DISM WinSxS analysis failed. Wait for Windows servicing to settle or retry as Administrator.'
+    message: 'Could not check old Windows update files right now. Wait a moment for Windows to settle or run as Administrator and try again.'
   };
 }
 

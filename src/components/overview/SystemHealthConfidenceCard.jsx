@@ -47,7 +47,7 @@ export default function SystemHealthConfidenceCard({ onLog }) {
             <SafetyTierBadge entryId="backup_confidence_check" compact />
           </div>
           <p className="text-xs text-slate-400">
-            Verify recovery protection, check official vendor driver/BIOS ages (&gt;9 months), and run read-only DISM/SFC checks before considering any repairs.
+            Verify recovery protection, check official vendor driver/BIOS ages (&gt;9 months), and run safe Windows file checks before considering any repairs.
           </p>
         </div>
 
@@ -68,7 +68,7 @@ export default function SystemHealthConfidenceCard({ onLog }) {
             className="chrono-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold cursor-pointer disabled:opacity-50"
           >
             {loadingHealth ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Stethoscope className="w-3.5 h-3.5" />}
-            <span>Read-Only DISM / SFC</span>
+            <span>Check Windows Files</span>
           </button>
         </div>
       </div>
@@ -128,7 +128,7 @@ export default function SystemHealthConfidenceCard({ onLog }) {
       {componentHealth && (
         <div className="chrono-well rounded-xl p-3.5 space-y-1 text-xs border border-white/[0.08]">
           <div className="font-mono text-[10.5px] uppercase text-cyan-400 font-bold">
-            Read-Only Verdict · DISM: {componentHealth.dismStatus} · SFC: {componentHealth.sfcStatus}
+            Check Result · Update Store: {componentHealth.dismStatus} · System Files: {componentHealth.sfcStatus}
           </div>
           <p className="text-white">{componentHealth.verdict}</p>
         </div>

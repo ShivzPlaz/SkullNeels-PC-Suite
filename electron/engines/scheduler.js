@@ -1446,7 +1446,6 @@ async function syncAppAutostartTask({
     ).catch(() => {});
   }
 
-  const safeName = escapePsSingle(taskName);
   if (!enabled) {
     const delRes = await unregisterTaskCleanly(taskName);
     const combined = `${delRes.stdout} ${delRes.stderr}`;

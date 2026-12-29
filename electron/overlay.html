@@ -31,7 +31,13 @@
     color: #ffffff;
     transform-origin: top left;
     transition: opacity 150ms ease;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 1), 0 0 4px rgba(0, 0, 0, 0.96), 0 0 1px rgba(0, 0, 0, 1);
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.35px rgba(0, 0, 0, 0.72);
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 1),
+      0 0 3px rgba(0, 0, 0, 0.96),
+      0 0 6px rgba(0, 0, 0, 0.85),
+      0 2px 5px rgba(0, 0, 0, 0.72);
   }
   .deck-root[data-mode="off"] {
     display: none;
@@ -787,7 +793,7 @@
         </div>
         <div class="det-bars">
           <div class="det-bar-row">
-            <span class="det-bar-lbl">CPU</span>
+            <span class="det-bar-lbl">PC CPU</span>
             <div class="det-bar-track"><div class="det-bar-fill" id="dCpuBar"></div></div>
             <span class="det-bar-val" id="dCpuVal">--%</span>
           </div>
@@ -797,7 +803,7 @@
             <span class="det-bar-val" id="dGpuVal">--%</span>
           </div>
           <div class="det-bar-row">
-            <span class="det-bar-lbl">RAM</span>
+            <span class="det-bar-lbl">SYS RAM</span>
             <div class="det-bar-track"><div class="det-bar-fill" id="dRamBar"></div></div>
             <span class="det-bar-val" id="dRamVal">-- GB</span>
           </div>
@@ -814,7 +820,7 @@
         </div>
         <div class="det-divider"></div>
         <div class="det-kv">
-          <span class="det-kv-lbl">VRAM</span>
+          <span class="det-kv-lbl">TOTAL VRAM</span>
           <span class="det-kv-val" id="dVramText">Reading...</span>
         </div>
         <div class="det-vram-seg is-hidden" id="dVramSeg">

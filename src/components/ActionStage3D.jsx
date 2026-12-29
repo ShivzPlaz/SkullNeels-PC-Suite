@@ -19,27 +19,26 @@ import {
   mix,
   pass,
   screenUV,
-  uniform,
   vec3,
   vec4
 } from 'three/tsl';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
-import { radialBlur } from 'three/examples/jsm/tsl/display/radialBlur.js';
 import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
-import { sharpen } from 'three/examples/jsm/tsl/display/SharpenNode.js';
-import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
-import { denoise } from 'three/examples/jsm/tsl/display/DenoiseNode.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useTheme } from '../context/ThemeContext';
 import { getTheme3DProfile } from '../themes/theme3dProfiles.mjs';
-import { ACTION_STAGE_SCENES, resolveActionStageType } from '../utils/actionStageRegistry.mjs';
+import {
+  ACTION_STAGE_SCENES,
+  RENDERER_IDLE_DISPOSE_MS,
+  SETTLE_DURATION_MS,
+  resolveActionStageType
+} from '../utils/actionStageRegistry.mjs';
 import { createTextureBank } from '../utils/stage3d/textures.mjs';
 import { createThemeStageMaterials } from '../utils/stage3d/materials.mjs';
 import { buildActionRig } from '../utils/stage3d/actionRigs.mjs';
 import {
   buildOpticalSkyDome,
-  createProceduralHdriTexture,
-  ensureUv1ForAO
+  createProceduralHdriTexture
 } from '../utils/stage3d/opticalEffects.mjs';
 import { computeThemeColorGrade } from '../utils/stage3d/proceduralNoise.mjs';
 import {
@@ -190,6 +189,135 @@ function isSoftwareGpuRenderer() {
   return cachedIsSoftwareGpuPromise;
 }
 
+// Shared warm renderer pool: keeps one WebGPU/WebGL2 context alive while the app
+// window is visible to eliminate cold shader/adapter boot flashes on every action.
+// Immediately disposed on visualSleep (tray/minimized/fullscreen game) or 60s idle.
+const warmPool = {
+  renderer: null,
+  pmremGenerator: null,
+  textureBank: null,
+  isSoftwareGl: false,
+  isWebGpu: false,
+  envCache: new Map(),
+  activeUsers: 0,
+  idleTimerId: 0
+};
+
+function clearWarmIdleTimer() {
+  if (warmPool.idleTimerId) {
+    clearTimeout(warmPool.idleTimerId);
+    warmPool.idleTimerId = 0;
+  }
+}
+
+export async function disposeWarmStageRenderer() {
+  clearWarmIdleTimer();
+  const renderer = warmPool.renderer;
+  const pmremGenerator = warmPool.pmremGenerator;
+  const textureBank = warmPool.textureBank;
+  const envEntries = Array.from(warmPool.envCache.values());
+  warmPool.renderer = null;
+  warmPool.pmremGenerator = null;
+  warmPool.textureBank = null;
+  warmPool.envCache.clear();
+  warmPool.isSoftwareGl = false;
+  warmPool.isWebGpu = false;
+
+  for (const entry of envEntries) {
+    try { entry?.hdriTexture?.dispose?.(); } catch {}
+    try { entry?.envTarget?.dispose?.(); } catch {}
+  }
+  if (textureBank) {
+    try { textureBank.dispose?.(); } catch {}
+  }
+  if (pmremGenerator) {
+    try { pmremGenerator.dispose(); } catch {}
+  }
+  if (renderer) {
+    const gl = renderer.backend?.gl;
+    try { renderer.domElement?.remove?.(); } catch {}
+    try { await renderer.dispose(); } catch {}
+    if (gl && typeof gl.getExtension === 'function') {
+      try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+    }
+  }
+}
+
+function scheduleWarmIdleDispose() {
+  clearWarmIdleTimer();
+  warmPool.idleTimerId = setTimeout(() => {
+    warmPool.idleTimerId = 0;
+    if (warmPool.activeUsers <= 0) {
+      disposeWarmStageRenderer().catch(() => {});
+    }
+  }, RENDERER_IDLE_DISPOSE_MS);
+}
+
+async function acquireWarmRenderer() {
+  clearWarmIdleTimer();
+  if (warmPool.renderer) {
+    warmPool.activeUsers += 1;
+    return warmPool;
+  }
+  const isSoftwareGl = await isSoftwareGpuRenderer();
+  const renderer = new WebGPURenderer({
+    alpha: true,
+    antialias: !isSoftwareGl,
+    forceWebGL: isSoftwareGl
+  });
+  await renderer.init();
+  const isWebGpu = Boolean(renderer.backend?.isWebGPUBackend);
+  const pmremGenerator = new PMREMGenerator(renderer);
+  const textureBank = createTextureBank();
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = !isSoftwareGl;
+  if (!isSoftwareGl) {
+    renderer.shadowMap.type = PCFShadowMap;
+  }
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  renderer.domElement.style.display = 'block';
+
+  warmPool.renderer = renderer;
+  warmPool.pmremGenerator = pmremGenerator;
+  warmPool.textureBank = textureBank;
+  warmPool.isSoftwareGl = isSoftwareGl;
+  warmPool.isWebGpu = isWebGpu;
+  warmPool.activeUsers += 1;
+  return warmPool;
+}
+
+function getOrCreateCachedEnv(pool, themeId, activeProfile) {
+  const cached = pool.envCache.get(themeId);
+  if (cached) return cached;
+  // Cap VRAM cache to 1 active theme: dispose previous theme HDRI/PMREM before allocating new one.
+  for (const [prevThemeId, prevEntry] of pool.envCache.entries()) {
+    try { prevEntry?.hdriTexture?.dispose?.(); } catch {}
+    try { prevEntry?.envTarget?.dispose?.(); } catch {}
+    pool.envCache.delete(prevThemeId);
+  }
+  let hdriTexture = null;
+  let envTarget = null;
+  try {
+    hdriTexture = createProceduralHdriTexture(activeProfile, 256, 128);
+    envTarget = pool.pmremGenerator.fromEquirectangular(hdriTexture);
+  } catch {
+    const roomEnv = new RoomEnvironment();
+    envTarget = pool.pmremGenerator.fromScene(roomEnv, 0.04);
+    roomEnv.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => m.dispose());
+      }
+    });
+  }
+  const entry = { hdriTexture, envTarget };
+  pool.envCache.set(themeId, entry);
+  return entry;
+}
+
 export default function ActionStage3D({
   actionType = 'clean',
   phase = 'running',
@@ -204,12 +332,18 @@ export default function ActionStage3D({
   statusLabel = '',
   compact = false,
   reducedMotion = false,
-  className = ''
+  className = '',
+  onFirstFrame = null,
+  onDismiss = null
 }) {
   const { themeId } = useTheme();
   const containerRef = useRef(null);
   const [gpuUnavailable, setGpuUnavailable] = useState(false);
   const [backendLabel, setBackendLabel] = useState('WebGPU');
+  const onFirstFrameRef = useRef(onFirstFrame);
+  useEffect(() => {
+    onFirstFrameRef.current = onFirstFrame;
+  }, [onFirstFrame]);
 
   const resolvedType = resolveActionStageType({ actionType });
   const profile = getTheme3DProfile(themeId);
@@ -274,28 +408,23 @@ export default function ActionStage3D({
     let onVisibilityChange = null;
 
     const boot = async () => {
+      let pool = null;
       try {
-        const isSoftwareGl = await isSoftwareGpuRenderer();
-        if (disposed) return;
-
-        const renderer = new WebGPURenderer({
-          alpha: true,
-          antialias: !isSoftwareGl,
-          forceWebGL: isSoftwareGl
-        });
-        ctx.renderer = renderer;
-
-        await renderer.init();
+        pool = await acquireWarmRenderer();
         if (disposed) {
-          await disposeThreeResources(ctx);
+          warmPool.activeUsers = Math.max(0, warmPool.activeUsers - 1);
+          if (warmPool.activeUsers === 0) scheduleWarmIdleDispose();
           return;
         }
 
-        const isWebGpu = Boolean(renderer.backend?.isWebGPUBackend);
+        const { renderer, isSoftwareGl, isWebGpu, textureBank } = pool;
+        ctx.renderer = renderer;
+        ctx.sharedPool = true;
         setBackendLabel(isWebGpu ? 'WebGPU' : 'WebGL2');
 
         const handleContextLost = (ev) => {
           if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          disposeWarmStageRenderer().catch(() => {});
           if (!disposed) setGpuUnavailable(true);
         };
         ctx.onContextLost = handleContextLost;
@@ -304,6 +433,7 @@ export default function ActionStage3D({
         const gpuDevice = renderer.backend?.device;
         if (gpuDevice?.lost && typeof gpuDevice.lost.then === 'function') {
           gpuDevice.lost.then(() => {
+            disposeWarmStageRenderer().catch(() => {});
             if (!disposed) setGpuUnavailable(true);
           }).catch(() => {});
         }
@@ -324,48 +454,30 @@ export default function ActionStage3D({
         }
         renderer.setClearColor(0x000000, 0);
 
-        renderer.domElement.style.width = '100%';
-        renderer.domElement.style.height = '100%';
-        renderer.domElement.style.display = 'block';
-        host.appendChild(renderer.domElement);
+        if (renderer.domElement.parentNode !== host) {
+          host.appendChild(renderer.domElement);
+        }
 
         const scene = new Scene();
         scene.background = null;
         ctx.scene = scene;
 
-        const pmremGenerator = new PMREMGenerator(renderer);
-        ctx.pmremGenerator = pmremGenerator;
-
-        // Procedural Equirectangular HDRI Sky + PMREM Environment (falls back cleanly to RoomEnvironment)
-        let envTarget = null;
-        try {
-          const hdriTex = createProceduralHdriTexture(activeProfile, 256, 128);
-          ctx.hdriTexture = hdriTex;
-          envTarget = pmremGenerator.fromEquirectangular(hdriTex);
-          const skyDome = buildOpticalSkyDome(activeProfile, hdriTex);
-          ctx.skyDome = skyDome;
-          scene.add(skyDome.mesh);
-        } catch {
-          const roomEnv = new RoomEnvironment();
-          envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
-          roomEnv.traverse((obj) => {
-            if (obj.geometry) obj.geometry.dispose();
-            if (obj.material) {
-              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-              mats.forEach((m) => m.dispose());
-            }
-          });
+        // Cached per-theme HDRI/PMREM environment (falls back cleanly to RoomEnvironment)
+        const cachedEnv = getOrCreateCachedEnv(pool, themeId, activeProfile);
+        if (cachedEnv.hdriTexture) {
+          try {
+            const skyDome = buildOpticalSkyDome(activeProfile, cachedEnv.hdriTexture);
+            ctx.skyDome = skyDome;
+            scene.add(skyDome.mesh);
+          } catch {}
         }
-        ctx.envTarget = envTarget;
-        scene.environment = envTarget.texture;
+        scene.environment = cachedEnv.envTarget.texture;
         scene.environmentIntensity = (activeProfile.envIntensity ?? 1.0) * 0.88;
 
         const camera = new PerspectiveCamera(30, width / height, 0.1, 40);
         camera.position.set(0, 0.46, 4.22);
         camera.lookAt(0, -0.04, 0);
 
-        const textureBank = createTextureBank();
-        ctx.textureBank = textureBank;
         const materials = createThemeStageMaterials(themeId, textureBank);
         ctx.materials = materials;
 
@@ -424,65 +536,43 @@ export default function ActionStage3D({
 
         const rig = buildActionRig(resolvedType, materials);
         rig.root.traverse((obj) => {
-          if (obj.isMesh && obj.geometry) {
-            ensureUv1ForAO(obj.geometry);
-            if (!isSoftwareGl && !obj.material?.transparent) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-            }
+          if (obj.isMesh && obj.geometry && !isSoftwareGl && !obj.material?.transparent) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
           }
         });
         scene.add(rig.root);
 
-        // Optional WebGPU TSL RenderPipeline (GPU hardware only):
-        // Emissive Bloom + Velocity Radial Motion Blur + Dynamic Theme Color Grade + Vignette
-        const uMotionBlurMix = uniform(0.0);
+        // Streamlined WebGPU TSL RenderPipeline (GPU hardware only):
+        // Crisp PBR + light Bloom + Theme Color Grade + Vignette + FXAA
+        // (Heavy GTAO, Denoise, and radialBlur passes removed for fast boot & 60fps response.)
         let renderPipeline = null;
         if (!isSoftwareGl) {
           try {
             renderPipeline = new RenderPipeline(renderer);
             const scenePass = pass(scene, camera);
             const sceneColor = scenePass.getTextureNode('output');
-            const sceneDepth = scenePass.getTextureNode('depth');
-
-            // Real-time ray-marched GTAO + depth-guided edge-preserving Denoise reconstruction
-            const gtaoPass = ao(sceneDepth, null, camera);
-            gtaoPass.resolutionScale = 0.5;
-            gtaoPass.radius.value = 0.36;
-            gtaoPass.scale.value = 1.15;
-            const denoisedAo = denoise(gtaoPass.getTextureNode(), sceneDepth, null, camera);
-            denoisedAo.radius.value = 4;
-            const aoFactor = mix(float(1.0), denoisedAo.r, 0.44);
-            const occluded = vec4(sceneColor.rgb.mul(aoFactor), sceneColor.a);
 
             const bloomPass = bloom(
-              occluded,
-              grade.bloomStrength * 0.68,
-              grade.bloomRadius * 0.85,
+              sceneColor,
+              grade.bloomStrength * 0.65,
+              grade.bloomRadius * 0.80,
               Math.min(1.12, grade.bloomThreshold * 1.08)
             );
-            const bloomed = occluded.add(bloomPass);
-
-            const blurred = radialBlur(bloomed, {
-              weight: float(0.84),
-              decay: float(0.92),
-              count: 6
-            });
-            const withMotionBlur = mix(bloomed, blurred, uMotionBlurMix);
+            const bloomed = sceneColor.add(bloomPass);
 
             // Dynamic Theme Color Grading (contrast, saturation, lift/gain tint, soft vignette)
-            const luma = dot(withMotionBlur.rgb, vec3(0.2126, 0.7152, 0.0722));
-            const saturated = mix(vec3(luma), withMotionBlur.rgb, float(grade.saturation));
+            const luma = dot(bloomed.rgb, vec3(0.2126, 0.7152, 0.0722));
+            const saturated = mix(vec3(luma), bloomed.rgb, float(grade.saturation));
             const contrasted = saturated.sub(0.5).mul(float(grade.contrast)).add(0.5);
             const graded = contrasted
               .mul(vec3(grade.gainRgb[0], grade.gainRgb[1], grade.gainRgb[2]))
               .add(vec3(grade.liftRgb[0], grade.liftRgb[1], grade.liftRgb[2]));
 
             const vigDist = screenUV.sub(0.5).length();
-            const vignette = float(1.0).sub(vigDist.mul(float(grade.vignetteStrength * 1.45))).clamp(0.76, 1.0);
-            const preAa = vec4(clamp(graded.mul(vignette), 0.0, 4.0), withMotionBlur.a);
-            const aaPass = fxaa(preAa);
-            renderPipeline.outputNode = sharpen(aaPass, 0.22, 0.14);
+            const vignette = float(1.0).sub(vigDist.mul(float(grade.vignetteStrength * 1.4))).clamp(0.78, 1.0);
+            const preAa = vec4(clamp(graded.mul(vignette), 0.0, 4.0), bloomed.a);
+            renderPipeline.outputNode = fxaa(preAa);
             ctx.renderPipeline = renderPipeline;
           } catch {
             renderPipeline = null;
@@ -491,14 +581,23 @@ export default function ActionStage3D({
         }
 
         if (typeof ResizeObserver === 'function') {
+          let lastW = Math.round(width);
+          let lastH = Math.round(height);
           ctx.resizeObserver = new ResizeObserver((entries) => {
             if (disposed || !ctx.renderer) return;
             const rect = entries[0]?.contentRect;
-            if (!rect || rect.width < 10 || rect.height < 10) return;
-            camera.aspect = rect.width / rect.height;
+            // Ignore collapsed transition frames (height < 60px) and unchanged sizes so
+            // WebGPU never reallocates its swapchain during the slide-open/close animation.
+            if (!rect || rect.width < 120 || rect.height < 60) return;
+            const nextW = Math.round(rect.width);
+            const nextH = Math.round(rect.height);
+            if (Math.abs(nextW - lastW) < 2 && Math.abs(nextH - lastH) < 2) return;
+            lastW = nextW;
+            lastH = nextH;
+            camera.aspect = nextW / nextH;
             camera.updateProjectionMatrix();
             ctx.renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2.0));
-            ctx.renderer.setSize(rect.width, rect.height, false);
+            ctx.renderer.setSize(nextW, nextH, false);
           });
           ctx.resizeObserver.observe(host);
         }
@@ -553,7 +652,7 @@ export default function ActionStage3D({
           const liveColors = st.colors || readThemeStageColors();
           const isSettling = st.phase === 'settling' || st.phase === 'completed';
           const settle01 = isSettling && st.settleStartTime
-            ? Math.min(1, (now - st.settleStartTime) / 1200)
+            ? Math.min(1, (now - st.settleStartTime) / SETTLE_DURATION_MS)
             : (st.phase === 'completed' ? 1 : 0);
           const progress01 = Math.max(0, Math.min(1, Number(st.progressPct || 0) / 100));
 
@@ -588,13 +687,6 @@ export default function ActionStage3D({
 
           stageEnv.update(elapsedSec, rigState, dt);
           rig.update(elapsedSec, rigState, dt);
-
-          // Velocity-driven radial motion blur burst (strictly 0 when reduced motion or settling)
-          const speedFactor = Math.min(1, Number(st.speedMbps || 0) / 1000);
-          const targetBlur = isReduced || isSettling
-            ? 0.0
-            : Math.min(grade.motionBlurGain, (progress01 * 0.06 + speedFactor * 0.14) * (0.65 + Math.sin(elapsedSec * 4.0) * 0.35));
-          uMotionBlurMix.value += (targetBlur - uMotionBlurMix.value) * Math.min(1, dt * 6.0);
 
           if (renderPipeline) {
             renderPipeline.render();
@@ -649,12 +741,31 @@ export default function ActionStage3D({
           else renderer.render(scene, camera);
         } catch {}
 
-        if (!document.hidden) {
-          ctx.rafId = requestAnimationFrame(animate);
+        // Mark ready ONLY after the browser has had a frame to present the WebGPU buffer
+        const notifyReady = () => {
+          if (disposed) return;
+          try { onFirstFrameRef.current?.(); } catch {}
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          ctx.rafId = requestAnimationFrame(() => {
+            ctx.rafId = 0;
+            notifyReady();
+            if (!disposed && !document.hidden) {
+              ctx.rafId = requestAnimationFrame(animate);
+            }
+          });
+        } else {
+          notifyReady();
         }
       } catch {
         if (!disposed) {
           setGpuUnavailable(true);
+        }
+        try { onFirstFrameRef.current?.(); } catch {}
+        if (ctx.sharedPool) {
+          ctx.renderer = null;
+          warmPool.activeUsers = Math.max(0, warmPool.activeUsers - 1);
+          if (warmPool.activeUsers === 0) scheduleWarmIdleDispose();
         }
         await disposeThreeResources(ctx);
       }
@@ -666,6 +777,19 @@ export default function ActionStage3D({
       disposed = true;
       if (onVisibilityChange) {
         document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (ctx.sharedPool && ctx.renderer) {
+        const sharedRenderer = ctx.renderer;
+        if (ctx.onContextLost) {
+          try { sharedRenderer.domElement?.removeEventListener?.('webglcontextlost', ctx.onContextLost); } catch {}
+          ctx.onContextLost = null;
+        }
+        if (sharedRenderer.domElement?.parentNode === host) {
+          try { host.removeChild(sharedRenderer.domElement); } catch {}
+        }
+        ctx.renderer = null;
+        warmPool.activeUsers = Math.max(0, warmPool.activeUsers - 1);
+        if (warmPool.activeUsers === 0) scheduleWarmIdleDispose();
       }
       disposeThreeResources(ctx);
     };
@@ -717,7 +841,10 @@ export default function ActionStage3D({
           WebkitMaskImage: 'radial-gradient(ellipse 76% 74% at 50% 54%, black 22%, transparent 100%)'
         }}
       />
-      <div ref={containerRef} className="w-full h-full relative z-[1]" />
+      <div
+        ref={containerRef}
+        className={`w-full ${compact ? 'h-40' : 'h-48 sm:h-52'} relative z-[1]`}
+      />
       <ActionStageOverlayHud
         actionType={resolvedType}
         phase={phase}
@@ -731,6 +858,7 @@ export default function ActionStage3D({
         compact={compact}
         reducedMotion={reducedMotion}
         isLight={Boolean(profile.isLight)}
+        onDismiss={onDismiss}
       />
     </div>
   );

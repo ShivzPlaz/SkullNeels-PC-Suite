@@ -342,7 +342,7 @@ export function runRelease({
     );
   }
 
-  const verificationScripts = ['build:native', 'verify:ac', 'test', 'audit:all'];
+  const verificationScripts = ['build:native', 'verify:ac', 'lint', 'typecheck', 'test', 'audit:all'];
   const commitMessage = `chore(release): ${tagName}`;
   const releaseTitle = `SkullNeel's PC Suite ${tagName}`;
 

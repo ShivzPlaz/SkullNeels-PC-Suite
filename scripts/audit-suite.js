@@ -94,8 +94,6 @@ const REQUIRED_PRIVILEGED_VALIDATED_CHANNELS = [
   'tools:showItemInFolder'
 ];
 
-const PRIVILEGED_CHANNEL_NAME_RE = /(delete|cleanTarget|closeConflicting|uninstallApplication|runNativeUninstaller|closeApplication|killProcess|blockProcess|unblockProcess|restartAdapter|setDns|revertToDefaultDns|createRestorePoint|removeStartup|setServiceMode|setDebloater|setGamingUltraMode|scheduler:create|revertLedgerEntry|updateWingetPackage|revealWifiKey|showItemInFolder|openExternalUrl|getPackageReleaseNotesUrl|launchVerifiedInstaller|diagnostics:|updater:(?:check|download|oneClickUpdate))/i;
-
 const SECRET_RULES = [
   { id: 'github-classic-pat', regex: new RegExp('gh' + '[pousr]_[A-Za-z0-9]{20,}') },
   { id: 'github-fine-pat', regex: new RegExp('github' + '_pat_[A-Za-z0-9_]{20,}') },
@@ -508,18 +506,23 @@ function checkIpcParityAndValidators(rootDir = REPO_ROOT) {
     }
   }
 
-  // Also check any handler whose name implies destructive/privileged input is either parameterless or guarded
+  // Verify NO ipcMain.handle accepts renderer arguments without ipcValidator.guard
   for (const ch of mainHandles) {
-    if (!PRIVILEGED_CHANNEL_NAME_RE.test(ch)) continue;
     if (validatorKeys.includes(ch)) continue;
     const escaped = ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const handlerMatch = allMainIpcJs.match(new RegExp(`ipcMain\\.handle\\(\\s*['"]${escaped}['"]\\s*,\\s*(?:async\\s*)?\\(([^)]*)\\)`));
+    const handlerMatch = allMainIpcJs.match(new RegExp(`ipcMain\\.handle\\(\\s*['"]${escaped}['"]\\s*,\\s*(?:ipcValidator\\.safeHandler\\(\\s*['"]${escaped}['"]\\s*,\\s*)?(?:async\\s*)?\\(([^)]*)\\)`));
     if (handlerMatch) {
       const params = handlerMatch[1].split(',').map(s => s.trim()).filter(Boolean);
       if (params.length > 1) {
-        violations.push(`Privileged IPC handler "${ch}" accepts arguments (${params.join(', ')}) without ipcValidator.guard`);
+        violations.push(`IPC handler "${ch}" accepts arguments (${params.join(', ')}) without ipcValidator.guard`);
       }
     }
+  }
+
+  // Catch validateArray(val, { ... }) mistakes where options object is passed as itemValidator
+  const ipcValSrc = fs.readFileSync(path.join(rootDir, 'electron', 'ipc-validator.js'), 'utf8');
+  if (/validateArray\(\s*[^,]+,\s*\{/.test(ipcValSrc)) {
+    violations.push('electron/ipc-validator.js contains a validateArray() call missing its itemValidator function argument');
   }
 
   return {

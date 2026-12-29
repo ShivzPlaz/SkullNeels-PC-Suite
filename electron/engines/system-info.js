@@ -393,7 +393,7 @@ class PersistentPsWorker {
     this.pump();
   }
 
-  handleCrash(msg) {
+  handleCrash(_msg) {
     this.proc = null;
     this.buffer = '';
     this.bufferBytes = 0;

@@ -270,10 +270,10 @@ export default function GeneralCleanTab({ onLog, isAdmin, embedded = false }) {
         title="General Clean Safety Guide"
         safety={{
           tier: 'safe_recommended',
-          plainSummary: 'Temp directories, thumbnail caches, Windows logs, and WER queues are Safe & Recommended. Recycle Bin and Crash Dumps are Caution items (unchecked by default) because emptying them is permanent.',
-          expectedImpact: 'Reclaims temporary disk bloat safely without affecting installed apps or documents.',
-          sideEffects: 'Files actively locked by open programs are safely skipped and never counted as freed.',
-          nativeMethod: 'User-mode file enumeration with active-lock & symlink/junction guards.',
+          plainSummary: 'Temporary files, thumbnail caches, and old Windows logs are safe to clean. Recycle Bin and Crash Dumps are left unchecked because emptying them is permanent.',
+          expectedImpact: 'Frees up temporary disk space without touching your apps, settings, or personal files.',
+          sideEffects: 'Files currently in use by open apps are safely skipped and never counted as freed.',
+          nativeMethod: 'Safely checks each folder and skips locked or linked system files automatically.',
           chips: []
         }}
         onLog={onLog}

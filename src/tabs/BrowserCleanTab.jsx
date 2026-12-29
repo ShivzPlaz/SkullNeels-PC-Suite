@@ -367,10 +367,10 @@ export default function BrowserCleanTab({ onLog, embedded = false }) {
         title="Browser Cleanup Safety Guide"
         safety={{
           tier: 'safe_recommended',
-          plainSummary: 'Web & GPU Caches are Safe & Recommended (reclaim disk bloat without logging you out). Browsing History and Cookies/Sessions are Caution items and remain unchecked unless you explicitly tick them.',
-          expectedImpact: 'Clears cached web assets while keeping bookmarks, passwords, and active logins intact when selecting Cache only.',
-          sideEffects: 'Cookies log you out of websites; close running browsers before cleaning so SQLite/cache locks release cleanly.',
-          nativeMethod: 'Detected browser profile Cache, GPUCache, History & Cookies paths with live process-lock detection.',
+          plainSummary: 'Web and graphics caches are safe to clean and will not sign you out. Browsing History and Cookies stay unchecked unless you pick them.',
+          expectedImpact: 'Frees up browser storage while keeping bookmarks, saved passwords, and sign-ins intact when cleaning Cache only.',
+          sideEffects: 'Clearing Cookies signs you out of websites. Close open browsers first so files in use can be cleaned safely.',
+          nativeMethod: 'Automatically finds each installed browser profile and checks whether it is open before cleaning.',
           chips: ['Close App First']
         }}
         onLog={onLog}

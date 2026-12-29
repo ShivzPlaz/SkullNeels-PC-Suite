@@ -53,7 +53,7 @@ export default function WifiKeysPanel({
             plainSummary: 'Initial Wi-Fi scanning never extracts saved passwords in bulk. Passphrases are only read for the single SSID you click Reveal Key on, then temp files are deleted immediately.',
             expectedImpact: 'Read-only inspection with zero modifications to network adapters or profiles.',
             sideEffects: 'None — passwords stay masked until explicitly revealed.',
-            nativeMethod: 'netsh wlan export profile (single SSID on explicit click) + XML parse.',
+            nativeMethod: 'Reads only the one Wi-Fi network you choose when you click Reveal.',
             chips: []
           }}
           onLog={onLog}

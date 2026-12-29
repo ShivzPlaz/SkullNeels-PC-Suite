@@ -243,7 +243,7 @@ function sanitizeValue(value, options = {}, keyName = '') {
   return value;
 }
 
-function collectKnownPublicIps({ adapters, publicIpData, lastLeakResult, speedtestHistory, extraPublicIps }) {
+function collectKnownPublicIps({ adapters: _adapters, publicIpData, lastLeakResult, speedtestHistory, extraPublicIps }) {
   const ips = new Set(Array.isArray(extraPublicIps) ? extraPublicIps : []);
   if (publicIpData?.ip) ips.add(String(publicIpData.ip));
   if (lastLeakResult?.publicIp) ips.add(String(lastLeakResult.publicIp));

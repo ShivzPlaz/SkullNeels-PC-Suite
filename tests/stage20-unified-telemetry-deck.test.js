@@ -189,6 +189,7 @@ test('Unified HUD: refined zero-hook resolveFrameGenInfo handles delta guard, in
     displayedFps: 120,
     renderedFps: 60,
     isFrameGenActive: true,
+    isDynamic: false,
     ratio: 2,
     multiplier: 2,
     multiplierLabel: '2x',
@@ -198,6 +199,7 @@ test('Unified HUD: refined zero-hook resolveFrameGenInfo handles delta guard, in
     displayedFps: 178,
     renderedFps: 60,
     isFrameGenActive: true,
+    isDynamic: false,
     ratio: 2.97,
     multiplier: 3,
     multiplierLabel: '3x',
@@ -207,6 +209,7 @@ test('Unified HUD: refined zero-hook resolveFrameGenInfo handles delta guard, in
     displayedFps: 240,
     renderedFps: 60,
     isFrameGenActive: true,
+    isDynamic: false,
     ratio: 4,
     multiplier: 4,
     multiplierLabel: '4x',
@@ -217,10 +220,11 @@ test('Unified HUD: refined zero-hook resolveFrameGenInfo handles delta guard, in
     displayedFps: 96,
     renderedFps: 60,
     isFrameGenActive: true,
+    isDynamic: true,
     ratio: 1.6,
     multiplier: null,
-    multiplierLabel: '',
-    badgeText: 'FG'
+    multiplierLabel: '~1.6x',
+    badgeText: 'FG ~1.6x'
   });
   // Low-FPS jitter (22 vs 16 = 1.375x but delta only 6 FPS < 8) must NOT falsely trigger FG
   assert.equal(deck.resolveFrameGenInfo({ fps: 22, renderedFps: 16 }).isFrameGenActive, false);

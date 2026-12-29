@@ -185,7 +185,7 @@ test('legacy/corrupted tray_settings.json recovers to visible HUD defaults', () 
     }), 'utf8');
 
     const loaded = trayModule.loadSettings(true, { settingsPath: settingsFile });
-    assert.ok(loaded.hudOpacity >= 0.4 && loaded.hudOpacity <= 1.0, `Expected clamped opacity >= 0.4, got ${loaded.hudOpacity}`);
+    assert.ok(loaded.hudOpacity >= 0 && loaded.hudOpacity <= 1.0, `Expected clamped opacity in [0, 1], got ${loaded.hudOpacity}`);
     assert.equal(loaded.hudFontSize, 'medium');
     assert.equal(loaded.statsHudCorner, 'top-left');
     assert.equal(loaded.netHudCorner, 'bottom-left');
@@ -193,7 +193,7 @@ test('legacy/corrupted tray_settings.json recovers to visible HUD defaults', () 
     assert.deepEqual(loaded.netHudMetrics, DEFAULT_NET_HUD_METRICS);
 
     // Also verify direct normalizers
-    assert.equal(normalizeHudOpacity(0), 0.4);
+    assert.equal(normalizeHudOpacity(0), 0);
     assert.equal(normalizeHudOpacity(NaN), 1.0);
     assert.deepEqual(normalizeStatsHudMetrics(undefined), DEFAULT_STATS_HUD_METRICS);
     assert.deepEqual(normalizeNetHudMetrics(null), DEFAULT_NET_HUD_METRICS);

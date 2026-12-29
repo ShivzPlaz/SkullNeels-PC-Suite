@@ -74,7 +74,7 @@ export const GUIDE_STEPS = [
     title: 'System Cleanup',
     kicker: 'Quick Clean · Windows OS',
     summary:
-      'Sweep daily temporary files safely and analyze Windows Update / WinSxS storage. Browser Cache Purge now lives in the Browsers tab.',
+      'Sweep daily temporary files safely and check old Windows Update backups. Browser cleanup now lives in the Browsers tab.',
     tip: 'Use Browsers → Browser Cache Purge to clear caches, history, and cookies.',
     keywords: 'cleaner clean temp junk cache winsxs dism windows update logs',
     tools: [

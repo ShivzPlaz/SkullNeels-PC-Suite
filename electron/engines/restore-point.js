@@ -1,4 +1,3 @@
-const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { runPowerShell, createTtlCache, safeStr, escapePsSingle } = require('./system-info');

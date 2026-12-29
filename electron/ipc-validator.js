@@ -978,7 +978,7 @@ const CHANNEL_VALIDATORS = {
       if (!Number.isFinite(op)) {
         return fail('hudOpacity must be a finite number.');
       }
-      normalized.hudOpacity = Math.round(Math.min(1.0, Math.max(0.4, op)) * 100) / 100;
+      normalized.hudOpacity = Math.round(Math.min(1.0, Math.max(0.0, op)) * 100) / 100;
     }
     if (partial.hudToggleHotkey !== undefined) {
       const hkRes = validateString(partial.hudToggleHotkey, { allowEmpty: true, maxLength: 64, label: 'hudToggleHotkey' });
@@ -2238,6 +2238,30 @@ function validateChannelArgs(channel, args = []) {
   return validator(Array.isArray(args) ? args : [args]);
 }
 
+function sanitizeIpcError(err) {
+  const raw = err && typeof err === 'object' && typeof err.message === 'string'
+    ? err.message
+    : String(err || 'Unexpected IPC error.');
+  return raw
+    .split(/\r?\n/)[0]
+    .replace(/[A-Za-z]:\\Users\\[^\\/\s]+/gi, 'C:\\Users\\<redacted>')
+    .slice(0, 300) || 'Unexpected IPC error.';
+}
+
+function safeHandler(channel, handler) {
+  return async (event, ...args) => {
+    try {
+      return await handler(event, ...args);
+    } catch (err) {
+      console.error(`[IPC Error] ${channel}:`, sanitizeIpcError(err));
+      return {
+        success: false,
+        error: sanitizeIpcError(err)
+      };
+    }
+  };
+}
+
 function guard(channel, handler) {
   return async (event, ...args) => {
     if (senderVerifier) {
@@ -2264,7 +2288,15 @@ function guard(channel, handler) {
     const normalizedArgs = Array.isArray(validation.value)
       ? validation.value
       : (validation.value === undefined ? args : [validation.value]);
-    return await handler(event, ...normalizedArgs);
+    try {
+      return await handler(event, ...normalizedArgs);
+    } catch (err) {
+      console.error(`[IPC Error] ${channel}:`, sanitizeIpcError(err));
+      return {
+        success: false,
+        error: sanitizeIpcError(err)
+      };
+    }
   };
 }
 
@@ -2281,5 +2313,7 @@ module.exports = {
   validateWindowsPath,
   validateArray,
   validateChannelArgs,
+  sanitizeIpcError,
+  safeHandler,
   guard
 };

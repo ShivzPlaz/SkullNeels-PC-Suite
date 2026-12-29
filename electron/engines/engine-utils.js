@@ -1,6 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const crypto = require('crypto');
 const appPaths = require('./app-paths');
 
@@ -60,7 +59,6 @@ function parseLastJsonPayload(rawOutput, fallback = null) {
 
     let depth = 0;
     let inString = false;
-    let escaped = false;
     for (let i = end; i >= 0; i--) {
       const ch = cleaned[i];
       if (inString) {

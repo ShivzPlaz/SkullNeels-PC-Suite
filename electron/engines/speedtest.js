@@ -1,7 +1,4 @@
 const https = require('https');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
 const { performance } = require('perf_hooks');
 const { safeStr, isPrivateOrRestrictedHost } = require('./system-info');
 const appPaths = require('./app-paths');

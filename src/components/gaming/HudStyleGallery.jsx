@@ -210,7 +210,7 @@ export default function HudStyleGallery({
   const activeNetOffsetX = Math.max(0, Math.min(320, Number(traySettings.netHudOffsetX) || 0));
   const activeNetOffsetY = Math.max(0, Math.min(320, Number(traySettings.netHudOffsetY) || 0));
   const activeOpacity = (typeof traySettings.hudOpacity === 'number' && Number.isFinite(traySettings.hudOpacity))
-    ? Math.min(1, Math.max(0.4, traySettings.hudOpacity))
+    ? Math.min(1, Math.max(0, traySettings.hudOpacity))
     : 0.85;
   const activeNetMetrics = { ...DEFAULT_NET_METRICS, ...(traySettings.netHudMetrics || {}) };
   const netMetricsRef = useRef(activeNetMetrics);
@@ -366,13 +366,36 @@ export default function HudStyleGallery({
             <input
               id="hud-opacity-slider"
               type="range"
-              min="0.4"
+              min="0"
               max="1"
               step="0.05"
               value={activeOpacity}
               onChange={(e) => applySettingPatch({ hudOpacity: Number(e.target.value) })}
               className="w-full accent-[var(--th-accent)] cursor-pointer"
             />
+            <div className="flex items-center gap-1.5 pt-1">
+              {[
+                { label: 'Clear 0%', value: 0 },
+                { label: 'Smoked 65%', value: 0.65 },
+                { label: 'Solid 95%', value: 0.95 }
+              ].map((preset) => {
+                const isActive = Math.abs(activeOpacity - preset.value) < 0.03;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applySettingPatch({ hudOpacity: preset.value })}
+                    className={`flex-1 text-[9.5px] font-mono font-bold py-1 rounded-lg border cursor-pointer transition ${
+                      isActive
+                        ? 'border-[var(--th-accent)] bg-[rgba(var(--th-accent-rgb),0.18)] text-white'
+                        : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="chrono-well rounded-xl p-3 space-y-2 border border-white/10">

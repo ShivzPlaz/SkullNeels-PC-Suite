@@ -84,7 +84,7 @@ export default function BrowserGracefulRestartModal({
           {step === 'confirm' && (
             <>
               <p className={`text-sm leading-relaxed ${mutedCls}`}>
-                File-level repairs (caches, shader rebuilds, stale locks, and SQLite compaction) require{' '}
+                File-level repairs (caches, shader rebuilds, stale locks, and database cleanup) require{' '}
                 <strong className={isLight ? 'text-slate-900' : 'text-white'}>{browser?.name}</strong> to close cleanly so nothing is corrupted.
               </p>
               <div className={`rounded-xl border p-3.5 text-xs space-y-1.5 ${borderCls} ${isLight ? 'bg-slate-50' : 'bg-white/[0.03]'}`}>

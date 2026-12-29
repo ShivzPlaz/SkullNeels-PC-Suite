@@ -228,10 +228,9 @@ test('Optical Pipeline: static wiring across WebGPU 3D stage, environment, kinet
   assert.doesNotMatch(stage3d, /\bPCFSoftShadowMap\b/, 'Must not use removed PCFSoftShadowMap in three@0.187 WebGPU');
   assert.match(stage3d, /\bRenderPipeline\b/);
   assert.match(stage3d, /\bbloom\(/);
-  assert.match(stage3d, /\bradialBlur\(/);
+  assert.doesNotMatch(stage3d, /\bradialBlur\(/, 'Heavy radialBlur pass removed for fast boot & 60fps response');
   assert.match(stage3d, /createProceduralHdriTexture/);
   assert.match(stage3d, /buildOpticalSkyDome/);
-  assert.match(stage3d, /ensureUv1ForAO/);
 
   const optical = readText('src/utils/stage3d/opticalEffects.mjs');
   assert.match(optical, /\breflector\(/);
@@ -289,9 +288,9 @@ test('Optical Pipeline: static wiring across WebGPU 3D stage, environment, kinet
   assert.match(css, /\.theme-emission-light[\s\S]*?hue-rotate\(180deg\)/, 'Light-theme glow must preserve jewel hue via invert+hue-rotate multiply');
   assert.match(css, /@keyframes a1EmitHalo/, 'Outward soft bloom halo animation must exist');
   assert.match(stage3d, /\bfxaa\(/, 'ActionStage3D must run contrast-aware FXAA');
-  assert.match(stage3d, /\bsharpen\(/, 'ActionStage3D must run contrast-adaptive sharpening');
-  assert.match(stage3d, /\bao\(/, 'ActionStage3D must run ray-marched GTAO ambient occlusion');
-  assert.match(stage3d, /\bdenoise\(/, 'ActionStage3D must run depth-guided edge-preserving denoise reconstruction');
+  assert.doesNotMatch(stage3d, /\bsharpen\(/, 'Heavy sharpen pass removed for fast boot & 60fps response');
+  assert.doesNotMatch(stage3d, /\bao\(/, 'Heavy GTAO pass removed for fast boot & 60fps response');
+  assert.doesNotMatch(stage3d, /\bdenoise\(/, 'Heavy denoise pass removed for fast boot & 60fps response');
   assert.match(textures, /anisotropy\s*=\s*8/, 'Procedural 3D textures must enable anisotropic filtering');
 });
 

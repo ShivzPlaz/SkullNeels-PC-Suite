@@ -272,7 +272,7 @@ function resolveFrameGenInfo(stats = {}) {
     for (let i = 0; i < FG_MULT_CANDIDATES.length; i += 1) {
       const n = FG_MULT_CANDIDATES[i];
       const relErr = Math.abs(rawRatio - n) / n;
-      if (relErr <= 0.12 && relErr < bestErr) {
+      if (relErr <= 0.08 && relErr < bestErr) {
         multiplier = n;
         bestErr = relErr;
       }
@@ -280,13 +280,20 @@ function resolveFrameGenInfo(stats = {}) {
   }
 
   const ratio = Math.round(rawRatio * 100) / 100;
-  const multiplierLabel = multiplier !== null ? `${multiplier}x` : '';
-  const badgeText = multiplierLabel ? `FG ${multiplierLabel}` : 'FG';
+  const approxRatio = Math.round(rawRatio * 10) / 10;
+  const isDynamic = multiplier === null && renderedFps > 0 && rawRatio >= 1.30;
+  const multiplierLabel = multiplier !== null
+    ? `${multiplier}x`
+    : (isDynamic ? `~${approxRatio.toFixed(1)}x` : '');
+  const badgeText = multiplier !== null
+    ? `FG ${multiplier}x`
+    : (isDynamic ? `FG ~${approxRatio.toFixed(1)}x` : 'FG');
 
   return {
     displayedFps,
     renderedFps,
     isFrameGenActive: true,
+    isDynamic,
     ratio,
     multiplier,
     multiplierLabel,

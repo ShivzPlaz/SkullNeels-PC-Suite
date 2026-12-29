@@ -1,6 +1,11 @@
 export const VISUAL_MODES = ['full_3d', 'lite', 'reduced_motion'];
 export const DEFAULT_VISUAL_MODE = 'full_3d';
 export const SETTLE_DURATION_MS = 1200;
+export const MIN_RUNNING_DISPLAY_MS = 1800;
+export const COMPLETE_HOLD_MS = 1400;
+export const EXIT_TRANSITION_MS = 340;
+export const MIN_VISIBLE_DURATION_MS = MIN_RUNNING_DISPLAY_MS + COMPLETE_HOLD_MS;
+export const RENDERER_IDLE_DISPOSE_MS = 20000;
 
 export function normalizeVisualMode(mode, fallback = DEFAULT_VISUAL_MODE) {
   if (typeof mode === 'string') {

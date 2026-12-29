@@ -36,7 +36,8 @@ export default function ActionStageLiteFallback({
   statusLabel = '',
   compact = false,
   reducedMotion = false,
-  className = ''
+  className = '',
+  onDismiss = null
 }) {
   const { themeId } = useTheme();
   const profile = getTheme3DProfile(themeId);
@@ -220,6 +221,7 @@ export default function ActionStageLiteFallback({
         compact={compact}
         reducedMotion={reducedMotion}
         isLight={Boolean(profile.isLight)}
+        onDismiss={onDismiss}
       />
     </div>
   );

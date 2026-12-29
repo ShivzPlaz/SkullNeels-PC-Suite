@@ -282,7 +282,8 @@ test('Stage 8.5 / Phase 2: ActionStage3D uses WebGPURenderer, ACESFilmicToneMapp
 
   // Lazy mounting host
   const host = readText('src/components/ActionStageHost.jsx');
-  assert.match(host, /lazy\(\(\)\s*=>\s*import\(['"]\.\/ActionStage3D['"]\)\)/);
+  assert.match(host, /lazy\(/);
+  assert.match(host, /import\(['"]\.\/ActionStage3D['"]\)/);
   assert.match(host, /SETTLE_DURATION_MS/);
   assert.match(host, /visualSleep/);
   assert.match(host, /reduced_motion/);
@@ -347,7 +348,7 @@ test('Stage 8.5 / Phase 2: 2-layer Icon3D and ActionStageHost wiring across UI, 
 
   // Persistence in tray.js
   assert.equal(trayMod.DEFAULT_SETTINGS.visualMode, 'full_3d');
-  assert.equal(trayMod.DEFAULT_SETTINGS.hibernateWindowInTray, false);
+  assert.equal(trayMod.DEFAULT_SETTINGS.hibernateWindowInTray, true);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-stage85-tray-'));
   try {
@@ -365,7 +366,7 @@ test('Stage 8.5 / Phase 2: 2-layer Icon3D and ActionStageHost wiring across UI, 
 
     const normalizedBad = trayMod.normalizeSettingsObject({ visualMode: 'invalid_mode', hibernateWindowInTray: 'yes' });
     assert.equal(normalizedBad.visualMode, 'full_3d');
-    assert.equal(normalizedBad.hibernateWindowInTray, false);
+    assert.equal(normalizedBad.hibernateWindowInTray, true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

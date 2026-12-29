@@ -14,9 +14,6 @@ const {
   compareSemver,
   isAllowedReleaseUrl,
   parseSha256Sums,
-  cleanBulletText,
-  extractCompareUrl,
-  isBareCompareLine,
   parseReleaseNotes
 } = require('./updater-utils');
 

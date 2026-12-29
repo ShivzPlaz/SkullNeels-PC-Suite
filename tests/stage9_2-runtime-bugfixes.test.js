@@ -110,8 +110,8 @@ test('Bug 2: DISM timeout >= 300000ms, error parser extracts Error 740/CBS/stdou
   });
   assert.equal(err740.success, false);
   assert.equal(err740.requiresAdmin, true);
-  assert.match(err740.error, /740|Administrator/i);
-  assert.doesNotMatch(err740.error, /Command failed:\s*dism\.exe/i);
+  assert.match(err740.error, /Administrator permission/i);
+  assert.doesNotMatch(err740.error, /Error 740|Command failed:\s*dism\.exe/i);
 
   // CBS / TrustedInstaller lock
   const errCbs = cleaner.parseDismError(
@@ -119,8 +119,8 @@ test('Bug 2: DISM timeout >= 300000ms, error parser extracts Error 740/CBS/stdou
     'Error: 0x800f081f\nThe servicing stack is busy with TrustedInstaller.',
     ''
   );
-  assert.match(errCbs.message, /CBS|TrustedInstaller|busy/i);
-  assert.doesNotMatch(errCbs.message, /Command failed:\s*dism\.exe/i);
+  assert.match(errCbs.message, /currently updating|using these files/i);
+  assert.doesNotMatch(errCbs.message, /CBS|TrustedInstaller|0x800f|Command failed:\s*dism\.exe/i);
 
   // Timeout
   const killedErr = new Error('Command failed: dism.exe');

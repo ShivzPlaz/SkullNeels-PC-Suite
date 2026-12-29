@@ -440,7 +440,7 @@ test('Stage 9.1: scripts/release.mjs --dry-run computes next SemVer without muta
 
     assert.equal(liveRes.nextVersion, '1.3.0');
     assert.equal(liveRes.tagName, 'v1.3.0');
-    assert.deepEqual(npmCalls, ['build:native', 'verify:ac', 'test', 'audit:all']);
+    assert.deepEqual(npmCalls, ['build:native', 'verify:ac', 'lint', 'typecheck', 'test', 'audit:all']);
     assert.ok(gitCalls.some(a => a[0] === 'commit' && a[2] === 'chore(release): v1.3.0'));
     assert.ok(gitCalls.some(a => a[0] === 'tag' && a[2] === 'v1.3.0'));
     assert.ok(gitCalls.some(a => a[0] === 'push' && a.includes('--follow-tags')));

@@ -642,7 +642,7 @@ test('HUD IPC Bridge E2E: telemetry HW| lines -> LiveHardwareMonitor -> overlay 
     { label: '4x', disp: 240, rend: 60, fg: 1, ftIn: 4.17, expectBadge: 'FG 4x', expectStatus: 'FG: 4x (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: 4, expectHwRend: 60 },
     { label: '5x', disp: 155, rend: 31, fg: 1, ftIn: 6.45, expectBadge: 'FG 5x', expectStatus: 'FG: 5x (2x–6x)', expectFt: '32.3 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '31 rendered FPS', expectActive: true, expectMult: 5, expectHwRend: 31 },
     { label: '6x', disp: 188, rend: 31, fg: 1, ftIn: 5.32, expectBadge: 'FG 6x', expectStatus: 'FG: 6x (2x–6x)', expectFt: '32.3 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '31 rendered FPS', expectActive: true, expectMult: 6, expectHwRend: 31 },
-    { label: 'dynamic', disp: 100, rend: 60, fg: 1, ftIn: 10.0, expectBadge: 'FG', expectStatus: 'FG: Active (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: null, expectHwRend: 60 },
+    { label: 'dynamic', disp: 100, rend: 60, fg: 1, ftIn: 10.0, expectBadge: 'FG ~1.7x', expectStatus: 'FG: ~1.7x (2x–6x)', expectFt: '16.7 ms', expectHero: 'ACTUAL DISPLAYED', expectRendText: '60 rendered FPS', expectActive: true, expectMult: null, expectHwRend: 60 },
     { label: 'native-1x', disp: 144, rend: 144, fg: 0, ftIn: 6.94, expectBadge: '', expectStatus: 'FG: Off · 1x Native', expectFt: '6.9 ms', expectHero: 'ACTUAL FPS', expectRendText: '144 rendered FPS', expectActive: false, expectMult: null, expectHwRend: 144 },
     { label: 'stale-placeholder', disp: 193, rend: -1.0, fg: 0, ftIn: 5.18, expectBadge: '', expectStatus: 'FG: Unavailable (stale helper)', expectFt: '5.2 ms', expectHero: 'ACTUAL FPS', expectRendText: '-- rendered FPS', expectActive: false, expectMult: null, expectHwRend: null }
   ];
@@ -1255,7 +1255,7 @@ test('HUD Smooth SVG Paths: cubic Bezier morphing, FG pulse state, rAF interpola
   const dSettled = sb.map.get('detSparkPath').getAttribute('d');
   const yMaxSettled = Number(sb.map.get('dYMax').textContent);
   assert.notEqual(dSettled, dMidEase, 'Curve must settle smoothly past intermediate frame');
-  assert.equal(yMaxSettled, 39, 'Y-axis ceiling must settle cleanly at Math.ceil(max(32, 1000/30) * 1.15)');
+  assert.equal(yMaxSettled, 42, 'Y-axis ceiling must settle cleanly at Math.ceil(P95 * 1.25)');
   assert.equal(pendingRafs.length, 0, 'rAF loop must stop once curve settles (0% idle CPU)');
 
   // Legacy polyline points remain accurate & hidden Important path stays untouched

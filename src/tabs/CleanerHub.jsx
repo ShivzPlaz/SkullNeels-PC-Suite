@@ -33,11 +33,11 @@ export default function CleanerHub({ onLog, isAdmin, onRestartAdmin, initialSubT
                 System Cleanup
               </h2>
               <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
-                PRECISION PURGE
+                SAFE CLEAN
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Unified lock-safe junk sweeper and deep Windows OS update/WinSxS cleaner. Browser Cache Purge now lives inside Browsers.
+              Safe junk cleaner for temporary files and old Windows update backups. Browser cleanup lives inside the Browsers tab.
             </p>
           </div>
         </div>

@@ -20,7 +20,7 @@ const TARGET_LABELS = {
 const ROUTE_LABELS = {
   driver_reinstall: 'Clean Driver Reinstall / Rollback',
   hardware_thermal_check: 'Hardware & Thermal Inspection',
-  os_repair_dism: 'Windows DISM / SFC System Repair',
+  os_repair_dism: 'Windows System File Repair',
   safe_monitor: 'Safe to Monitor Passively',
   disable_startup: 'Disable from Windows Startup',
   delay_or_keep: 'Keep Enabled or Delay Launch',

@@ -654,7 +654,7 @@ function registerExtendedIpcRoutes({
   ipcMain.handle('storage:analyzeDiskSpaceTree', ipcValidator.guard('storage:analyzeDiskSpaceTree', async (_e, rootPath, options) => {
     return await diskHealth.analyzeDiskSpaceTree(rootPath, options || {});
   }));
-  ipcMain.handle('storage:abortDiskTreeScan', () => diskHealth.abortDiskTreeScan());
+  ipcMain.handle('storage:abortDiskTreeScan', ipcValidator.safeHandler('storage:abortDiskTreeScan', () => diskHealth.abortDiskTreeScan()));
   ipcMain.handle('system:getBatteryHealth', ipcValidator.guard('system:getBatteryHealth', async (_e, forceRefresh) => {
     const res = await batteryHealth.getBatteryHealthReport({ forceRefresh: Boolean(forceRefresh) });
     if (res && res.hasBattery && (res.wearPercent !== null || res.healthPercent !== null)) {
@@ -681,13 +681,13 @@ function registerExtendedIpcRoutes({
   }));
 
   // Per-game profiles, live watcher, .exe picker, manual engage & post-game digests
-  ipcMain.handle('gaming:getGameProfiles', () => gameProfiles.loadGameProfiles(userDataPath));
+  ipcMain.handle('gaming:getGameProfiles', ipcValidator.safeHandler('gaming:getGameProfiles', () => gameProfiles.loadGameProfiles(userDataPath)));
   ipcMain.handle('gaming:saveGameProfiles', ipcValidator.guard('gaming:saveGameProfiles', (_e, profiles) => {
     const res = gameProfiles.saveGameProfiles(profiles, userDataPath);
     const status = gameProfileWatcher.notifyProfilesChanged?.(res.profiles);
     return { ...res, ...(status ? { status } : {}) };
   }));
-  ipcMain.handle('gaming:browseExe', async () => {
+  ipcMain.handle('gaming:browseExe', ipcValidator.safeHandler('gaming:browseExe', async () => {
     const { dialog } = require('electron');
     const pathMod = require('path');
     const win = getMainWindow?.();
@@ -712,28 +712,28 @@ function registerExtendedIpcRoutes({
       processName,
       suggestedName: gameProfiles.suggestGameNameFromExe(processName)
     };
-  });
-  ipcMain.handle('gaming:detectInstalledGames', async () => {
+  }));
+  ipcMain.handle('gaming:detectInstalledGames', ipcValidator.safeHandler('gaming:detectInstalledGames', async () => {
     return typeof gameProfiles.detectInstalledGamesAsync === 'function'
       ? await gameProfiles.detectInstalledGamesAsync()
       : gameProfiles.detectInstalledGames();
-  });
-  ipcMain.handle('gaming:listRunningProcesses', async () => await gameProfiles.listRunningUserProcesses());
-  ipcMain.handle('gaming:getGameWatcherStatus', () => gameProfileWatcher.getStatus());
+  }));
+  ipcMain.handle('gaming:listRunningProcesses', ipcValidator.safeHandler('gaming:listRunningProcesses', async () => await gameProfiles.listRunningUserProcesses()));
+  ipcMain.handle('gaming:getGameWatcherStatus', ipcValidator.safeHandler('gaming:getGameWatcherStatus', () => gameProfileWatcher.getStatus()));
   ipcMain.handle('gaming:configureGameWatcher', ipcValidator.guard('gaming:configureGameWatcher', (_e, patch) => {
     return gameProfileWatcher.configure(patch || {});
   }));
   ipcMain.handle('gaming:engageProfileNow', ipcValidator.guard('gaming:engageProfileNow', async (_e, profileId) => {
     return await gameProfileWatcher.engageProfileManually(profileId);
   }));
-  ipcMain.handle('gaming:disengageActiveProfile', async () => {
+  ipcMain.handle('gaming:disengageActiveProfile', ipcValidator.safeHandler('gaming:disengageActiveProfile', async () => {
     return await gameProfileWatcher.disengageActiveProfile('manual-end');
-  });
-  ipcMain.handle('gaming:getGameSessionDigests', () => gameProfileWatcher.getSessionDigests());
-  ipcMain.handle('gaming:clearGameSessionDigests', () => gameProfileWatcher.clearSessionDigests());
+  }));
+  ipcMain.handle('gaming:getGameSessionDigests', ipcValidator.safeHandler('gaming:getGameSessionDigests', () => gameProfileWatcher.getSessionDigests()));
+  ipcMain.handle('gaming:clearGameSessionDigests', ipcValidator.safeHandler('gaming:clearGameSessionDigests', () => gameProfileWatcher.clearSessionDigests()));
 
   // Frame-time & thermal analytics
-  ipcMain.handle('hardware:getFrameTimeSession', () => {
+  ipcMain.handle('hardware:getFrameTimeSession', ipcValidator.safeHandler('hardware:getFrameTimeSession', () => {
     try {
       return hardware.getFrameTimeSessionSummary();
     } catch (err) {
@@ -759,15 +759,15 @@ function registerExtendedIpcRoutes({
         error: err?.message || 'Frame-time session unavailable'
       };
     }
-  });
-  ipcMain.handle('hardware:resetFrameTimeSession', () => {
+  }));
+  ipcMain.handle('hardware:resetFrameTimeSession', ipcValidator.safeHandler('hardware:resetFrameTimeSession', () => {
     try {
       return hardware.resetFrameTimeSession();
     } catch (err) {
       return { reset: false, error: err?.message || 'Failed to reset frame-time session' };
     }
-  });
-  ipcMain.handle('hardware:exportFrameTimeCsv', () => {
+  }));
+  ipcMain.handle('hardware:exportFrameTimeCsv', ipcValidator.safeHandler('hardware:exportFrameTimeCsv', () => {
     try {
       const csv = hardware.exportFrameTimeCsv();
       if (csv) {
@@ -777,13 +777,13 @@ function registerExtendedIpcRoutes({
     } catch (err) {
       return { success: false, csv: '', error: err?.message || 'Failed to export frame-time CSV' };
     }
-  });
+  }));
 
   // Network route diagnostics, Health Wizard, Profile Backup, Extensions, NextDNS Auto-Refresh
   ipcMain.handle('network:runRouteDiagnostics', ipcValidator.guard('network:runRouteDiagnostics', async (_e, targetHost, maxHops) => {
     return await network.runRouteDiagnostics(targetHost || '1.1.1.1', maxHops || 12);
   }));
-  ipcMain.handle('system:getHealthWizardPlan', async () => {
+  ipcMain.handle('system:getHealthWizardPlan', ipcValidator.safeHandler('system:getHealthWizardPlan', async () => {
     const [sysStats, drives, startups, smart, crashes, rp, adapters] = await Promise.all([
       systemInfo.getSystemStats().catch(() => ({})),
       optimizer.getDriveSpace().catch(() => []),
@@ -811,7 +811,7 @@ function registerExtendedIpcRoutes({
       hasRecentRestorePoint: Array.isArray(rp?.points) && rp.points.length > 0,
       maintenanceState
     });
-  });
+  }));
 
   ipcMain.handle('system:applyHealthFix', ipcValidator.guard('system:applyHealthFix', async (_e, actionKind) => {
     try {
@@ -915,8 +915,8 @@ function registerExtendedIpcRoutes({
   ipcMain.handle('profile:importSuiteProfile', ipcValidator.guard('profile:importSuiteProfile', (_e, payload) => {
     return profileBackup.importSuiteProfile(payload, userDataPath);
   }));
-  ipcMain.handle('tools:auditBrowserExtensions', () => extensionsAudit.auditBrowserExtensions());
-  ipcMain.handle('dns:getLinkedIpAutoRefresh', () => linkedIpRefresher.getStatus());
+  ipcMain.handle('tools:auditBrowserExtensions', ipcValidator.safeHandler('tools:auditBrowserExtensions', () => extensionsAudit.auditBrowserExtensions()));
+  ipcMain.handle('dns:getLinkedIpAutoRefresh', ipcValidator.safeHandler('dns:getLinkedIpAutoRefresh', () => linkedIpRefresher.getStatus()));
   ipcMain.handle('dns:setLinkedIpAutoRefresh', ipcValidator.guard('dns:setLinkedIpAutoRefresh', (_e, mins) => {
     return linkedIpRefresher.configure(mins);
   }));

@@ -100,43 +100,43 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
   const handleAnalyzeDismStore = async () => {
     if (isAnalyzingDism) return;
     onLog?.({
-      title: 'Analyzing WinSxS Component Store',
+      title: 'Checking Old Windows Update Files',
       type: 'info',
-      message: 'Running DISM /Online /Cleanup-Image /AnalyzeComponentStore (continues in floating widget if you switch tabs)...'
+      message: 'Scanning old update backups safely (keeps running in the floating widget if you switch tabs)...'
     });
     const res = await runBackgroundTask({
       id: 'dism-analyze-winsxs',
-      title: 'WinSxS DISM Analysis',
-      currentName: 'Running /AnalyzeComponentStore...',
+      title: 'Windows Update Backup Check',
+      currentName: 'Checking old update backups...',
       run: async () => {
         const out = await window.electronAPI?.analyzeDismStore?.();
         if (out && typeof out === 'object') return out;
         return {
           success: false,
           requiresAdmin: !isAdmin,
-          error: 'DISM Component Store analyzer returned an empty response. Try running as Administrator.'
+          error: 'Could not check old Windows update files right now. Try running as Administrator.'
         };
       },
       onSuccessToast: (r) => r?.success
         ? {
-            title: 'WinSxS Store Analyzed',
+            title: 'Update Backups Checked',
             type: 'success',
-            message: `Actual Size: ${r.actualSize || 'N/A'} • Reclaimable: ${formatBytes(r.estimatedReclaimableBytes || 0)}`
+            message: `Total Size: ${r.actualSize || 'N/A'} • Estimated to Free: ${formatBytes(r.estimatedReclaimableBytes || 0)}`
           }
         : {
-            title: 'DISM Store Notice',
+            title: 'Update Backup Check Notice',
             type: 'warning',
-            message: r?.error || 'Administrator rights required to run DISM /AnalyzeComponentStore.'
+            message: r?.error || 'Administrator permission is needed to check old Windows update files.'
           }
     });
     if (res && typeof res === 'object' && mountedRef.current) {
       setDismStore(res);
       onLog?.({
-        title: res.success ? 'WinSxS Store Analyzed' : 'DISM Store Notice',
+        title: res.success ? 'Update Backups Checked' : 'Update Backup Check Notice',
         type: res.success ? 'success' : 'warning',
         message: res.success
-          ? `Actual Size: ${res.actualSize || 'N/A'} • Shared (Not Reclaimable): ${res.sharedWithWindows || 'N/A'} • Reclaimable: ${formatBytes(res.estimatedReclaimableBytes || 0)}`
-          : (res.error || 'Administrator rights required to run DISM /AnalyzeComponentStore.')
+          ? `Total Size: ${res.actualSize || 'N/A'} • Shared (Needed by Windows): ${res.sharedWithWindows || 'N/A'} • Estimated to Free: ${formatBytes(res.estimatedReclaimableBytes || 0)}`
+          : (res.error || 'Administrator permission is needed to check old Windows update files.')
       });
     }
   };
@@ -340,8 +340,8 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
       {/* Auto-Populated Safety Checkpoint Modal */}
       <SafetyCheckpointModal
         isOpen={isSafetyModalOpen}
-        actionName="Windows System & DISM Store Cleanup"
-        actionDescription="This operation purges Windows Component Store (WinSxS) packages and system update caches. A restore point ensures you can roll back your system state at any time."
+        actionName="Windows System Cleanup"
+        actionDescription="This removes old Windows update backups and system update caches. Creating a restore point first lets you roll back if needed."
         isCreating={isCreatingCheckpoint}
         onConfirmWithCheckpoint={handleConfirmWithCheckpoint}
         onProceedWithout={() => {
@@ -355,7 +355,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
       <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${embedded ? '' : 'border-b border-[#1b2230] pb-4'}`}>
         {embedded ? (
           <div className="text-xs text-slate-400">
-            Deep OS cleaning: Windows Update cache, Delivery Optimization, Prefetch, Event logs, and DISM store.
+            Deep cleanup for Windows Update caches, saved update files, startup cache, event logs, and old update backups.
           </div>
         ) : (
         <div>
@@ -364,14 +364,14 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
             <div>
               <div className="flex items-center space-x-2">
                 <h2 className="text-base font-extrabold text-white tracking-wider uppercase font-sans">
-                  Windows System Engine Clean
+                  Windows System Clean
                 </h2>
                 <span className="chrono-badge bg-[rgba(var(--th-accent-rgb),0.15)] text-[var(--accent-text)] border border-[rgba(var(--th-accent-rgb),0.4)] font-mono rounded-full">
-                  KERNEL OS
+                  SYSTEM
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Deep OS cleaning: Windows Update cache, Delivery Optimization, Prefetch, Event logs, and DISM store.
+                Deep cleanup for Windows Update caches, saved update files, startup cache, event logs, and old update backups.
               </p>
             </div>
           </div>
@@ -412,13 +412,13 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
       {/* Tab Clarity Banner */}
       <SafetyTierBadge
         variant="banner"
-        title="Windows System & WinSxS Safety Guide"
+        title="Windows System Safety Guide"
         safety={{
           tier: 'optional',
-          plainSummary: 'Windows Update Cache and Delivery Optimization are Safe & Recommended (pending update locks are checked automatically). Prefetch (auto-managed on SSDs) and Event Logs (clears crash audit trail) remain unchecked by default. Default WinSxS runs /StartComponentCleanup only; /ResetBase is separated as opt-in Advanced.',
-          expectedImpact: 'Reclaims gigabytes of superseded update installers while protecting rollback & troubleshooting history.',
-          sideEffects: 'Always keep Prefetch & Event Logs unchecked unless you specifically intend to purge them.',
-          nativeMethod: 'DISM /StartComponentCleanup, SoftwareDistribution lock inspection & user-mode OS target cleanup.',
+          plainSummary: 'Windows Update Cache and Delivery Optimization are safe to clean (we automatically skip them if Windows is updating). Prefetch and Event Logs stay unchecked unless you want to clear them. Standard backup cleanup keeps recent updates removable; permanent deep cleanup is separate and opt-in.',
+          expectedImpact: 'Frees old update leftovers and system cache safely without affecting your apps or personal files.',
+          sideEffects: 'Always keep Prefetch & Event Logs unchecked unless you specifically want to clear them.',
+          nativeMethod: 'Uses built-in Windows cleanup tools and checks for active updates first.',
           chips: []
         }}
         onLog={onLog}
@@ -433,7 +433,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-xs font-extrabold text-white uppercase tracking-wider font-sans">
-                  WinSxS Component Store Breakdown
+                  Old Windows Update Backups
                 </h3>
                 {dismStore?.success && (
                   <span
@@ -463,7 +463,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
             className="px-3.5 py-2 rounded-xl chrono-btn-subtle text-xs font-mono font-bold text-slate-200 transition cursor-pointer flex items-center space-x-1.5 shrink-0 disabled:opacity-50"
           >
             {isAnalyzingDism ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-text)]" /> : <RefreshCw className="w-3.5 h-3.5" />}
-            <span>{isAnalyzingDism ? 'ANALYZING WINSXS...' : dismStore ? 'REFRESH DISM STORE' : 'ANALYZE WINSXS STORE'}</span>
+            <span>{isAnalyzingDism ? 'CHECKING...' : dismStore ? 'CHECK AGAIN' : 'CHECK BACKUPS'}</span>
           </button>
         </div>
 
@@ -471,7 +471,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
           <div className="chrono-well rounded-xl p-4 text-xs text-slate-400 flex items-center gap-2.5">
             <Info className="w-4 h-4 text-cyan-400 shrink-0" />
             <span>
-              Click <strong>ANALYZE WINSXS STORE</strong> to inspect all 7 Microsoft DISM component store metrics before deciding whether WinSxS cleanup is actually recommended.
+              Click <strong>CHECK BACKUPS</strong> to see how much old Windows update space is actually safe to remove before cleaning.
             </span>
           </div>
         ) : !dismStore.success ? (
@@ -479,9 +479,9 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <div className="font-bold">
-                {dismStore.requiresAdmin ? 'Administrator Privileges Required' : 'DISM Component Store Analysis Failed'}
+                {dismStore.requiresAdmin ? 'Administrator Permission Needed' : 'Could Not Check Update Backups'}
               </div>
-              <div className="text-slate-300 mt-0.5">{dismStore.error || 'Run SkullNeel’s PC Suite as Administrator to query DISM /AnalyzeComponentStore.'}</div>
+              <div className="text-slate-300 mt-0.5">{dismStore.error || 'Run as Administrator to check old Windows update backups.'}</div>
             </div>
           </div>
         ) : (
@@ -544,7 +544,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
           />
           <div className="space-y-0.5">
             <div className="text-slate-400">RECOVERABLE STORE: <strong className="text-[var(--accent-text)] font-bold">{formatBytes(totalCalculatedBytes)}</strong></div>
-            <div className="text-[11px] text-slate-400">DISM, Update Cache &amp; Prefetch</div>
+            <div className="text-[11px] text-slate-400">Update backups, Update Cache &amp; Prefetch</div>
           </div>
         </div>
 

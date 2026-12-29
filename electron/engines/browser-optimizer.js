@@ -1150,7 +1150,7 @@ async function setBrowserOptimizationToggle(browserId, itemId, value, options = 
   });
 }
 
-async function fixBrowserFaults(browserId, faultIds = [], options = {}) {
+async function fixBrowserFaults(browserId, faultIds = [], _options = {}) {
   return await withBrowserLock(browserId, async () => {
     const browsers = resolveInstalledBrowsers();
     const browser = browsers.find((b) => b.id === browserId);
@@ -1329,7 +1329,7 @@ async function relaunchBrowser(browserId) {
   }
 }
 
-async function revertManagedLedgerEntry(entry, options = {}) {
+async function revertManagedLedgerEntry(entry, _options = {}) {
   const orig = entry?.originalState || {};
   if (entry?.kind === 'browser_policy' && orig.policyRoot && orig.policyKey) {
     const res = await writeHkcuDword(orig.policyRoot, orig.policyKey, orig.value ?? null);

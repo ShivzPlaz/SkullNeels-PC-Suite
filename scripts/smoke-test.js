@@ -814,6 +814,33 @@ async function runSmokeTest() {
     await ensureSettingsOpen(false);
     await clickNavTab('Overview');
 
+    // Install MutationObserver BEFORE clicking TRIM to catch any double-animation (css-lite flash before 3D)
+    await evalRenderer(() => {
+      window.__snStageSequence = [];
+      window.__snStageCanvasSizes = [];
+      window.__snStageObs?.disconnect?.();
+      const record = () => {
+        const nodes = document.querySelectorAll('[data-stage-type="ram_trim"]');
+        for (const el of nodes) {
+          const b = el.getAttribute('data-stage-backend') || 'unknown';
+          const c = el.querySelector('canvas');
+          const key = `${b}:${c ? 'canvas' : 'nocanvas'}`;
+          if (window.__snStageSequence[window.__snStageSequence.length - 1] !== key) {
+            window.__snStageSequence.push(key);
+          }
+          if (c) {
+            const dim = `${c.width}x${c.height}`;
+            if (window.__snStageCanvasSizes[window.__snStageCanvasSizes.length - 1] !== dim) {
+              window.__snStageCanvasSizes.push(dim);
+            }
+          }
+        }
+      };
+      record();
+      window.__snStageObs = new MutationObserver(record);
+      window.__snStageObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-stage-backend', 'class', 'width', 'height'] });
+    });
+
     // Exercise ActionStage3D mount + dispose cycle via safe user-mode RAM TRIM on Overview
     const trimClicked = await evalRenderer(() => {
       const btns = Array.from(document.querySelectorAll('main button'));
@@ -855,6 +882,17 @@ async function runSmokeTest() {
       });
     assertOk(Boolean(mountedStageInfo), 'ActionStage3D did not mount on RAM TRIM');
     const mountedStageBackend = `${mountedStageInfo.backend}${mountedStageInfo.hasCanvas ? '+canvas' : ''}`;
+    const stageTelemetry = await evalRenderer(() => {
+      window.__snStageObs?.disconnect?.();
+      return {
+        seq: Array.isArray(window.__snStageSequence) ? window.__snStageSequence : [],
+        sizes: Array.isArray(window.__snStageCanvasSizes) ? window.__snStageCanvasSizes : []
+      };
+    });
+    const stageSeq = stageTelemetry.seq;
+    const sawCssLiteBefore3D = stageSeq.some((s) => s.startsWith('css-lite')) && stageSeq.some((s) => !s.startsWith('css-lite'));
+    assertOk(!sawCssLiteBefore3D, `Double-animation detected! Stage sequence showed css-lite before 3D: ${JSON.stringify(stageSeq)}`);
+    assertOk(stageTelemetry.sizes.length <= 2, `WebGPU canvas resize thrashing detected during transition: ${JSON.stringify(stageTelemetry.sizes)}`);
 
     await waitFor(async () => {
       return await evalRenderer(() => document.querySelectorAll('[data-stage-type]').length === 0);

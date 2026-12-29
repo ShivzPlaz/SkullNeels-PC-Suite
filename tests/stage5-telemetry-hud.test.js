@@ -337,7 +337,7 @@ test('Stage 5: Granular HUD metric normalization, settings persistence, and all-
     assert.equal(updated.netHudMetrics.download, true);
     assert.equal(updated.statsHudCorner, 'bottom-right');
     assert.equal(updated.netHudCorner, 'bottom-left');
-    assert.equal(updated.hudOpacity, 0.4);
+    assert.equal(updated.hudOpacity, 0.2);
     assert.equal(updated.hudToggleHotkey, 'Alt+Shift+P');
     assert.equal(updated.enablePerAppBandwidth, true);
 
@@ -450,7 +450,8 @@ test('Stage 5: 4-corner computeHudPosition across 1080p, 1440p, and 4K displays'
 
 test('Stage 5: Opacity/hotkey validation, xlarge->medium shrink fix (remeasure: true), and clean DI architecture', () => {
   // 1. Opacity clamping
-  assert.equal(hudLayout.normalizeHudOpacity(0.1), 0.4);
+  assert.equal(hudLayout.normalizeHudOpacity(-0.2), 0.0);
+  assert.equal(hudLayout.normalizeHudOpacity(0.1), 0.1);
   assert.equal(hudLayout.normalizeHudOpacity(0.4), 0.4);
   assert.equal(hudLayout.normalizeHudOpacity(0.75), 0.75);
   assert.equal(hudLayout.normalizeHudOpacity(1.5), 1.0);

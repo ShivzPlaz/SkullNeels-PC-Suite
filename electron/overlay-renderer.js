@@ -1,7 +1,9 @@
 (function () {
   var MAX_SAMPLES = 40;
+  var MAX_60S_WINDOW_MS = 60000;
   var FG_MULT_CANDIDATES = [2, 3, 4, 5, 6];
   var _ftSamples = [];
+  var _ftTimedSamples = [];
   var _mode = 'compact';
   var _scale = 1.0;
 
@@ -231,11 +233,7 @@
         lastY: yBase
       };
     }
-    var maxVal = 16.6;
-    for (var i = 0; i < len; i++) {
-      if (samples[i] > maxVal) maxVal = samples[i];
-    }
-    var ceiling = Math.max(16, Math.ceil(maxVal * 1.15));
+    var ceiling = computeSampleCeiling(samples);
     var invCeil = 1 / ceiling;
     var usableH = h - 6;
     var usableW = Math.max(10, w - 6);
@@ -266,11 +264,29 @@
   }
 
   function computeSampleCeiling(samples) {
-    var maxVal = 16.6;
-    for (var i = 0; i < samples.length; i++) {
-      if (samples[i] > maxVal) maxVal = samples[i];
+    if (!Array.isArray(samples) || samples.length === 0) return 16;
+    var sorted = samples.slice().sort(function (a, b) { return a - b; });
+    var p95Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
+    var p95Val = Math.max(16.6, sorted[p95Idx] || 16.6);
+    return Math.max(16, Math.ceil(p95Val * 1.25));
+  }
+
+  function countFrameSpikes(timedSamples) {
+    if (!Array.isArray(timedSamples) || timedSamples.length < 4) return 0;
+    var vals = [];
+    for (var i = 0; i < timedSamples.length; i++) {
+      var v = timedSamples[i] && timedSamples[i].ms;
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) vals.push(v);
     }
-    return Math.max(16, Math.ceil(maxVal * 1.15));
+    if (vals.length < 4) return 0;
+    vals.sort(function (a, b) { return a - b; });
+    var median = vals[Math.floor(vals.length / 2)] || 16.6;
+    var threshold = Math.max(28, median * 1.75);
+    var count = 0;
+    for (var j = 0; j < vals.length; j++) {
+      if (vals[j] > threshold) count++;
+    }
+    return count;
   }
 
   function resolveFgFlowMeta(badge) {
@@ -460,6 +476,9 @@
         setText('dYMax', yMaxDisp);
         setText('dYMid', Math.round(yMaxDisp / 2));
       }
+    } else {
+      // Never continue animating hidden sparklines when switched to compact mode
+      activeMoving = false;
     }
     if (activeMoving && canAnimatePaths()) {
       _pathAnimRaf = -1;
@@ -667,6 +686,9 @@
       _ftSamples.length = 0;
       _graphVer++;
     }
+    if (_ftTimedSamples.length > 0) {
+      _ftTimedSamples.length = 0;
+    }
   }
 
   function updatePayload(payload) {
@@ -791,8 +813,14 @@
       resetGraphSamples();
     }
     if (ftVal !== null) {
-      _ftSamples.push(ftVal < 1 ? 1 : (ftVal > 200 ? 200 : ftVal));
+      var clampedFt = ftVal < 1 ? 1 : (ftVal > 200 ? 200 : ftVal);
+      _ftSamples.push(clampedFt);
       if (_ftSamples.length > MAX_SAMPLES) _ftSamples.shift();
+      var sampleTs = Date.now();
+      _ftTimedSamples.push({ ts: sampleTs, ms: clampedFt });
+      while (_ftTimedSamples.length > 0 && (sampleTs - _ftTimedSamples[0].ts) > MAX_60S_WINDOW_MS) {
+        _ftTimedSamples.shift();
+      }
       _graphVer++;
     }
 
@@ -925,8 +953,21 @@
     var low01Raw = Number(stats.fps01Low);
     var low01 = (hasFps && low01Raw > 0 && Number.isFinite(low01Raw)) ? Math.round(low01Raw) : null;
     var longestRaw = Number(payload.longestFrameMs);
+    var nowMs = Date.now();
+    while (_ftTimedSamples.length > 0 && (nowMs - _ftTimedSamples[0].ts) > MAX_60S_WINDOW_MS) {
+      _ftTimedSamples.shift();
+    }
+    var rollingMax60s = null;
+    for (var fi = 0; fi < _ftTimedSamples.length; fi++) {
+      if (rollingMax60s === null || _ftTimedSamples[fi].ms > rollingMax60s) {
+        rollingMax60s = _ftTimedSamples[fi].ms;
+      }
+    }
+    var payloadLongest = (longestRaw > 0 && Number.isFinite(longestRaw)) ? longestRaw : null;
     var longest = hasFps
-      ? ((longestRaw > 0 && Number.isFinite(longestRaw)) ? longestRaw : (ftVal !== null ? ftVal : null))
+      ? (payloadLongest !== null && rollingMax60s !== null
+          ? Math.max(payloadLongest, rollingMax60s)
+          : (payloadLongest !== null ? payloadLongest : (rollingMax60s !== null ? rollingMax60s : ftVal)))
       : null;
     var osCpuRaw = Number(stats.osCpuUsage);
     var hasSeparateOsCpu = (stats.osCpuUsage !== null && stats.osCpuUsage !== undefined && Number.isFinite(osCpuRaw));
@@ -967,6 +1008,11 @@
     setColor('d01Low', fpsColor(low01));
     setText('dLongest', longest !== null ? (longest.toFixed(1) + ' ms') : '-- ms');
     setColor('dLongest', ftColor(longest));
+    var spikeCount = countFrameSpikes(_ftTimedSamples);
+    var dLongestEl = $('dLongest');
+    if (dLongestEl) {
+      setAttr(dLongestEl, 'dLongest', 'data-spikes', spikeCount > 0 ? String(spikeCount) : '0');
+    }
     if (_detGraphVer !== _graphVer || _lastDetStroke !== gColors.stroke) {
       _detGraphVer = _graphVer;
       _lastDetStroke = gColors.stroke;

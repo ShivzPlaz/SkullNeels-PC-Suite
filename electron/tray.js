@@ -16,10 +16,8 @@ const scheduler = require('./engines/scheduler');
 const universalSuite = require('./engines/universal-suite');
 const {
   VALID_HUD_CORNERS,
-  VALID_HUD_LAYOUTS,
   DEFAULT_STATS_HUD_LAYOUT,
   DEFAULT_HUD_OPACITY,
-  DEFAULT_HUD_TOGGLE_HOTKEY,
   DEFAULT_STATS_HUD_METRICS,
   DEFAULT_NET_HUD_METRICS,
   normalizeHudCorner,
@@ -89,7 +87,7 @@ const DEFAULT_SETTINGS = {
   theme: 'forged-carbon',
   visualMode: 'full_3d',
   themeMotionMode: 'animated',
-  hibernateWindowInTray: false,
+  hibernateWindowInTray: true,
   autoCheckUpdatesWeekly: true,
   lastUpdateCheckAt: '',
   lastNotifiedVersion: '',
@@ -108,27 +106,6 @@ const CORNER_LABELS = {
   'bottom-center': 'Bottom-Center',
   'bottom-right': 'Bottom-Right'
 };
-
-const LAYOUT_LABELS = {
-  horizontal: 'Horizontal Ribbon',
-  vertical: 'Vertical Stack',
-  'side-stack': 'Option C: Side-Edge Stack'
-};
-
-const STATS_METRIC_LABELS = [
-  ['fps', 'FPS'],
-  ['fps1Low', '1% Low FPS'],
-  ['fps01Low', '0.1% Low FPS'],
-  ['frameTimeMs', 'Frame Time (ms)'],
-  ['sparkline', 'Frame-Time Sparkline'],
-  ['cpuUsage', 'CPU Usage (%)'],
-  ['cpuTemp', 'CPU Temp (°C)'],
-  ['gpuUsage', 'GPU Usage (%)'],
-  ['gpuTemp', 'GPU Temp (°C)'],
-  ['ram', 'RAM Usage (%)'],
-  ['gameProfile', 'Active Game Profile Badge'],
-  ['microBars', 'CPU/GPU/RAM Micro-Bars']
-];
 
 const NET_METRIC_LABELS = [
   ['download', 'Download Speed (↓)'],
@@ -743,7 +720,6 @@ function createTrayManager({
   showMainWindow,
   onRequestQuit,
   onSyncBackgroundMonitors,
-  onToggleStatsOverlay,
   onUpdateStatsOverlay,
   onUpdateHudHotkey,
   getAppVersion,
