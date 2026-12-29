@@ -2,6 +2,27 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.9",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.7.9 — 15-Item Polish, Fluid Transitions & Audit Release",
+      "changes": [
+        "Plain-English cleanup progress & locked-file explanations across General Clean and diagnostics with zero internal codes or registry jargon.",
+        "Smooth fluid 3D Action Stage transitions: monotonic progress glide (no premature stall at ~96%), GPU scaleX hairline bar with active glow, badge/dot color transitions, Frame 0 theme colors, and KB display for small cleanups under 100 KB.",
+        "Dual-bar AppStore floating progress widget (Download + Installing with indeterminate pulse) with IPC allowlist forwarding, dynamic 122px/152px resize, and accurate install-stage completion gating.",
+        "Browser Optimizer improvements: active Safe Balanced / Pro mode detection, expanded Chromium/Brave shader & Service Worker cache paths, and parent/child deduplication to eliminate double-counted cache sizes.",
+        "Separated Windows System Restore Points and Suite Config Ledger into dedicated tabs, added inline Game Profile editing with safe delete-while-editing reset, revamped idle Frame Pacing reticle, and expanded Smart Automation starter templates to 11.",
+        "LAN scanner NetBIOS classification & fallback device naming for all entries, Speedtest 8-stream trimmed-mean/P90 accuracy fix, and Automation Rules opt-in allowWhileGaming parity with honest skipped-trim reporting."
+      ],
+      "fixes": [
+        "Fixed background progress widget getting stuck by adding monotonic heartbeat, timeout handling, and finishWidgetTimerRef cancellation for back-to-back tasks.",
+        "Fixed ActionStage3D Frame 0 default color flash and reset reveal state on visualSleep/reduced_motion.",
+        "Fixed AppStore dual-bar widget marking Installing as 100% when Download completed.",
+        "Fixed Chromium Cache/Code Cache double-counting in Browser Optimizer scans.",
+        "Fixed Speedtest computeStreamStats discarding trimmed mean when burst spikes inflated raw average.",
+        "Fixed Automation Rules failing to pass allowWhileGaming to RAM/browser trim actions and misreporting skipped trims."
+      ]
+    },
+    {
       "version": "2.7.8",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.7.8 — Maintenance & Feature Release",
