@@ -60,8 +60,9 @@ export default function RideTransitionHost({ standalone = false }) {
       body.style.overflow = 'hidden';
       body.style.margin = '0';
 
-      const unsub = window.electronAPI?.onRideTransition?.((payload) => {
-        if (!payload || !payload.mode) return;
+      let disposed = false;
+      const applyPayload = (payload) => {
+        if (disposed || !payload || !payload.mode) return;
         const mode = payload.mode === 'exit' ? 'exit' : 'launch';
         const phase = payload.phase === 'complete' ? 'complete' : 'active';
         const runSeq = Number(payload.runSeq) || Date.now();
@@ -88,9 +89,14 @@ export default function RideTransitionHost({ standalone = false }) {
           }
           return { mode, phase, runSeq, progress };
         });
-      });
+      };
+
+      const unsub = window.electronAPI?.onRideTransition?.(applyPayload);
+      // Pull any payload already queued before React mounted (eliminates did-finish-load race)
+      window.electronAPI?.getPendingRideTransition?.().then(applyPayload).catch(() => {});
 
       return () => {
+        disposed = true;
         clearTimers();
         try { unsub?.(); } catch {}
       };

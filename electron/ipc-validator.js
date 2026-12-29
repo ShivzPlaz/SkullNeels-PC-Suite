@@ -2021,6 +2021,7 @@ const CHANNEL_VALIDATORS = {
     if (r.value !== 'launch' && r.value !== 'exit') return fail('mode must be launch or exit.');
     return ok([r.value]);
   },
+  'ride:getPending': () => ok([]),
   'ride:finished': () => ok([]),
   'automation:getState': () => ok([]),
   'automation:configure': (args) => {

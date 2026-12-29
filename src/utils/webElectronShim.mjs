@@ -3383,6 +3383,7 @@ export function createWebElectronAPI() {
       }
       return { success: true, mode: m };
     },
+    getPendingRideTransition: async () => null,
     notifyRideFinished: async () => ({ ok: true }),
     onRideTransition: () => () => {},
     runLaunchpad: async (opts = {}) => {

@@ -366,6 +366,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   revertLaunchpadAll: (reason) => ipcRenderer.invoke('launchpad:revertAll', reason),
   onLaunchpadProgress: (callback) => subscribeChannel('launchpad:progress', callback),
   previewRideTransition: (mode) => ipcRenderer.invoke('ride:preview', mode),
+  getPendingRideTransition: () => ipcRenderer.invoke('ride:getPending'),
   notifyRideFinished: () => ipcRenderer.invoke('ride:finished'),
   onRideTransition: (callback) => subscribeChannel('gaming:rideTransition', callback),
 

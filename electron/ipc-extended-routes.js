@@ -1194,6 +1194,9 @@ function registerExtendedIpcRoutes({
     triggerRide(mode === 'exit' ? 'exit' : 'launch', 'active', 2600);
     return { success: true, mode: mode === 'exit' ? 'exit' : 'launch' };
   }));
+  ipcMain.handle('ride:getPending', ipcValidator.guard('ride:getPending', () => {
+    return rideOverlay.getPending();
+  }));
   ipcMain.handle('ride:finished', ipcValidator.guard('ride:finished', () => {
     clearRideFallback();
     rideOverlay.handleFinished();

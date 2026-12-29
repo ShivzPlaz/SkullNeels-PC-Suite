@@ -319,3 +319,39 @@ test('Ride Performance Governor, Cancellation Token & Unified Magma Trail Contra
   assert.match(overlay, /switchToCanvas2DFallback/);
 });
 
+test('Ride Overlay Load Target & Pending Pull Handshake: never passes file:// URI to loadFile() and prevents did-finish-load race', () => {
+  const { resolveOverlayLoadTarget } = require('../electron/ride-overlay.js');
+  const fallback = 'C:\\Program Files\\SkullNeel\'s PC Suite\\resources\\app.asar\\dist\\index.html';
+
+  // Packaged Windows file:// URI with spaces/apostrophe must use loadFile() with real filesystem path
+  const fromFileUrl = resolveOverlayLoadTarget(
+    'file:///C:/Program%20Files/SkullNeel\'s%20PC%20Suite/resources/app.asar/dist/index.html',
+    fallback
+  );
+  assert.deepEqual(fromFileUrl, { kind: 'file', value: fallback, query: { rideOverlay: '1' } });
+
+  // Empty URL falls back to real filesystem path via loadFile()
+  const fromEmpty = resolveOverlayLoadTarget('', fallback);
+  assert.deepEqual(fromEmpty, { kind: 'file', value: fallback, query: { rideOverlay: '1' } });
+
+  // Vite dev server http(s) URL uses loadURL() with rideOverlay=1 query param
+  const fromDev = resolveOverlayLoadTarget('http://localhost:5173', fallback);
+  assert.equal(fromDev.kind, 'url');
+  assert.match(fromDev.value, /^http:\/\/localhost:5173\/\?rideOverlay=1$/);
+
+  const fromDevWithQuery = resolveOverlayLoadTarget('http://localhost:5173/?tab=gaming', fallback);
+  assert.equal(fromDevWithQuery.kind, 'url');
+  assert.equal(fromDevWithQuery.value, 'http://localhost:5173/?tab=gaming&rideOverlay=1');
+
+  // Direct local filesystem path stays loadFile()
+  const fromPath = resolveOverlayLoadTarget('D:\\app\\dist\\index.html', fallback);
+  assert.deepEqual(fromPath, { kind: 'file', value: 'D:\\app\\dist\\index.html', query: { rideOverlay: '1' } });
+
+  // Pull handshake wiring prevents missed initial gaming:rideTransition payload
+  assert.match(readText('electron/ride-overlay.js'), /getPending/);
+  assert.match(readText('electron/ipc-extended-routes.js'), /'ride:getPending'/);
+  assert.match(readText('electron/ipc-validator.js'), /'ride:getPending'/);
+  assert.match(readText('electron/preload.js'), /getPendingRideTransition/);
+  assert.match(readText('src/components/gaming/RideTransitionHost.jsx'), /getPendingRideTransition/);
+});
+

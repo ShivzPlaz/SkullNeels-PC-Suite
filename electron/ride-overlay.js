@@ -24,6 +24,27 @@ function computeOverlayBounds(workArea) {
   };
 }
 
+function resolveOverlayLoadTarget(baseUrl, fallbackHtmlPath) {
+  const raw = String(baseUrl || '').trim();
+  if (raw.startsWith('http://') || raw.startsWith('https://')) {
+    try {
+      const u = new URL(raw);
+      u.searchParams.set('rideOverlay', '1');
+      return { kind: 'url', value: u.toString() };
+    } catch {
+      const sep = raw.includes('?') ? '&' : '?';
+      return { kind: 'url', value: `${raw}${sep}rideOverlay=1` };
+    }
+  }
+  // For file:// URIs (packaged app.asar on Windows, paths with spaces/apostrophes)
+  // or empty baseUrl, NEVER pass a file:// URI to BrowserWindow.loadFile() —
+  // always load the real filesystem path via loadFile(..., { query }).
+  if (!raw || raw.startsWith('file://')) {
+    return { kind: 'file', value: fallbackHtmlPath, query: { rideOverlay: '1' } };
+  }
+  return { kind: 'file', value: raw, query: { rideOverlay: '1' } };
+}
+
 /**
  * Dedicated frameless, transparent, click-through taskbar overlay controller.
  * Strictly anti-cheat safe: sandbox: true, focusable: false, setIgnoreMouseEvents(true)
@@ -128,14 +149,16 @@ function createRideOverlayController(options = {}) {
       win = null;
     });
 
-    const baseUrl = String(getAppUrl() || '').trim();
-    if (baseUrl.startsWith('http://') || baseUrl.startsWith('https://')) {
-      const sep = baseUrl.includes('?') ? '&' : '?';
-      win.loadURL(`${baseUrl}${sep}rideOverlay=1`).catch(() => destroyOverlay());
-    } else if (baseUrl) {
-      win.loadFile(baseUrl, { query: { rideOverlay: '1' } }).catch(() => destroyOverlay());
+    const fallbackHtmlPath = path.join(__dirname, '..', 'dist', 'index.html');
+    const target = resolveOverlayLoadTarget(getAppUrl(), fallbackHtmlPath);
+    const onLoadErr = (err) => {
+      console.error('[ride-overlay] failed to load overlay:', err?.message || err);
+      destroyOverlay();
+    };
+    if (target.kind === 'url') {
+      win.loadURL(target.value).catch(onLoadErr);
     } else {
-      win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { query: { rideOverlay: '1' } }).catch(() => destroyOverlay());
+      win.loadFile(target.value, { query: target.query }).catch(onLoadErr);
     }
 
     return win;
@@ -218,6 +241,7 @@ function createRideOverlayController(options = {}) {
   };
 
   const getActiveRunId = () => activeRunId;
+  const getPending = () => pendingPayload;
 
   return {
     trigger,
@@ -227,6 +251,7 @@ function createRideOverlayController(options = {}) {
     handleFinished,
     destroyOverlay,
     getActiveRunId,
+    getPending,
     computeOverlayBounds
   };
 }
@@ -234,5 +259,6 @@ function createRideOverlayController(options = {}) {
 module.exports = {
   RIDE_STRIP_HEIGHT_PX,
   computeOverlayBounds,
+  resolveOverlayLoadTarget,
   createRideOverlayController
 };
