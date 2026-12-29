@@ -459,6 +459,10 @@ export default function GameProfilesPanel({ onLog }) {
   };
 
   const handleDelete = async (id) => {
+    if (editingId === id) {
+      setEditingId('');
+      setForm(EMPTY_FORM);
+    }
     const next = profiles.filter((p) => p.id !== id);
     await persistProfiles(next, 'Game Profile Removed');
   };

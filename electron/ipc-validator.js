@@ -2228,7 +2228,7 @@ const CHANNEL_VALIDATORS = {
     const failed = Math.max(0, Math.min(5000, Math.round(Number(p.failed) || 0)));
     const queuedCount = Math.max(0, Math.min(5000, Math.round(Number(p.queuedCount) || 0)));
     const progressPct = Math.max(0, Math.min(100, Math.round(Number(p.progressPct) || 0)));
-    return ok([{
+    const payload = {
       active: Boolean(p.active),
       minimized: Boolean(p.minimized),
       title: titleRes.value,
@@ -2239,7 +2239,17 @@ const CHANNEL_VALIDATORS = {
       queuedCount,
       progressPct,
       nextItems
-    }]);
+    };
+    if (p.downloadPct !== undefined && p.downloadPct !== null) {
+      payload.downloadPct = Math.max(0, Math.min(100, Math.round(Number(p.downloadPct) || 0)));
+    }
+    if (p.installPct !== undefined && p.installPct !== null) {
+      payload.installPct = Math.max(0, Math.min(100, Math.round(Number(p.installPct) || 0)));
+    }
+    if (p.installIndeterminate !== undefined) {
+      payload.installIndeterminate = Boolean(p.installIndeterminate);
+    }
+    return ok([payload]);
   }
 };
 

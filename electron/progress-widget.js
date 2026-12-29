@@ -2,6 +2,7 @@ const path = require('path');
 
 const WIDGET_WIDTH = 348;
 const WIDGET_HEIGHT = 122;
+const WIDGET_DUAL_HEIGHT = 152;
 const WIDGET_MARGIN = 16;
 
 function createProgressWidgetController({ BrowserWindow, screen }) {
@@ -9,13 +10,19 @@ function createProgressWidgetController({ BrowserWindow, screen }) {
   let ready = false;
   let lastPayload = null;
 
-  const positionBottomRight = (targetWin) => {
+  const getWidgetHeight = (payload) => (
+    payload && (payload.downloadPct !== undefined || payload.installPct !== undefined)
+      ? WIDGET_DUAL_HEIGHT
+      : WIDGET_HEIGHT
+  );
+
+  const positionBottomRight = (targetWin, heightPx = WIDGET_HEIGHT) => {
     try {
       const display = screen.getPrimaryDisplay();
       const wa = display?.workArea || { x: 0, y: 0, width: 1280, height: 720 };
       const x = Math.round(wa.x + wa.width - WIDGET_WIDTH - WIDGET_MARGIN);
-      const y = Math.round(wa.y + wa.height - WIDGET_HEIGHT - WIDGET_MARGIN);
-      targetWin.setPosition(x, y, false);
+      const y = Math.round(wa.y + wa.height - heightPx - WIDGET_MARGIN);
+      targetWin.setBounds({ x, y, width: WIDGET_WIDTH, height: heightPx }, false);
     } catch {}
   };
 
@@ -61,7 +68,7 @@ function createProgressWidgetController({ BrowserWindow, screen }) {
       ready = true;
       sendPayload();
       if (win && !win.isDestroyed()) {
-        positionBottomRight(win);
+        positionBottomRight(win, getWidgetHeight(lastPayload));
         win.showInactive();
       }
     });
@@ -82,11 +89,12 @@ function createProgressWidgetController({ BrowserWindow, screen }) {
       destroy();
       return { visible: false };
     }
+    const targetH = getWidgetHeight(lastPayload);
     const target = ensureWindow();
     if (ready && !target.isDestroyed()) {
+      positionBottomRight(target, targetH);
       sendPayload();
       if (!target.isVisible()) {
-        positionBottomRight(target);
         target.showInactive();
       }
     }

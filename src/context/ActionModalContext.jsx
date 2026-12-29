@@ -30,6 +30,7 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
   const [undoToast, setUndoToast] = useState(null);
   const [backgroundTasks, setBackgroundTasks] = useState({});
   const bgTasksRef = useRef(new Set());
+  const finishWidgetTimerRef = useRef(null);
   const runIdRef = useRef(0);
   const abortCtrlRef = useRef(null);
   const toastTimersRef = useRef(new Map());
@@ -372,6 +373,10 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
     onErrorToast
   }) => {
     if (!id || typeof run !== 'function' || bgTasksRef.current.has(id)) return null;
+    if (finishWidgetTimerRef.current) {
+      clearTimeout(finishWidgetTimerRef.current);
+      finishWidgetTimerRef.current = null;
+    }
     bgTasksRef.current.add(id);
     setBackgroundTasks((prev) => ({
       ...prev,
@@ -432,7 +437,11 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
         progressPct: 100,
         nextItems: []
       });
-      setTimeout(() => { window.electronAPI?.hideProgressWidget?.(); }, 450);
+      if (finishWidgetTimerRef.current) clearTimeout(finishWidgetTimerRef.current);
+      finishWidgetTimerRef.current = setTimeout(() => {
+        finishWidgetTimerRef.current = null;
+        window.electronAPI?.hideProgressWidget?.();
+      }, 450);
       const toastInfo = typeof onSuccessToast === 'function' ? onSuccessToast(result) : null;
       if (toastInfo) {
         showToast(toastInfo);

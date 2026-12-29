@@ -95,7 +95,7 @@ export function resolveActionDiagnostics({
     } else {
       reasoning = rawMsg || `Operation "${name}" returned an unexpected OS/command error.`;
       solution = !isAdmin
-        ? 'If this target modifies system-wide files or HKLM registry paths, click ELEVATE ADMIN and retry.'
+        ? 'If this action changes system-wide settings or protected folders, click ELEVATE ADMIN and try again.'
         : 'Inspect the error detail above (and Execution Console if needed) before retrying.';
     }
   } else if (finalStatus === 'ALREADY CLEAN' || finalStatus === 'SKIPPED') {
