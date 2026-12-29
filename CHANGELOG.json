@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.5",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.7.5 — Maintenance & Feature Release",
+      "changes": [
+        "Synced taskbar ride animation 1:1 with profile/launchpad apply and revert progress via createRideSyncCoordinator, fixed overlay.isOverlayVisible() immediate HUD push, added GPU-composited HUD tune flow bar and value-change transitions (works HUD-only, Ride-only, and Both ON with reduced-motion support)."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.7.4",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.7.4 — Maintenance & Feature Release",
