@@ -249,9 +249,12 @@ function computeStreamStats(samplesBps, steadyAvgBps) {
     ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))]
     : steadyAvgBps;
   const rawMin = sorted.length ? sorted[0] : steadyAvgBps;
+  const resolvedAvg = (sorted.length >= 8 && trimmedAvg > 0)
+    ? trimmedAvg
+    : Math.max(steadyAvgBps || 0, trimmedAvg || 0);
   return {
-    avgBps: quantizeBytesPerSec(Math.max(steadyAvgBps || 0, trimmedAvg || 0)),
-    peakBps: quantizeBytesPerSec(Math.max(p90 || 0, trimmedAvg || 0, steadyAvgBps || 0)),
+    avgBps: quantizeBytesPerSec(resolvedAvg),
+    peakBps: quantizeBytesPerSec(Math.max(p90 || 0, resolvedAvg || 0)),
     minBps: quantizeBytesPerSec(rawMin)
   };
 }

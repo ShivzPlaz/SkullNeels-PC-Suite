@@ -365,6 +365,18 @@ async function resolveNetbiosNameWindows(ip) {
   }
 }
 
+  const assignFallbackHostname = (dev) => {
+    if (dev.hostname || dev.isLocalHost) return;
+    if (dev.isGateway) dev.hostname = 'Router / Gateway';
+    else if (/Randomized \/ Private/i.test(dev.vendor || '')) dev.hostname = 'Private Phone / Tablet';
+    else if (dev.vendor && dev.vendor !== 'Generic Network Device' && dev.vendor !== 'Unknown Vendor') {
+      dev.hostname = `${dev.vendor} (${dev.deviceClass || 'Device'})`;
+    } else {
+      const lastOctet = String(dev.ip || '').split('.').pop();
+      dev.hostname = lastOctet ? `LAN Device (.${lastOctet})` : (dev.deviceClass || 'Network Device');
+    }
+  };
+
   // Enrich up to 24 discovered devices with bounded concurrency for reverse DNS + NetBIOS + latency
   await runBoundedConcurrency(devices.slice(0, 24), 6, async (dev) => {
     if (!dev.isLocalHost) {
@@ -372,24 +384,24 @@ async function resolveNetbiosNameWindows(ip) {
         probePingOnce(dev.ip),
         dns.reverse(dev.ip).catch(() => [])
       ]);
-      if (!hosts || hosts.length === 0) {
-        const nb = await resolveNetbiosNameWindows(dev.ip);
-        if (nb) dev.hostname = nb;
-        else if (!dev.hostname) {
-          if (dev.isGateway) dev.hostname = 'Router / Gateway';
-          else if (/Randomized \/ Private/i.test(dev.vendor || '')) dev.hostname = 'Private Phone / Tablet';
-          else if (dev.vendor && dev.vendor !== 'Generic Network Device' && dev.vendor !== 'Unknown Vendor') {
-            dev.hostname = `${dev.vendor} (${dev.deviceClass || 'Device'})`;
-          }
-        }
-      }
       if (ms !== null) dev.latencyMs = ms;
       if (Array.isArray(hosts) && hosts[0]) {
         dev.hostname = String(hosts[0]).replace(/\.local\.?$/i, '');
         dev.deviceClass = classifyLanDevice(dev);
+      } else {
+        const nb = await resolveNetbiosNameWindows(dev.ip);
+        if (nb) {
+          dev.hostname = nb;
+          dev.deviceClass = classifyLanDevice(dev);
+        } else {
+          assignFallbackHostname(dev);
+        }
       }
     }
   });
+  for (let i = 24; i < devices.length; i++) {
+    assignFallbackHostname(devices[i]);
+  }
 
   return {
     ok: true,

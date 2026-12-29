@@ -743,22 +743,19 @@ export default function ActionStage3D({
 
         // Draw one immediate Frame 0 so the 3D hero hardware appears instantly without blank flash
         try {
-          stageEnv.update(0, {
+          const initialColors = liveStateRef.current.colors || readThemeStageColors();
+          const frame0State = {
             progress01: Math.max(0, Math.min(1, Number(liveStateRef.current.progressPct || 0) / 100)),
             speedMbps: Number(liveStateRef.current.speedMbps || 0),
             stage: liveStateRef.current.stage,
             outcomeCode: liveStateRef.current.outcomeCode,
             isSettling: liveStateRef.current.phase === 'settling' || liveStateRef.current.phase === 'completed',
-            settle01: 0
-          }, 0.016);
-          rig.update(0, {
-            progress01: Math.max(0, Math.min(1, Number(liveStateRef.current.progressPct || 0) / 100)),
-            speedMbps: Number(liveStateRef.current.speedMbps || 0),
-            stage: liveStateRef.current.stage,
-            outcomeCode: liveStateRef.current.outcomeCode,
-            isSettling: liveStateRef.current.phase === 'settling' || liveStateRef.current.phase === 'completed',
-            settle01: 0
-          }, 0.016);
+            settle01: 0,
+            accentColor: initialColors.accent,
+            secondaryColor: initialColors.secondary
+          };
+          stageEnv.update(0, frame0State, 0.016);
+          rig.update(0, frame0State, 0.016);
           if (renderPipeline) renderPipeline.render();
           else renderer.render(scene, camera);
         } catch {}
