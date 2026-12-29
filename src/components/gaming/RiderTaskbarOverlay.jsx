@@ -481,6 +481,7 @@ export default function RiderTaskbarOverlay({
   const gallopOverrideRef = useRef(gallopPhaseOverride);
   const onProgressReportRef = useRef(onProgressReport);
   const completeAtRef = useRef(null);
+  const completeStartProgressRef = useRef(null);
   const onCompleteRef = useRef(onComplete);
   const startTimeRef = useRef(0);
 
@@ -631,6 +632,7 @@ export default function RiderTaskbarOverlay({
     };
 
     completeAtRef.current = phaseRef.current === 'complete' ? 0 : null;
+    completeStartProgressRef.current = null;
     startTimeRef.current = performance.now();
     let prevNow = startTimeRef.current;
 
@@ -745,21 +747,23 @@ export default function RiderTaskbarOverlay({
             const liveProg = (live && live.runSeq === runSeq && live.progress !== null) ? live.progress : progressRef.current;
             if (livePhase === 'complete' && completeAtRef.current === null) {
               completeAtRef.current = smoothElapsedMs;
+              completeStartProgressRef.current = smoothedProgress;
             }
             const state = computeRideProgress({
               elapsedMs: smoothElapsedMs,
               phase: livePhase,
               completeAtMs: completeAtRef.current,
-              targetProgress: liveProg
+              targetProgress: liveProg,
+              startProgress: livePhase === 'complete' ? completeStartProgressRef.current : null
             });
             targetP = state.progress;
             trailAlpha = state.trailAlpha;
             done = state.done;
 
             if (!isPaused) {
-              // Critically damped spring-velocity smoothing eliminates staircase braking/stutter!
+              // Critically damped spring-velocity smoothing synced to livePhase (never stale phaseRef)
               const dtStep = Math.min(0.05, Math.max(0.004, rawDtMs / 1000));
-              const omega = phaseRef.current === 'complete' ? 11.5 : 8.2;
+              const omega = livePhase === 'complete' ? 10.5 : 8.2;
               const diff = targetP - smoothedProgress;
               const accel = (diff * omega * omega) - (2.0 * omega * progressVel);
               progressVel += accel * dtStep;
@@ -768,7 +772,7 @@ export default function RiderTaskbarOverlay({
               const fallback = dampRideProgress(smoothedProgress, targetP, 6.0, dtStep);
               if (Math.abs(fallback - smoothedProgress) > 0.14) smoothedProgress = fallback;
             }
-            if (phaseRef.current === 'complete' && targetP >= 0.999 && Math.abs(1 - smoothedProgress) < 0.004) {
+            if (livePhase === 'complete' && targetP >= 0.999 && Math.abs(1 - smoothedProgress) < 0.004) {
               smoothedProgress = 1;
               progressVel = 0;
             }

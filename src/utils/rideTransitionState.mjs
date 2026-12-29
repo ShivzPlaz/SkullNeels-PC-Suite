@@ -61,6 +61,7 @@ export function computeRideProgress({
   phase = 'active',
   completeAtMs = null,
   targetProgress = null,
+  startProgress = null,
   minDurationMs = RIDE_MIN_DURATION_MS,
   fadeOutMs = RIDE_FADE_OUT_MS
 } = {}) {
@@ -93,18 +94,29 @@ export function computeRideProgress({
     };
   }
 
-  // Work finished: wait until minDurationMs has elapsed before finishing exit sweep,
-  // so very quick switches still render cleanly across 0% -> 100%.
-  const finishStart = Math.max(minDur * 0.72, Number.isFinite(completeAtMs) ? completeAtMs : elapsed);
-  const exitDuration = Math.max(520, minDur * 0.28);
+  // Work finished: begin the finish sweep immediately from the rider's current position
+  // (never slam on the brakes waiting for an artificial hold), using a tiny 180ms floor
+  // only for near-instant transitions. Scale exit duration to remaining distance so the
+  // rider neither rockets off the screen nor crawls in slow motion.
+  const finishStart = Math.max(
+    Math.min(180, minDur * 0.1),
+    Number.isFinite(completeAtMs) ? completeAtMs : elapsed
+  );
+  const startRaw = Math.min(1, finishStart / minDur);
+  const baseStartP = 0.88 * (1 - Math.pow(1 - startRaw, 1.85));
+  const hasStartP = startProgress !== null && Number.isFinite(Number(startProgress));
+  const isNearInstantComplete = finishStart <= minDur * 0.25;
+  const startP = hasStartP
+    ? Math.max(0, Math.min(0.96, Number(startProgress)))
+    : (clampedTarget !== null
+        ? Math.min(0.95, Math.max(0, (clampedTarget >= 0.99 && isNearInstantComplete) ? baseStartP : (clampedTarget >= 0.99 ? Math.max(baseStartP, 0.94) : clampedTarget)))
+        : baseStartP);
+  const remainingDist = Math.max(0.06, 1 - startP);
+  const exitDuration = Math.max(480, Math.min(1300, remainingDist * 2600));
   const sinceFinish = Math.max(0, elapsed - finishStart);
   const exitT = Math.min(1, sinceFinish / exitDuration);
 
-  // Start finish sweep from current coordinated progress (or baseline curve if unprovided)
-  const startRaw = Math.min(1, finishStart / minDur);
-  const baseStartP = 0.88 * (1 - Math.pow(1 - startRaw, 1.85));
-  const startP = clampedTarget !== null ? Math.min(0.95, Math.max(baseStartP * 0.75, clampedTarget * 0.95)) : baseStartP;
-  const easedExit = 1 - Math.pow(1 - exitT, 2.2);
+  const easedExit = 1 - Math.pow(1 - exitT, 2.0);
   const progress = startP + (1 - startP) * easedExit;
 
   if (exitT < 1) {

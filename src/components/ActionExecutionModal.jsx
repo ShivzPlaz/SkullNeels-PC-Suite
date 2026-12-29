@@ -118,6 +118,7 @@ export default function ActionExecutionModal() {
   const dialogRef = useRef(null);
   const isRunningRef = useRef(false);
   const prevPhaseRef = useRef('idle');
+  const finishWidgetTimerRef = useRef(0);
   const [isMinimized, setIsMinimized] = useState(false);
   const modalState = ctx?.modalState;
   const closeModal = ctx?.closeModal;
@@ -127,10 +128,21 @@ export default function ActionExecutionModal() {
 
   useEffect(() => {
     if (!isOpen) {
+      if (finishWidgetTimerRef.current) {
+        clearTimeout(finishWidgetTimerRef.current);
+        finishWidgetTimerRef.current = 0;
+      }
       setIsMinimized(false);
       window.electronAPI?.hideProgressWidget?.();
     }
   }, [isOpen]);
+
+  useEffect(() => () => {
+    if (finishWidgetTimerRef.current) {
+      clearTimeout(finishWidgetTimerRef.current);
+      finishWidgetTimerRef.current = 0;
+    }
+  }, []);
 
   useEffect(() => {
     const unsub = window.electronAPI?.onProgressWidgetRestore?.(() => {
@@ -168,14 +180,34 @@ export default function ActionExecutionModal() {
     if (prevPhaseRef.current === 'running' && phase !== 'running') {
       if (isMinimized) {
         if (failed > 0) {
+          if (finishWidgetTimerRef.current) {
+            clearTimeout(finishWidgetTimerRef.current);
+            finishWidgetTimerRef.current = 0;
+          }
           // Any failure: restore main app window + re-open modal so user sees exact failures
           window.electronAPI?.restoreProgressWidget?.();
           setIsMinimized(false);
         } else {
-          // Zero failures: close & clear floating widget and dismiss cleanly
-          window.electronAPI?.hideProgressWidget?.();
-          setIsMinimized(false);
-          closeModal?.();
+          // Send final 100% update so the floating bar finishes smoothly in sync, then dismiss cleanly
+          window.electronAPI?.updateProgressWidget?.({
+            active: true,
+            minimized: true,
+            title: String(modalState?.title || 'Complete'),
+            currentName: 'Complete',
+            total,
+            completed: total > 0 ? total : completed,
+            failed: 0,
+            queuedCount: 0,
+            progressPct: 100,
+            nextItems: []
+          });
+          if (finishWidgetTimerRef.current) clearTimeout(finishWidgetTimerRef.current);
+          finishWidgetTimerRef.current = window.setTimeout(() => {
+            finishWidgetTimerRef.current = 0;
+            window.electronAPI?.hideProgressWidget?.();
+            setIsMinimized(false);
+            closeModal?.();
+          }, 550);
         }
       } else {
         window.electronAPI?.hideProgressWidget?.();
@@ -450,7 +482,7 @@ export default function ActionExecutionModal() {
 
             <div className="w-full h-2 rounded-full bg-black/75 border border-white/[0.08] overflow-hidden">
               <div
-                className={`h-full transition-all duration-200 ${
+                className={`h-full w-full origin-left transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   isRunning
                     ? 'bg-gradient-to-r from-[var(--th-accent)] to-[#ff8533]'
                     : (hasFailed || hasAdminRequired) && succeededCount === 0 && deletedCount === 0
@@ -459,7 +491,7 @@ export default function ActionExecutionModal() {
                         ? 'bg-amber-400'
                         : 'bg-emerald-400'
                 }`}
-                style={{ width: `${Math.max(isRunning ? 8 : 100, progressPct)}%` }}
+                style={{ transform: `scaleX(${(Math.max(isRunning ? 8 : 100, progressPct) / 100).toFixed(4)})` }}
               />
             </div>
           </div>

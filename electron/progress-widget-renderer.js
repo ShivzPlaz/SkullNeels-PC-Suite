@@ -31,17 +31,21 @@
     const nextItem = Array.isArray(data.nextItems) && data.nextItems.length > 0 ? String(data.nextItems[0]).trim() : '';
 
     if (titleEl) titleEl.textContent = title;
-    if (currentEl) currentEl.textContent = currentName;
+    if (currentEl) currentEl.textContent = pct >= 100 && failed === 0 ? 'Complete' : currentName;
     if (pctEl) pctEl.textContent = total > 0 ? `${pct}% (${completed}/${total})` : `${pct}%`;
-    if (barEl) barEl.style.width = `${pct}%`;
+    if (barEl) barEl.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
 
     if (queueEl) {
-      if (queuedCount > 0) {
+      if (completed >= total && total > 0) {
+        queueEl.textContent = failed > 0 ? 'Finished with issues' : 'Complete';
+      } else if (pct >= 100) {
+        queueEl.textContent = failed > 0 ? 'Finished with issues' : 'Complete';
+      } else if (queuedCount > 0) {
         queueEl.textContent = nextItem
           ? `${queuedCount} in queue · Next: ${nextItem}`
           : `${queuedCount} remaining in queue`;
       } else {
-        queueEl.textContent = completed >= total && total > 0 ? 'Finalizing...' : 'Last item in queue';
+        queueEl.textContent = 'Last item in queue';
       }
     }
 

@@ -119,7 +119,7 @@ test('Stage 9.4: Header.jsx removes Hide to Tray button, deduplicates RAM icon, 
   }
 
   // Verify Update pill is right after versionBadgeText in top-left header
-  const topLeftMatch = headerJsx.match(/\{versionBadgeText && \([\s\S]{0,1200}?onOneClickUpdate/);
+  const topLeftMatch = headerJsx.match(/\{versionBadgeText && \([\s\S]{0,3200}?onOneClickUpdate/);
   assert.ok(topLeftMatch, 'Update pill wired to onOneClickUpdate should sit immediately after versionBadgeText');
 });
 

@@ -117,6 +117,54 @@ test('Ride Transition Coordination: tracks live 0%->100% apply/revert progress s
   assert.equal(pDone.progress, 1);
   assert.equal(pDone.done, true);
 
+  // Fast completion finishes smoothly without stalling until 72% of minDurationMs
+  const fastStart = computeRideProgress({ elapsedMs: 600, phase: 'complete', completeAtMs: 600, targetProgress: 0.5 });
+  const fastMid = computeRideProgress({ elapsedMs: 950, phase: 'complete', completeAtMs: 600, targetProgress: 0.5 });
+  const fastEnd = computeRideProgress({ elapsedMs: 2400, phase: 'complete', completeAtMs: 600, targetProgress: 1 });
+  assert.ok(fastMid.progress > fastStart.progress, `Expected forward progress on fast finish (${fastStart.progress} -> ${fastMid.progress})`);
+  assert.equal(fastEnd.progress, 1);
+  assert.equal(fastEnd.done, true);
+
+  // Slow completion (e.g. 6s revert) still exits smoothly and never gets stuck
+  const slowHold = computeRideProgress({ elapsedMs: 6000, phase: 'active', targetProgress: 0.85 });
+  const slowMid = computeRideProgress({ elapsedMs: 6240, phase: 'complete', completeAtMs: 6000, targetProgress: 0.85 });
+  const slowEnd = computeRideProgress({ elapsedMs: 7200, phase: 'complete', completeAtMs: 6000, targetProgress: 1 });
+  assert.equal(slowHold.progress, 0.85);
+  assert.ok(slowMid.progress > 0.85 && slowMid.progress < 1, `Expected smooth mid-exit sweep, got ${slowMid.progress}`);
+  assert.equal(slowEnd.progress, 1);
+  assert.equal(slowEnd.done, true);
+
+  // Near-instant completion (action finishes while sprites load) does NOT teleport to 94% on Frame 0
+  const instantStart = computeRideProgress({ elapsedMs: 0, phase: 'complete', completeAtMs: 0, targetProgress: 1 });
+  assert.ok(instantStart.progress < 0.25, `Expected near-0 start on instant complete, got ${instantStart.progress}`);
+  assert.equal(instantStart.done, false);
+
+  // Full 60fps frame-by-frame simulation across instant/fast/slow completes: strictly monotonic, bounded [0,1], always reaches done
+  for (const completeAtMs of [0, 50, 600, 1800, 6000]) {
+    let prevP = 0;
+    let capturedStartP = null;
+    let finished = false;
+    for (let t = 0; t <= completeAtMs + 4000; t += 16) {
+      const isComplete = t >= completeAtMs;
+      if (isComplete && capturedStartP === null) capturedStartP = prevP;
+      const st = computeRideProgress({
+        elapsedMs: t,
+        phase: isComplete ? 'complete' : 'active',
+        completeAtMs: isComplete ? completeAtMs : null,
+        targetProgress: isComplete ? 1 : Math.min(0.92, (t / Math.max(1, completeAtMs)) * 0.92),
+        startProgress: isComplete ? capturedStartP : null
+      });
+      assert.ok(Number.isFinite(st.progress) && st.progress >= 0 && st.progress <= 1, `Out-of-bounds progress ${st.progress} at t=${t}`);
+      assert.ok(st.progress + 1e-6 >= prevP, `Non-monotonic progress ${prevP} -> ${st.progress} at t=${t} (completeAt=${completeAtMs})`);
+      prevP = st.progress;
+      if (st.done) {
+        finished = true;
+        break;
+      }
+    }
+    assert.equal(finished, true, `Ride never finished for completeAtMs=${completeAtMs}`);
+  }
+
   const d1 = dampRideProgress(0, 1, 6.5, 0.016);
   assert.ok(d1 > 0 && d1 < 0.25, `Damped step should move smoothly toward target, got ${d1}`);
 
