@@ -687,23 +687,24 @@ export function buildActionRig(animId, mat) {
 
     // 7. SPEEDTEST — Machined 270-Deg Horological Fiber Chronograph + Bidirectional Telemetry Rails
     case 'speedtest': {
-      const bezel = createConceptPart(new TorusGeometry(0.96, 0.11, 22, 64), mat, 'trim');
-      const dialFace = new Mesh(new CylinderGeometry(0.90, 0.90, 0.12, 48), pcbMat);
+      const bezel = createConceptPart(new TorusGeometry(0.96, 0.10, 28, 72), mat, 'trim');
+      const dialFace = new Mesh(new CylinderGeometry(0.90, 0.90, 0.12, 64), mat.cavityDark || pcbMat);
       dialFace.rotation.x = Math.PI / 2;
       dialFace.position.z = -0.06;
-      const arc = new Mesh(new TorusGeometry(0.76, 0.042, 14, 56, Math.PI * 1.48), mat.coreSecondary);
+      const arc = new Mesh(new TorusGeometry(0.76, 0.036, 18, 64, Math.PI * 1.48), mat.coreSecondary);
       arc.rotation.z = Math.PI * 0.76;
-      arc.position.z = 0.07;
-      const glassCover = new Mesh(new CylinderGeometry(0.88, 0.88, 0.03, 44), mat.glass);
+      arc.position.z = 0.068;
+      const glassCover = new Mesh(new CylinderGeometry(0.86, 0.86, 0.008, 64), mat.glass);
       glassCover.rotation.x = Math.PI / 2;
-      glassCover.position.z = 0.18;
+      glassCover.position.z = 0.205;
+      glassCover.renderOrder = 6;
       root.add(bezel, dialFace, arc, glassCover);
 
       for (let i = 0; i <= 16; i++) {
         const a = Math.PI * 1.25 - (i / 16) * Math.PI * 1.5;
         const isMajor = i % 2 === 0;
         const tick = createConceptPart(
-          new RoundedBoxGeometry(isMajor ? 0.042 : 0.024, isMajor ? 0.14 : 0.08, 0.04, 1, 0.008),
+          new RoundedBoxGeometry(isMajor ? 0.038 : 0.022, isMajor ? 0.13 : 0.075, 0.032, 2, 0.007),
           mat,
           i >= 12 ? 'heroCore' : 'trim'
         );
@@ -713,19 +714,19 @@ export function buildActionRig(animId, mat) {
       }
 
       const needlePivot = new Group();
-      const needle = new Mesh(new ConeGeometry(0.065, 0.76, 14), mat.corePrimary);
-      needle.position.set(0, 0.28, 0.13);
-      const counterWeight = createConceptPart(new RoundedBoxGeometry(0.07, 0.20, 0.05, 2, 0.01), mat, 'trim');
-      counterWeight.position.set(0, -0.14, 0.13);
+      const needle = new Mesh(new ConeGeometry(0.058, 0.74, 20), mat.corePrimary);
+      needle.position.set(0, 0.28, 0.132);
+      const counterWeight = createConceptPart(new RoundedBoxGeometry(0.064, 0.19, 0.044, 2, 0.01), mat, 'trim');
+      counterWeight.position.set(0, -0.14, 0.132);
       needlePivot.add(needle, counterWeight);
-      const hub = createConceptPart(new SphereGeometry(0.14, 20, 16), mat, 'trim');
-      hub.position.z = 0.14;
+      const hub = createConceptPart(new SphereGeometry(0.13, 28, 20), mat, 'trim');
+      hub.position.z = 0.148;
 
-      const arrowDown = createConceptPart(extrudeShape(makeArrowShape(0.28, 0.32), { depth: 0.07 }), mat, 'heroTrim');
+      const arrowDown = createConceptPart(extrudeShape(makeArrowShape(0.26, 0.30), { depth: 0.06 }), mat, 'heroCore');
       arrowDown.rotation.z = Math.PI;
-      arrowDown.position.set(-0.24, -0.52, 0.14);
-      const arrowUp = createConceptPart(extrudeShape(makeArrowShape(0.28, 0.32), { depth: 0.07 }), mat, 'heroCore');
-      arrowUp.position.set(0.24, -0.52, 0.14);
+      arrowDown.position.set(-0.24, -0.52, 0.156);
+      const arrowUp = new Mesh(extrudeShape(makeArrowShape(0.26, 0.30), { depth: 0.06 }), mat.coreSecondary);
+      arrowUp.position.set(0.24, -0.52, 0.156);
       root.add(needlePivot, hub, arrowDown, arrowUp);
 
       updateFn = (t, { speedMbps, stage, settle01, isSettling }, dt = 0.016) => {

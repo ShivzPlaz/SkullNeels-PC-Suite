@@ -2925,6 +2925,27 @@ button:hover > span > .icon3d-stage .icon3d-sheen {
   pointer-events: none;
 }
 
+@keyframes snGridLinePulse {
+  0%, 100% { opacity: 0.52; }
+  50% { opacity: 1; }
+}
+
+.sn-grid-line-pulse {
+  pointer-events: none;
+}
+
+.sn-grid-line-pulse--1 {
+  --sn-grid-delay: 0s;
+}
+
+.sn-grid-line-pulse--2 {
+  --sn-grid-delay: 0.45s;
+}
+
+.sn-grid-line-pulse--3 {
+  --sn-grid-delay: 0.9s;
+}
+
 :root:not([data-visual-mode="lite"]):not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .sn-fg-flow-pulse {
   animation: snFgPulseFlow var(--sn-fg-flow-dur, 1.49s) linear infinite;
 }
@@ -2933,17 +2954,25 @@ button:hover > span > .icon3d-stage .icon3d-sheen {
   animation: snFgScanSweep 2.6s ease-in-out infinite;
 }
 
+:root:not([data-visual-mode="lite"]):not([data-visual-mode="reduced_motion"]):not([data-visual-sleep="true"]) .sn-grid-line-pulse {
+  animation: snGridLinePulse 3.2s ease-in-out var(--sn-grid-delay, 0s) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sn-fg-flow-pulse,
   .sn-fg-scan-sweep {
     animation: none !important;
     opacity: 0 !important;
   }
+  .sn-grid-line-pulse {
+    animation: none !important;
+    opacity: 1 !important;
+  }
 }
 
 :root[data-visual-mode="lite"] .sn-optical-caustics-ring,
 :root[data-visual-mode="reduced_motion"] .sn-optical-caustics-ring,
-:root[data-visual-sleep="true"] :is(.animate-spin, .animate-pulse, .animate-bounce, .stage-lite-active, .stage-lite-settle, .stage-lite-ring-cw, .stage-lite-ring-ccw, .stage-lite-float, .stage-lite-lock-burst, .icon3d-active-halo, .sn-tab-enter, .sn-optical-caustics-ring, .theme-spin-slow, .theme-spin-reverse, .theme-arc-pulse, .theme-ruby-shimmer, .theme-matrix-fall, .theme-float-ambient, .theme-symbiote-pulse, .theme-glitch-shift, .theme-switch-wave, .a1-spin-fast, .a1-spin-med, .a1-spin-ccw-fast, .a1-spin-ccw-med, .a1-breathe-strong, .a1-ripple-ring, .a1-sweep-x, .a1-scan-y, .a1-float-y, .a1-rise-embers, .a1-rise-embers-slow, .a1-matrix-drop, .a1-traffic-lr, .a1-traffic-rl, .a1-glitch-step, .a1-spider-tingle, .a1-tendril-sway, .s1-emblem-breathe, .s1-emblem-halo, .a1-emit-base, .a1-emit-halo, .theme-emit-surge, .sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep, .auto-conduit-flow, .auto-card-sheen, .sn-cinematic-aurora, .sn-node-pulse, .sn-fg-flow-pulse, .sn-fg-scan-sweep) {
+:root[data-visual-sleep="true"] :is(.animate-spin, .animate-pulse, .animate-bounce, .stage-lite-active, .stage-lite-settle, .stage-lite-ring-cw, .stage-lite-ring-ccw, .stage-lite-float, .stage-lite-lock-burst, .icon3d-active-halo, .sn-tab-enter, .sn-optical-caustics-ring, .theme-spin-slow, .theme-spin-reverse, .theme-arc-pulse, .theme-ruby-shimmer, .theme-matrix-fall, .theme-float-ambient, .theme-symbiote-pulse, .theme-glitch-shift, .theme-switch-wave, .a1-spin-fast, .a1-spin-med, .a1-spin-ccw-fast, .a1-spin-ccw-med, .a1-breathe-strong, .a1-ripple-ring, .a1-sweep-x, .a1-scan-y, .a1-float-y, .a1-rise-embers, .a1-rise-embers-slow, .a1-matrix-drop, .a1-traffic-lr, .a1-traffic-rl, .a1-glitch-step, .a1-spider-tingle, .a1-tendril-sway, .s1-emblem-breathe, .s1-emblem-halo, .a1-emit-base, .a1-emit-halo, .theme-emit-surge, .sn-hlogo-orbit-cw, .sn-hlogo-orbit-ccw, .sn-hlogo-aura, .sn-hlogo-eye, .sn-hlogo-sheen, .sn-hlogo-core, .lp-spin-cw-slow, .lp-spin-cw-fast, .lp-spin-ccw-slow, .lp-spin-ccw-fast, .lp-pulse-ring, .lp-complete-flash, .lp-step-sweep, .auto-conduit-flow, .auto-card-sheen, .sn-cinematic-aurora, .sn-node-pulse, .sn-fg-flow-pulse, .sn-fg-scan-sweep, .sn-grid-line-pulse) {
   animation-play-state: paused !important;
 }
 

@@ -226,6 +226,7 @@ function AreaTrendChart({
               </clipPath>
             </defs>
             <line
+              className="sn-grid-line-pulse sn-grid-line-pulse--1"
               x1={PAD_X}
               y1={PAD_Y + innerH * 0.25}
               x2={CHART_W - PAD_X}
@@ -236,6 +237,7 @@ function AreaTrendChart({
               data-grid-line="true"
             />
             <line
+              className="sn-grid-line-pulse sn-grid-line-pulse--2"
               x1={PAD_X}
               y1={PAD_Y + innerH / 2}
               x2={CHART_W - PAD_X}
@@ -246,6 +248,7 @@ function AreaTrendChart({
               data-grid-line="true"
             />
             <line
+              className="sn-grid-line-pulse sn-grid-line-pulse--3"
               x1={PAD_X}
               y1={PAD_Y + innerH * 0.75}
               x2={CHART_W - PAD_X}

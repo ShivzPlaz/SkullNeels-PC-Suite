@@ -15,6 +15,7 @@ import {
   AdditiveBlending,
   BackSide,
   BufferAttribute,
+  CircleGeometry,
   Color,
   DataTexture,
   DoubleSide,
@@ -26,7 +27,6 @@ import {
   MeshPhysicalMaterial,
   MeshPhysicalNodeMaterial,
   NoColorSpace,
-  PlaneGeometry,
   RGBAFormat,
   RepeatWrapping,
   SphereGeometry
@@ -81,19 +81,30 @@ export function createProceduralHdriTexture(profile, width = 128, height = 64) {
 }
 
 /**
- * Subtle far-field HDRI sky dome for atmospheric depth behind the studio stage
- * (low opacity so the app's collector backdrop & UI remain harmoniously visible).
+ * Ultra-subtle obsidian studio dome (zero horizon seam, zero HDR white/pink edge leaks).
+ * Raw HDR softboxes stay strictly inside `scene.environment` for crisp PBR metal reflections.
  */
-export function buildOpticalSkyDome(profile, hdriTexture) {
+export function buildOpticalSkyDome(profile, _hdriTexture) {
   const isLight = Boolean(profile?.isLight);
+  const coreCol = new Color(profile?.coreColor || '#ff7024');
+  const secCol = new Color(profile?.secondaryColor || '#22f3c4');
+  const baseDark = new Color(isLight ? '#0b1019' : '#020408');
+
   const mat = new MeshBasicNodeMaterial({
-    map: hdriTexture,
     side: BackSide,
     transparent: true,
-    opacity: isLight ? 0.16 : 0.22,
     depthWrite: false,
     toneMapped: true
   });
+
+  // Smooth vertical dome gradient — strictly bounded, zero seam discontinuity, zero light leaks
+  const dirY = positionWorld.normalize().y;
+  const centerGlow = float(1.0).sub(dirY.abs().mul(2.1).clamp(0.0, 1.0)).pow(2.2);
+  const sideBias = positionWorld.normalize().x.mul(0.5).add(0.5).clamp(0.0, 1.0);
+  const subtleTint = mix(tslColor(coreCol), tslColor(secCol), sideBias).mul(float(isLight ? 0.055 : 0.075));
+  mat.colorNode = tslColor(baseDark).add(subtleTint.mul(centerGlow));
+  mat.opacityNode = centerGlow.mul(float(isLight ? 0.14 : 0.22)).clamp(0.0, 0.24);
+
   const geo = new SphereGeometry(18, 28, 16);
   const dome = new Mesh(geo, mat);
   dome.renderOrder = -10;
@@ -107,7 +118,7 @@ export function buildOpticalSkyDome(profile, hdriTexture) {
 }
 
 /**
- * Creates a TSL Fresnel rim-light shell material tinted dynamically to the theme.
+ * Creates a crisp TSL Fresnel rim-light shell material tinted dynamically to the theme.
  */
 export function createFresnelRimMaterial(profile, options = {}) {
   const grade = computeThemeColorGrade(profile);
@@ -126,13 +137,13 @@ export function createFresnelRimMaterial(profile, options = {}) {
     side: DoubleSide
   });
   mat.colorNode = tslColor(rimColor).mul(fresnel.mul(uIntensity));
-  mat.opacityNode = fresnel.mul(float(options.opacity ?? 0.65)).saturate();
+  mat.opacityNode = fresnel.mul(float(options.opacity ?? 0.34)).saturate().clamp(0.0, 0.38);
   mat.userData = { uIntensity };
   return mat;
 }
 
 /**
- * Creates a flow-mapped animated water / optical caustics disc/ring material using
+ * Creates a delicate flow-mapped animated optical caustics ring material using
  * dual-layer Voronoi caustics advected by a divergence-free curl-noise flow map.
  */
 export function createCausticsFlowMaterial(profile, textureBank) {
@@ -160,7 +171,6 @@ export function createCausticsFlowMaterial(profile, textureBank) {
     const baseUv = uv().mul(2.4);
     const t = time.mul(uSpeed);
 
-    // Two-phase flow-map advection prevents stretching artifacts cleanly
     const flowSample = tslTexture(flowTex, baseUv.add(vec2(t.mul(0.08), t.mul(-0.05)))).rg.sub(0.5).mul(2.0);
     const flowOffset = flowSample.mul(float(grade.flowStrength));
 
@@ -169,21 +179,22 @@ export function createCausticsFlowMaterial(profile, textureBank) {
 
     const cA = tslTexture(causticsTex, uvA).rgb;
     const cB = tslTexture(causticsTex, uvB).rgb;
-    const interference = cA.mul(cB).mul(2.6).add(cA.add(cB).mul(0.28));
+    // Restrained interference peaks keep dark obsidian pedestal deep and glossy (no milky sludge)
+    const interference = cA.mul(cB).mul(1.25).add(cA.add(cB).mul(0.08));
 
-    // Soft radial ring mask so caustics concentrate elegantly around the pedestal rim
+    // Concentrate subtle optical refractions tightly along the machined ring bevel
     const centered = uv().sub(0.5).mul(2.0);
     const dist = centered.length();
-    const ringFade = float(1.0).sub(dist.sub(0.72).abs().mul(3.4)).clamp(0.0, 1.0);
-    const innerDiscFade = float(1.0).sub(dist.mul(1.06)).clamp(0.0, 1.0).mul(0.45);
-    const mask = ringFade.max(innerDiscFade);
+    const ringFade = float(1.0).sub(dist.sub(0.76).abs().mul(4.5)).clamp(0.0, 1.0);
+    const outerFade = float(1.0).sub(dist.sub(0.86).div(0.14).clamp(0.0, 1.0));
+    const mask = ringFade.mul(outerFade);
 
     const tintMix = mix(uBlendColor, secondaryCol, cB.r.clamp(0.0, 1.0));
-    mat.colorNode = interference.mul(tintMix).mul(uIntensity.mul(1.6));
-    mat.opacityNode = mask.mul(interference.g.clamp(0.0, 1.0)).mul(uIntensity).clamp(0.0, 0.72);
+    mat.colorNode = interference.mul(tintMix).mul(uIntensity.mul(1.05));
+    mat.opacityNode = mask.mul(interference.g.clamp(0.0, 1.0)).mul(uIntensity).clamp(0.0, 0.28);
   } else {
     mat.colorNode = uBlendColor;
-    mat.opacityNode = float(0.18);
+    mat.opacityNode = float(0.08);
   }
 
   mat.userData = { uIntensity, uSpeed, uBlendColor };
@@ -191,8 +202,8 @@ export function createCausticsFlowMaterial(profile, textureBank) {
 }
 
 /**
- * Creates a translucent backlit subsurface-scattering (SSS) core material
- * combining MeshPhysical sheen/thickness/attenuation with a view-dependent rim scatter node.
+ * Creates a restrained backlit subsurface-scattering (SSS) core cushion material.
+ * Never produces milky white glare underneath hero instruments.
  */
 export function createSubsurfaceCoreMaterial(profile, textureBank) {
   const grade = computeThemeColorGrade(profile);
@@ -203,37 +214,37 @@ export function createSubsurfaceCoreMaterial(profile, textureBank) {
   const mat = new MeshPhysicalNodeMaterial({
     color: coreCol,
     metalness: 0.08,
-    roughness: 0.24,
+    roughness: 0.36,
     roughnessMap: roughMap,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.08,
-    sheen: 0.65,
-    sheenRoughness: 0.35,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.22,
+    sheen: 0.16,
+    sheenRoughness: 0.45,
     sheenColor: secCol,
-    thickness: 0.9,
+    thickness: 0.55,
     attenuationColor: coreCol,
-    attenuationDistance: 0.85,
-    iridescence: profile?.chassisIridescence || 0.22,
+    attenuationDistance: 0.9,
+    iridescence: (profile?.chassisIridescence || 0.08) * 0.5,
     iridescenceIOR: 1.38,
+    envMapIntensity: 0.32,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.18,
     depthWrite: false,
     side: DoubleSide
   });
 
   const viewDir = cameraPosition.sub(positionWorld).normalize();
   const nDotV = normalWorld.dot(viewDir).abs().saturate();
-  // Wrap-diffuse SSS approximation boosts thin grazing silhouettes + inner transmission
-  const wrapRim = float(1.0).sub(nDotV).pow(2.0);
-  const pulse = float(0.84).add(time.mul(2.1).sin().mul(0.16));
-  const sssStrength = float(grade.sssIntensity).mul(wrapRim.mul(1.15).add(0.18)).mul(pulse);
+  const wrapRim = float(1.0).sub(nDotV).pow(2.6);
+  const pulse = float(0.86).add(time.mul(2.1).sin().mul(0.14));
+  const sssStrength = float(grade.sssIntensity).mul(wrapRim.mul(0.85).add(0.10)).mul(pulse);
   mat.emissiveNode = mix(tslColor(coreCol), tslColor(secCol), wrapRim).mul(sssStrength);
 
   return mat;
 }
 
 /**
- * Soft depth-faded volumetric light-shaft cone material (zero hard cone edges).
+ * Whisper-soft depth-faded volumetric light-shaft cone material (zero hard edges, zero wash).
  */
 export function createVolumetricShaftMaterial(profile, options = {}) {
   const grade = computeThemeColorGrade(profile);
@@ -241,9 +252,8 @@ export function createVolumetricShaftMaterial(profile, options = {}) {
   const uOpacity = uniform(options.opacity ?? grade.volumetricIntensity);
 
   const viewDir = cameraPosition.sub(positionWorld).normalize();
-  const edgeFade = normalWorld.dot(viewDir).abs().saturate().pow(1.85);
-  // UV.y fades smoothly from bright emitter origin (1) down to wispy floor dissipation (0)
-  const heightFade = uv().y.pow(1.7).mul(float(1.0).sub(uv().y.pow(6.0)));
+  const edgeFade = normalWorld.dot(viewDir).abs().saturate().pow(2.8);
+  const heightFade = uv().y.pow(2.0).mul(float(1.0).sub(uv().y.pow(5.0)));
 
   const mat = new MeshBasicNodeMaterial({
     transparent: true,
@@ -251,40 +261,40 @@ export function createVolumetricShaftMaterial(profile, options = {}) {
     blending: AdditiveBlending,
     side: DoubleSide
   });
-  mat.colorNode = tslColor(shaftColor).mul(float(1.25));
-  mat.opacityNode = edgeFade.mul(heightFade).mul(uOpacity).clamp(0.0, 0.55);
+  mat.colorNode = tslColor(shaftColor).mul(float(0.68));
+  mat.opacityNode = edgeFade.mul(heightFade).mul(uOpacity).clamp(0.0, 0.18);
   mat.userData = { uOpacity };
   return mat;
 }
 
 /**
- * Builds the planar reflection layer sitting flush above the machined turntable deck.
- * Uses real-time WebGPU/TSL `reflector()` on GPU hardware; uses a Fresnel sheen disc
- * on software WebGL so scene framing stays identical without dual-pass stalls.
+ * Builds the circular smoked-obsidian planar reflection layer flush over the turntable deck.
+ * Uses CircleGeometry so specular sheen NEVER spills outside the pedestal on ANY backend.
  */
 export function createReflectivePedestalMesh(profile, { isSoftwareGl = false, floorY = -0.84 } = {}) {
   const grade = computeThemeColorGrade(profile);
-  const geo = new PlaneGeometry(4.2, 4.2);
+  const geo = new CircleGeometry(2.12, 64);
 
   let mat = null;
   let reflectorNode = null;
 
   if (!isSoftwareGl && typeof reflector === 'function') {
     try {
-      reflectorNode = reflector({ resolutionScale: 0.65 });
+      reflectorNode = reflector({ resolutionScale: 0.5 });
       const viewDir = cameraPosition.sub(positionWorld).normalize();
       const nDotV = normalWorld.dot(viewDir).abs().saturate();
-      const fresnel = float(0.22).add(float(1.0).sub(nDotV).pow(2.6).mul(0.78));
+      // Deep smoked-obsidian Fresnel reflection (crisp hero mirror, never milky horizon wash)
+      const fresnel = float(0.08).add(float(1.0).sub(nDotV).pow(3.0).mul(0.68));
       const centered = uv().sub(0.5).mul(2.0);
-      const discMask = float(1.0).sub(centered.length().sub(0.78).div(0.22).clamp(0.0, 1.0));
+      const discMask = float(1.0).sub(centered.length().sub(0.76).div(0.24).clamp(0.0, 1.0));
 
       mat = new MeshBasicNodeMaterial({
         transparent: true,
         depthWrite: false
       });
-      const tint = tslColor(new Color(profile?.isLight ? '#dbeafe' : '#0b1220'));
-      mat.colorNode = mix(tint, reflectorNode.rgb, float(0.92));
-      mat.opacityNode = fresnel.mul(discMask).mul(float(Math.min(0.62, grade.reflectionStrength * 1.18))).clamp(0.0, 0.58);
+      const tint = tslColor(new Color(profile?.isLight ? '#182234' : '#04070e'));
+      mat.colorNode = mix(tint, reflectorNode.rgb.mul(float(0.62)), float(0.72));
+      mat.opacityNode = fresnel.mul(discMask).mul(float(Math.min(0.46, grade.reflectionStrength * 1.15))).clamp(0.0, 0.42);
     } catch {
       reflectorNode = null;
       mat = null;
@@ -293,21 +303,22 @@ export function createReflectivePedestalMesh(profile, { isSoftwareGl = false, fl
 
   if (!mat) {
     mat = new MeshPhysicalMaterial({
-      color: new Color(profile?.isLight ? '#cbd5e1' : '#0f172a'),
-      metalness: 0.92,
-      roughness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
+      color: new Color(profile?.isLight ? '#141c2c' : '#04070d'),
+      metalness: 0.58,
+      roughness: 0.24,
+      clearcoat: 0.52,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 0.42,
       transparent: true,
-      opacity: grade.reflectionStrength * 0.58,
+      opacity: Math.min(0.36, grade.reflectionStrength * 0.95),
       depthWrite: false
     });
   }
 
   const mesh = new Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = floorY + 0.008;
-  // Reflector target needs to be added to scene/parent tree
+  mesh.position.y = floorY + 0.004;
+  mesh.renderOrder = 1;
   if (reflectorNode?.target) {
     mesh.add(reflectorNode.target);
   }

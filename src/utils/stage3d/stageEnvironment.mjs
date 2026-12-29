@@ -50,10 +50,10 @@ export function computeStageBackdropStyle(profile, isSettling = false) {
 
   return {
     background: isLight
-      ? `radial-gradient(ellipse 68% 82% at 50% 62%, ${primaryGlow}14 0%, rgba(15, 22, 34, 0.94) 52%, rgba(7, 10, 18, 0.99) 100%)`
-      : `radial-gradient(ellipse 68% 82% at 50% 62%, ${primaryGlow}14 0%, rgba(7, 10, 18, 0.95) 54%, rgba(3, 5, 10, 0.99) 100%)`,
-    borderColor: isSettling ? `${secondary}66` : `rgba(255, 255, 255, 0.14)`,
-    boxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.10), inset 0 -16px 32px rgba(2, 4, 10, ${isLight ? 0.24 : 0.68}), 0 18px 44px rgba(2, 4, 10, ${isLight ? 0.18 : 0.50})`,
+      ? `radial-gradient(ellipse 64% 78% at 50% 60%, ${primaryGlow}0e 0%, rgba(12, 17, 27, 0.96) 50%, rgba(5, 8, 14, 1) 100%)`
+      : `radial-gradient(ellipse 64% 78% at 50% 60%, ${primaryGlow}0c 0%, rgba(6, 9, 16, 0.97) 52%, rgba(2, 4, 9, 1) 100%)`,
+    borderColor: isSettling ? `${secondary}55` : `rgba(255, 255, 255, 0.11)`,
+    boxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -18px 36px rgba(1, 3, 8, ${isLight ? 0.34 : 0.78}), 0 18px 44px rgba(1, 3, 8, ${isLight ? 0.22 : 0.56})`,
     opticalGrade: grade
   };
 }
@@ -97,11 +97,13 @@ function createContactShadowTexture(size = 64) {
       const dx = (x - half) / half;
       const dy = (y - half) / half;
       const dist = Math.min(1, Math.hypot(dx, dy));
-      const alpha = Math.pow(Math.max(0, 1 - dist), 2.15) * 0.68;
+      const core = Math.pow(Math.max(0, 1 - dist), 4.2);
+      const penumbra = Math.pow(Math.max(0, 1 - dist), 1.8) * 0.42;
+      const alpha = Math.min(0.90, (core * 0.78 + penumbra) * 0.90);
       const p = (y * size + x) * 4;
-      data[p] = 2;
-      data[p + 1] = 4;
-      data[p + 2] = 9;
+      data[p] = 1;
+      data[p + 1] = 2;
+      data[p + 2] = 6;
       data[p + 3] = Math.round(alpha * 255);
     }
   }
@@ -128,6 +130,7 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false, texture
   const deck = new Mesh(deckGeo, mat.stageFloor);
   deck.position.y = floorY - 0.04;
   deck.receiveShadow = !isSoftwareGl;
+  deck.renderOrder = 0;
   root.add(deck);
 
   // 1b. Planar Reflection Layer flush over turntable deck (live TSL reflector on GPU, Fresnel disc fallback on software GL)
@@ -141,7 +144,8 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false, texture
   disposableExtras.push(causticsGeo, causticsMat);
   const causticsMesh = new Mesh(causticsGeo, causticsMat);
   causticsMesh.rotation.x = -Math.PI / 2;
-  causticsMesh.position.y = floorY + 0.014;
+  causticsMesh.position.y = floorY + 0.009;
+  causticsMesh.renderOrder = 2;
   root.add(causticsMesh);
 
   // Outer machined bevel bezel ring + Fresnel grazing rim halo
@@ -149,70 +153,76 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false, texture
   const outerBezel = new Mesh(outerBezelGeo, mat.trim);
   outerBezel.rotation.x = Math.PI / 2;
   outerBezel.position.y = floorY + 0.005;
+  outerBezel.renderOrder = 2;
   root.add(outerBezel);
 
   const fresnelRimMat = createFresnelRimMaterial(profile, {
     colorHex: grade.accentHex,
     power: grade.fresnelPower,
-    intensity: grade.fresnelIntensity,
-    opacity: 0.34
+    intensity: grade.fresnelIntensity * 0.78,
+    opacity: 0.24
   });
   disposableExtras.push(fresnelRimMat);
-  const fresnelHalo = new Mesh(new TorusGeometry(2.22, 0.042, 14, 72), fresnelRimMat);
+  const fresnelHalo = new Mesh(new TorusGeometry(2.22, 0.036, 14, 72), fresnelRimMat);
   fresnelHalo.rotation.x = Math.PI / 2;
-  fresnelHalo.position.y = floorY + 0.008;
+  fresnelHalo.position.y = floorY + 0.007;
+  fresnelHalo.renderOrder = 2;
   root.add(fresnelHalo);
 
-  // Subtle backlit subsurface-scattering optic cushion beneath pedestal center
+  // Restrained backlit subsurface-scattering optic halo ring seated flush beneath the hero instrument
   const sssMat = createSubsurfaceCoreMaterial(profile, textureBank);
-  const sssGeo = new SphereGeometry(0.92, 24, 16);
+  const sssGeo = new TorusGeometry(0.64, 0.032, 14, 64);
   disposableExtras.push(sssMat, sssGeo);
   const sssShell = new Mesh(sssGeo, sssMat);
-  sssShell.scale.set(1.25, 0.14, 1.25);
-  sssShell.position.y = floorY + 0.015;
+  sssShell.rotation.x = Math.PI / 2;
+  sssShell.scale.set(1.0, 1.0, 0.28);
+  sssShell.position.y = floorY + 0.008;
+  sssShell.renderOrder = 2;
   root.add(sssShell);
 
   // Fine recessed energy inlay ring in the machined turntable
-  const energyRingGeo = new TorusGeometry(1.52, 0.010, 10, 72);
+  const energyRingGeo = new TorusGeometry(1.52, 0.008, 12, 80);
   const energyRing = new Mesh(energyRingGeo, mat.corePrimary);
   energyRing.rotation.x = Math.PI / 2;
   energyRing.position.y = floorY + 0.014;
+  energyRing.renderOrder = 4;
   root.add(energyRing);
 
-  // 2. Soft Radial Contact Shadow Plane (offset >= 0.02 above deck to prevent Z-fighting)
+  // 2. Deep Multi-Lobe Contact Shadow Plane (grounds hardware cleanly with zero milky bleed)
   const shadowTex = createContactShadowTexture(64);
   const shadowMat = new MeshBasicMaterial({
     map: shadowTex,
     transparent: true,
     depthWrite: false,
-    opacity: 0.78
+    opacity: 0.88
   });
   disposableExtras.push(shadowTex, shadowMat);
-  const shadowPlane = new Mesh(new CircleGeometry(1.52, 40), shadowMat);
+  const shadowPlane = new Mesh(new CircleGeometry(1.48, 48), shadowMat);
   shadowPlane.rotation.x = -Math.PI / 2;
-  shadowPlane.position.y = floorY + 0.022;
+  shadowPlane.position.y = floorY + 0.018;
+  shadowPlane.renderOrder = 3;
   root.add(shadowPlane);
 
-  // 2b. Whisper-Subtle Volumetric Studio Fill Shafts (never a muddy fog wall)
+  // 2b. Ultra-Subtle Volumetric Studio Rim Shafts (never washes the card flanks)
   const shaftKeyMat = createVolumetricShaftMaterial(profile, {
     colorHex: profile.keyColor || grade.accentHex,
-    opacity: grade.volumetricIntensity * 0.16
+    opacity: grade.volumetricIntensity * 0.09
   });
   const shaftRimMat = createVolumetricShaftMaterial(profile, {
     colorHex: grade.secondaryHex,
-    opacity: grade.volumetricIntensity * 0.12
+    opacity: grade.volumetricIntensity * 0.06
   });
-  const shaftGeo = new ConeGeometry(1.65, 3.6, 20, 1, true);
+  const shaftGeo = new ConeGeometry(1.15, 3.2, 20, 1, true);
   disposableExtras.push(shaftKeyMat, shaftRimMat, shaftGeo);
 
   const shaftKey = new Mesh(shaftGeo, shaftKeyMat);
-  shaftKey.position.set(-1.55, 1.15, -1.35);
+  shaftKey.position.set(-1.75, 1.25, -1.65);
   shaftKey.rotation.set(0.18, 0.25, -0.44);
   root.add(shaftKey);
 
   const shaftRim = new Mesh(shaftGeo, shaftRimMat);
-  shaftRim.scale.set(0.72, 0.88, 0.72);
-  shaftRim.position.set(1.80, 0.95, -1.45);
+  shaftRim.scale.set(0.62, 0.78, 0.62);
+  shaftRim.position.set(1.92, 1.05, -1.75);
   shaftRim.rotation.set(0.22, -0.35, 0.52);
   root.add(shaftRim);
 
@@ -242,47 +252,48 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false, texture
   tickInst.computeBoundingSphere();
   root.add(tickInst);
 
-  // 3b. 24 Instanced Orbital Micro-Prism Structural Fins (1 draw call)
-  const finCount = isSoftwareGl ? 16 : 24;
-  const finGeo = ensureUv1ForAO(new BoxGeometry(0.028, 0.09, 0.04));
+  // 3b. Low-Profile Machined Bevel Lugs seated flush on the outer turntable bezel (replaces floating shards)
+  const finCount = isSoftwareGl ? 12 : 18;
+  const finGeo = ensureUv1ForAO(new BoxGeometry(0.055, 0.022, 0.11));
   const finInst = new InstancedMesh(finGeo, mat.secondaryMetal, finCount);
   finInst.frustumCulled = false;
   for (let i = 0; i < finCount; i++) {
     const a = (i / finCount) * Math.PI * 2;
-    const r = 2.66 + (i % 2) * 0.18;
-    _dummy.position.set(Math.cos(a) * r, -0.58 + (i % 3) * 0.09, Math.sin(a) * r * 0.48 - 0.35);
-    _dummy.rotation.set(0.25, -a + Math.PI / 2, 0.12 * (i % 2 === 0 ? 1 : -1));
-    const hScale = 0.65 + (i % 4) * 0.32;
-    _dummy.scale.set(1, hScale, 1);
+    const r = 2.08;
+    _dummy.position.set(Math.cos(a) * r, floorY + 0.016, Math.sin(a) * r);
+    _dummy.rotation.set(0, -a + Math.PI / 2, 0);
+    _dummy.scale.set(i % 3 === 0 ? 1.25 : 0.9, 1, i % 3 === 0 ? 1.2 : 0.85);
     _dummy.updateMatrix();
     finInst.setMatrixAt(i, _dummy.matrix);
-    _tmpColor.copy(i % 4 === 0 ? primaryCol : (i % 2 === 0 ? secondaryCol : trimCol));
+    _tmpColor.copy(i % 6 === 0 ? primaryCol : (i % 3 === 0 ? secondaryCol : trimCol));
     finInst.setColorAt(i, _tmpColor);
   }
   finInst.instanceMatrix.needsUpdate = true;
   if (finInst.instanceColor) finInst.instanceColor.needsUpdate = true;
   finInst.computeBoundingSphere();
+  finInst.renderOrder = 3;
   root.add(finInst);
 
   // 4. Low-Profile Flush Turntable Halo Ring (replaces distracting mid-air bars & diagonal hoops)
   const orbitGroup = new Group();
-  const flushArcA = new Mesh(new TorusGeometry(2.04, 0.006, 8, 72, Math.PI * 0.42), mat.holoRing);
+  const flushArcA = new Mesh(new TorusGeometry(2.04, 0.005, 10, 80, Math.PI * 0.42), mat.holoRing);
   flushArcA.rotation.x = Math.PI / 2;
-  const flushArcB = new Mesh(new TorusGeometry(2.04, 0.006, 8, 72, Math.PI * 0.42), mat.holoRing);
+  const flushArcB = new Mesh(new TorusGeometry(2.04, 0.005, 10, 80, Math.PI * 0.42), mat.holoRing);
   flushArcB.rotation.set(Math.PI / 2, 0, Math.PI);
-  const counterArc = new Mesh(new TorusGeometry(1.70, 0.005, 8, 64, Math.PI * 0.85), mat.energySecondaryBeam);
+  const counterArc = new Mesh(new TorusGeometry(1.70, 0.004, 10, 72, Math.PI * 0.85), mat.energySecondaryBeam);
   counterArc.rotation.x = Math.PI / 2;
   orbitGroup.add(flushArcA, flushArcB, counterArc);
   orbitGroup.position.y = floorY + 0.015;
+  orbitGroup.renderOrder = 4;
   root.add(orbitGroup);
 
-  // 5. Delicate Outer-Perimeter Micro-Particles (zero foreground clutter, 1 draw call)
-  const moteCount = isSoftwareGl ? 18 : 28;
-  const moteGeo = new SphereGeometry(0.014, 8, 8);
+  // 5. Delicate Outer-Perimeter Micro-Particles (zero foreground clutter, zero bright white speckles)
+  const moteCount = isSoftwareGl ? 14 : 24;
+  const moteGeo = new SphereGeometry(0.010, 8, 8);
   const moteMat = new MeshBasicMaterial({
-    color: new Color('#ffffff'),
+    color: new Color('#c9d8ef'),
     transparent: true,
-    opacity: 0.44,
+    opacity: 0.24,
     blending: AdditiveBlending,
     depthWrite: false
   });
@@ -340,14 +351,14 @@ export function buildStudioStageEnvironment(mat, { isSoftwareGl = false, texture
     // Subtle volumetric light breathing (kept whisper-soft)
     if (shaftKeyMat.userData?.uOpacity) {
       shaftKeyMat.userData.uOpacity.value =
-        grade.volumetricIntensity * (0.14 + Math.sin(t * 0.85) * 0.03) * (isSettling ? 0.65 : 1.0);
+        grade.volumetricIntensity * (0.08 + Math.sin(t * 0.85) * 0.02) * (isSettling ? 0.65 : 1.0);
     }
     if (shaftRimMat.userData?.uOpacity) {
       shaftRimMat.userData.uOpacity.value =
-        grade.volumetricIntensity * (0.11 + Math.cos(t * 0.72) * 0.02) * (isSettling ? 1.1 - settle01 * 0.4 : 1.0);
+        grade.volumetricIntensity * (0.05 + Math.cos(t * 0.72) * 0.015) * (isSettling ? 1.1 - settle01 * 0.4 : 1.0);
     }
 
-    moteMat.opacity = isSettling ? Math.max(0.16, 0.44 - settle01 * 0.24) : 0.44;
+    moteMat.opacity = isSettling ? Math.max(0.08, 0.24 - settle01 * 0.14) : 0.24;
 
     for (let i = 0; i < moteCount; i++) {
       const pt = computeParticleOrbitPoint(i, moteCount, t, progress01, settle01, isSettling);

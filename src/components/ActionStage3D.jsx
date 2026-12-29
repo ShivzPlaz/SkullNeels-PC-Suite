@@ -15,8 +15,11 @@ import {
 import {
   clamp,
   dot,
+  emissive,
   float,
   mix,
+  mrt,
+  output,
   pass,
   screenUV,
   vec3,
@@ -472,7 +475,7 @@ export default function ActionStage3D({
           } catch {}
         }
         scene.environment = cachedEnv.envTarget.texture;
-        scene.environmentIntensity = (activeProfile.envIntensity ?? 1.0) * 0.88;
+        scene.environmentIntensity = (activeProfile.envIntensity ?? 1.0) * 0.44;
 
         const camera = new PerspectiveCamera(30, width / height, 0.1, 40);
         camera.position.set(0, 0.46, 4.22);
@@ -481,10 +484,10 @@ export default function ActionStage3D({
         const materials = createThemeStageMaterials(themeId, textureBank);
         ctx.materials = materials;
 
-        // Balanced 3-Point Product-Photography Studio Lighting (sharp metallic bevels, zero overexposure)
+        // Calibrated Cinema 3-Point Studio Lighting (deep obsidian contrast, zero glass/bezel washout)
         const keyLight = new DirectionalLight(
           new Color(activeProfile.keyColor || '#fff4e6'),
-          (activeProfile.keyIntensity || 2.2) * 0.92
+          (activeProfile.keyIntensity || 2.2) * 0.68
         );
         keyLight.position.set(3.8, 5.4, 4.4);
         if (!isSoftwareGl) {
@@ -492,40 +495,41 @@ export default function ActionStage3D({
           keyLight.shadow.mapSize.set(2048, 2048);
           keyLight.shadow.camera.near = 1;
           keyLight.shadow.camera.far = 14;
-          const d = 2.6;
+          const d = 2.35;
           keyLight.shadow.camera.left = -d;
           keyLight.shadow.camera.right = d;
           keyLight.shadow.camera.top = d;
           keyLight.shadow.camera.bottom = -d;
-          keyLight.shadow.radius = 2.8;
-          keyLight.shadow.bias = -0.00025;
-          keyLight.shadow.normalBias = 0.018;
+          keyLight.shadow.radius = 3.2;
+          keyLight.shadow.bias = -0.0002;
+          keyLight.shadow.normalBias = 0.015;
         }
 
-        // Restrained hemisphere fill preserves deep obsidian contact shadows
+        // Restrained hemisphere fill preserves deep recessed shadows
         const hemiLight = new HemisphereLight(
-          new Color(activeProfile.isLight ? '#eef6ff' : '#9cc2f0'),
-          new Color(activeProfile.isLight ? '#cbd5e1' : '#111722'),
-          activeProfile.isLight ? 0.85 : 0.62
+          new Color(activeProfile.isLight ? '#dde8f8' : '#7ba0cc'),
+          new Color(activeProfile.isLight ? '#94a3b8' : '#080c14'),
+          activeProfile.isLight ? 0.36 : 0.24
         );
 
         const accentRim = new DirectionalLight(
           new Color(activeProfile.rimAColor || activeProfile.coreColor),
-          (activeProfile.rimAIntensity || 1.45) * 0.78
+          (activeProfile.rimAIntensity || 1.45) * 0.46
         );
         accentRim.position.set(-4.6, 2.2, -3.2);
 
         const secondaryRim = new DirectionalLight(
           new Color(activeProfile.rimBColor || activeProfile.secondaryColor),
-          (activeProfile.rimBIntensity || 1.25) * 0.72
+          (activeProfile.rimBIntensity || 1.25) * 0.36
         );
         secondaryRim.position.set(4.5, -1.2, -3.2);
 
-        const coreGlowLight = new PointLight(new Color(activeProfile.coreColor), 0.85, 6.5, 1.85);
-        coreGlowLight.position.set(0, 0.22, 1.65);
+        // Offset slightly off-axis so sapphire crystal catches a crisp bevel highlight instead of a white blob
+        const coreGlowLight = new PointLight(new Color(activeProfile.coreColor), 0.30, 4.5, 2.2);
+        coreGlowLight.position.set(0.32, 0.38, 1.85);
 
-        const floorBounceLight = new PointLight(new Color(activeProfile.secondaryColor), 0.38, 5.2, 2.0);
-        floorBounceLight.position.set(0, -1.10, 0.95);
+        const floorBounceLight = new PointLight(new Color(activeProfile.secondaryColor), 0.16, 4.2, 2.2);
+        floorBounceLight.position.set(0, -1.08, 0.95);
 
         scene.add(keyLight, hemiLight, accentRim, secondaryRim, coreGlowLight, floorBounceLight);
 
@@ -543,35 +547,53 @@ export default function ActionStage3D({
         });
         scene.add(rig.root);
 
-        // Streamlined WebGPU TSL RenderPipeline (GPU hardware only):
-        // Crisp PBR + light Bloom + Theme Color Grade + Vignette + FXAA
-        // (Heavy GTAO, Denoise, and radialBlur passes removed for fast boot & 60fps response.)
+        // Selective MRT Emissive Bloom + Zero-Leak Alpha-Weighted Color Grade + LDR FXAA (GPU hardware only)
         let renderPipeline = null;
         if (!isSoftwareGl) {
           try {
             renderPipeline = new RenderPipeline(renderer);
             const scenePass = pass(scene, camera);
-            const sceneColor = scenePass.getTextureNode('output');
+            let baseColor;
+            let bloomPass;
+            try {
+              scenePass.setMRT(mrt({ output, emissive }));
+              baseColor = scenePass.getTextureNode('output');
+              const emissiveColor = scenePass.getTextureNode('emissive');
+              bloomPass = bloom(
+                emissiveColor,
+                grade.bloomStrength * 0.85,
+                grade.bloomRadius,
+                0.18
+              );
+            } catch {
+              baseColor = scenePass.getTextureNode('output');
+              bloomPass = bloom(
+                baseColor,
+                grade.bloomStrength * 0.55,
+                grade.bloomRadius * 0.72,
+                Math.min(1.18, Math.max(0.96, grade.bloomThreshold * 1.12))
+              );
+            }
 
-            const bloomPass = bloom(
-              sceneColor,
-              grade.bloomStrength * 0.65,
-              grade.bloomRadius * 0.80,
-              Math.min(1.12, grade.bloomThreshold * 1.08)
-            );
-            const bloomed = sceneColor.add(bloomPass);
+            const baseAlpha = baseColor.a.clamp(0.0, 1.0);
+            const bloomLuma = dot(bloomPass.rgb, vec3(0.2126, 0.7152, 0.0722));
+            const outAlpha = baseAlpha.max(bloomLuma.mul(0.55).clamp(0.0, 0.28)).clamp(0.0, 1.0);
 
-            // Dynamic Theme Color Grading (contrast, saturation, lift/gain tint, soft vignette)
-            const luma = dot(bloomed.rgb, vec3(0.2126, 0.7152, 0.0722));
-            const saturated = mix(vec3(luma), bloomed.rgb, float(grade.saturation));
+            const rawRgb = baseColor.rgb.add(bloomPass.rgb);
+            const luma = dot(rawRgb, vec3(0.2126, 0.7152, 0.0722));
+            const saturated = mix(vec3(luma), rawRgb, float(grade.saturation));
             const contrasted = saturated.sub(0.5).mul(float(grade.contrast)).add(0.5);
-            const graded = contrasted
+            const gradedRaw = contrasted
               .mul(vec3(grade.gainRgb[0], grade.gainRgb[1], grade.gainRgb[2]))
               .add(vec3(grade.liftRgb[0], grade.liftRgb[1], grade.liftRgb[2]));
 
             const vigDist = screenUV.sub(0.5).length();
-            const vignette = float(1.0).sub(vigDist.mul(float(grade.vignetteStrength * 1.4))).clamp(0.78, 1.0);
-            const preAa = vec4(clamp(graded.mul(vignette), 0.0, 4.0), bloomed.a);
+            const vignette = float(1.0).sub(vigDist.mul(float(grade.vignetteStrength * 1.25))).clamp(0.82, 1.0);
+
+            // Weight lift/contrast strictly by baseAlpha so transparent canvas pixels stay pure zero (zero leaks)
+            const gradedOpaque = mix(vec3(0.0), clamp(gradedRaw.mul(vignette), 0.0, 1.0), baseAlpha);
+            const softHalo = mix(bloomPass.rgb.mul(0.52), vec3(0.0), baseAlpha);
+            const preAa = vec4(clamp(gradedOpaque.add(softHalo), 0.0, 1.0), outAlpha);
             renderPipeline.outputNode = fxaa(preAa);
             ctx.renderPipeline = renderPipeline;
           } catch {
@@ -660,8 +682,8 @@ export default function ActionStage3D({
             isSettling ? activeProfile.secondaryColor : activeProfile.coreColor
           );
           coreGlowLight.intensity = isSettling
-            ? 0.95 - settle01 * 0.25
-            : 0.78 + Math.sin(elapsedSec * 2.4) * 0.14 * (isReduced ? 0 : 1);
+            ? 0.36 - settle01 * 0.12
+            : 0.28 + Math.sin(elapsedSec * 2.4) * 0.06 * (isReduced ? 0 : 1);
 
           const liveMotionFactor = isReduced ? 0 : (1 - settle01 * 0.85);
           const targetCamX = Math.sin(elapsedSec * 0.46) * 0.20 * liveMotionFactor;
@@ -832,7 +854,7 @@ export default function ActionStage3D({
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
-          opacity: profile.isLight ? 0.22 : 0.24,
+          opacity: profile.isLight ? 0.12 : 0.11,
           backgroundImage: profile.isLight
             ? 'radial-gradient(rgba(15,23,42,0.16) 1px, transparent 1px)'
             : 'radial-gradient(rgba(255,255,255,0.15) 1px, transparent 1px)',

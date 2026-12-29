@@ -337,13 +337,14 @@ export function generateHdriSkyData(width = 128, height = 64, profile = {}) {
   const secRgb = hexToRgb01(profile?.secondaryColor, [0.13, 0.95, 0.77]);
   const keyRgb = hexToRgb01(profile?.keyColor, [1.0, 0.97, 0.92]);
 
-  const zenith = isLight ? [0.68, 0.78, 0.94] : [0.04, 0.07, 0.14];
-  const ground = isLight ? [0.26, 0.30, 0.38] : [0.02, 0.03, 0.06];
+  // Deep dark cinema-studio cyclorama eliminates milky ambient wash and horizon light leaks
+  const zenith = isLight ? [0.16, 0.19, 0.25] : [0.014, 0.020, 0.036];
+  const ground = isLight ? [0.06, 0.07, 0.10] : [0.004, 0.006, 0.012];
   const horizon = isLight
-    ? [lerp(0.88, coreRgb[0], 0.18), lerp(0.91, coreRgb[1], 0.18), lerp(0.96, coreRgb[2], 0.18)]
-    : [lerp(0.10, coreRgb[0], 0.28), lerp(0.12, coreRgb[1], 0.28), lerp(0.18, coreRgb[2], 0.28)];
+    ? [lerp(0.11, coreRgb[0], 0.08), lerp(0.13, coreRgb[1], 0.08), lerp(0.16, coreRgb[2], 0.08)]
+    : [lerp(0.018, coreRgb[0], 0.06), lerp(0.022, coreRgb[1], 0.06), lerp(0.032, coreRgb[2], 0.06)];
 
-  // Key sun direction normalized
+  // Key studio specular light direction normalized
   const sunDirX = 0.56;
   const sunDirY = 0.62;
   const sunDirZ = 0.55;
@@ -358,55 +359,58 @@ export function generateHdriSkyData(width = 128, height = 64, profile = {}) {
     const sinPhi = Math.sin(phi);
     const dy = Math.cos(phi);
 
+    // Continuous smoothstep blend across the horizon (ZERO sharp discontinuity seam)
+    const skyMix = clamp01(dy * 0.5 + 0.5);
+    const upWeight = skyMix * skyMix * (3 - 2 * skyMix);
+
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width;
       const theta = u * Math.PI * 2;
       const dx = sinPhi * Math.cos(theta);
       const dz = sinPhi * Math.sin(theta);
 
-      let r;
-      let g;
-      let b;
-      if (dy >= 0) {
-        const t = Math.pow(dy, 0.65);
-        r = lerp(horizon[0], zenith[0], t);
-        g = lerp(horizon[1], zenith[1], t);
-        b = lerp(horizon[2], zenith[2], t);
-        // Subtle procedural atmospheric cloud scatter
+      let r = lerp(ground[0], zenith[0], upWeight);
+      let g = lerp(ground[1], zenith[1], upWeight);
+      let b = lerp(ground[2], zenith[2], upWeight);
+
+      // Smooth Gaussian horizon band (never discontinuous at dy = 0)
+      const hBand = Math.exp(-Math.pow(dy / 0.34, 2));
+      r = lerp(r, horizon[0], hBand * 0.55);
+      g = lerp(g, horizon[1], hBand * 0.55);
+      b = lerp(b, horizon[2], hBand * 0.55);
+
+      // Subtle overhead studio texture variation strictly well above horizon
+      const upperMask = Math.pow(clamp01((dy - 0.15) / 0.85), 2.0);
+      if (upperMask > 0.001) {
         const cloud = fbm2D(u, v, { octaves: 3, basePeriod: 6, seed: 809 });
-        const cloudMask = Math.max(0, 1 - dy * 1.15) * Math.max(0, cloud - 0.35);
-        r += cloudMask * (isLight ? 0.35 : 0.18) * (0.65 + coreRgb[0] * 0.35);
-        g += cloudMask * (isLight ? 0.35 : 0.18) * (0.65 + coreRgb[1] * 0.35);
-        b += cloudMask * (isLight ? 0.35 : 0.18) * (0.65 + coreRgb[2] * 0.35);
-      } else {
-        const t = Math.pow(Math.min(1, -dy), 0.7);
-        r = lerp(horizon[0] * 0.7, ground[0], t);
-        g = lerp(horizon[1] * 0.7, ground[1], t);
-        b = lerp(horizon[2] * 0.7, ground[2], t);
+        const texVar = upperMask * Math.max(0, cloud - 0.48) * (isLight ? 0.08 : 0.035);
+        r += texVar * (0.7 + coreRgb[0] * 0.3);
+        g += texVar * (0.7 + coreRgb[1] * 0.3);
+        b += texVar * (0.7 + coreRgb[2] * 0.3);
       }
 
-      // Studio softbox ribbon A (primary theme accent rim reflection)
+      // Tight, shaped studio softbox strip A (crisp colored rim glint on metallic bevels)
       const boxA =
-        Math.exp(-Math.pow((dx + 0.72) / 0.28, 2)) *
-        Math.exp(-Math.pow((dy - 0.36) / 0.22, 2)) *
-        (dz < 0.2 ? 1 : 0.2);
-      // Studio softbox ribbon B (secondary theme rim reflection)
+        Math.exp(-Math.pow((dx + 0.78) / 0.14, 2)) *
+        Math.exp(-Math.pow((dy - 0.42) / 0.11, 2)) *
+        (dz < 0.05 ? 1 : Math.exp(-Math.pow((dz - 0.05) / 0.2, 2)));
+      // Tight, shaped studio softbox strip B (crisp secondary rim glint)
       const boxB =
-        Math.exp(-Math.pow((dx - 0.74) / 0.26, 2)) *
-        Math.exp(-Math.pow((dy - 0.22) / 0.24, 2)) *
-        (dz < 0.3 ? 1 : 0.25);
+        Math.exp(-Math.pow((dx - 0.80) / 0.13, 2)) *
+        Math.exp(-Math.pow((dy - 0.28) / 0.11, 2)) *
+        (dz < 0.1 ? 1 : Math.exp(-Math.pow((dz - 0.1) / 0.2, 2)));
 
-      // Overhead crisp studio strip light for metallic bevels
-      const overhead = Math.exp(-Math.pow((dy - 0.92) / 0.18, 2)) * (isLight ? 1.8 : 1.35);
+      // Narrow overhead razor softbox strip (clean horological crystal edge highlight)
+      const overhead = Math.exp(-Math.pow((dy - 0.94) / 0.09, 2)) * (isLight ? 0.85 : 0.62);
 
-      // Directional HDR sun / key specular lobe
+      // Pinpoint HDR key specular lobe (high peak luminance for sharp metallic gleams, tiny solid angle so zero whitewash)
       const sunDot = Math.max(0, dx * sx + dy * sy + dz * sz);
-      const sunLobe = Math.pow(sunDot, 48) * (isLight ? 6.5 : 5.2) + Math.pow(sunDot, 6) * 0.48;
+      const sunLobe = Math.pow(sunDot, 128) * (isLight ? 4.2 : 3.8) + Math.pow(sunDot, 22) * 0.28;
 
-      const rimGain = isLight ? 1.4 : 2.1;
-      r += boxA * coreRgb[0] * rimGain + boxB * secRgb[0] * rimGain * 0.85 + overhead + sunLobe * keyRgb[0];
-      g += boxA * coreRgb[1] * rimGain + boxB * secRgb[1] * rimGain * 0.85 + overhead + sunLobe * keyRgb[1];
-      b += boxA * coreRgb[2] * rimGain + boxB * secRgb[2] * rimGain * 0.85 + overhead + sunLobe * keyRgb[2];
+      const rimGain = isLight ? 0.85 : 1.15;
+      r += boxA * coreRgb[0] * rimGain + boxB * secRgb[0] * rimGain * 0.78 + overhead + sunLobe * keyRgb[0];
+      g += boxA * coreRgb[1] * rimGain + boxB * secRgb[1] * rimGain * 0.78 + overhead + sunLobe * keyRgb[1];
+      b += boxA * coreRgb[2] * rimGain + boxB * secRgb[2] * rimGain * 0.78 + overhead + sunLobe * keyRgb[2];
 
       const p = (y * width + x) * 4;
       data[p] = Math.max(0, r);
@@ -432,7 +436,7 @@ const FLUID_CAUSTIC_THEMES = new Set([
 /**
  * Pure deterministic optical & color-grading profile resolver for all 18 themes.
  * Keeps every technique calibrated per theme so dark neon, warm obsidian, and light
- * porcelain themes all maintain refined cinema-grade contrast.
+ * porcelain themes all maintain deep obsidian contrast with zero blown-out whiteout.
  */
 export function computeThemeColorGrade(profile = {}) {
   const id = profile?.id || 'forged-carbon';
@@ -451,30 +455,31 @@ export function computeThemeColorGrade(profile = {}) {
     isLight,
     toneMapping: 'ACESFilmicToneMapping',
     exposure: isLight
-      ? Math.max(0.96, Math.min(1.06, (profile?.exposure || 1.0)))
-      : Math.max(0.98, Math.min(1.08, (profile?.exposure || 1.04) * 0.98)),
-    bloomThreshold: isLight ? 0.98 : isVolcanic || isPhosphor ? 0.90 : 0.94,
-    bloomStrength: isLight ? 0.16 : isCyber ? 0.30 : isPhosphor || isHolo ? 0.28 : 0.22,
-    bloomRadius: isLight ? 0.28 : 0.34,
-    contrast: isLight ? 1.04 : isVolcanic ? 1.12 : 1.09,
-    saturation: isLight ? 1.04 : isCyber ? 1.12 : isPhosphor ? 1.08 : 1.06,
+      ? Math.max(0.96, Math.min(1.00, (profile?.exposure || 0.98) * 0.94))
+      : Math.max(0.96, Math.min(1.04, (profile?.exposure || 1.0) * 0.90)),
+    bloomThreshold: isLight ? 0.99 : isVolcanic || isPhosphor ? 0.94 : 0.97,
+    bloomStrength: isLight ? 0.11 : isCyber ? 0.22 : isPhosphor || isHolo ? 0.20 : 0.16,
+    bloomRadius: isLight ? 0.20 : 0.26,
+    contrast: isLight ? 1.05 : isVolcanic ? 1.12 : 1.08,
+    saturation: isLight ? 1.06 : isCyber ? 1.14 : isPhosphor ? 1.10 : 1.08,
+    // Keep lift near zero so dark obsidian blacks never turn milky or leak across alpha edges
     liftRgb: isLight
-      ? [0.006, 0.008, 0.012]
-      : [coreRgb[0] * 0.006, coreRgb[1] * 0.006, coreRgb[2] * 0.009],
+      ? [0.001, 0.001, 0.002]
+      : [coreRgb[0] * 0.0015, coreRgb[1] * 0.0015, coreRgb[2] * 0.002],
     gainRgb: isLight
-      ? [1.0, 1.0, 1.01]
-      : [0.98 + coreRgb[0] * 0.04, 0.98 + secRgb[1] * 0.03, 0.99 + secRgb[2] * 0.04],
-    vignetteStrength: isLight ? 0.14 : 0.32,
-    filmGrainOpacity: isLight ? 0.018 : 0.028,
-    causticsIntensity: isFluid ? (isLight ? 0.16 : 0.26) : isVolcanic ? 0.20 : 0.14,
-    causticsSpeed: isFluid ? 0.22 : isCyber ? 0.28 : 0.16,
-    flowStrength: isFluid ? 0.10 : isVolcanic ? 0.12 : 0.07,
-    volumetricIntensity: isLight ? 0.05 : isHolo || isCyber ? 0.10 : 0.08,
-    fresnelPower: isLight ? 3.4 : 3.0,
-    fresnelIntensity: isLight ? 0.30 : 0.48,
-    sssIntensity: isFluid ? 0.32 : isVolcanic ? 0.28 : 0.18,
-    reflectionStrength: isLight ? 0.24 : (profile?.textureMode === 'mirror' ? 0.44 : 0.32),
-    motionBlurGain: isCyber ? 0.14 : 0.10,
+      ? [0.99, 0.99, 1.0]
+      : [0.97 + coreRgb[0] * 0.03, 0.97 + secRgb[1] * 0.02, 0.98 + secRgb[2] * 0.03],
+    vignetteStrength: isLight ? 0.14 : 0.28,
+    filmGrainOpacity: isLight ? 0.014 : 0.022,
+    causticsIntensity: isFluid ? (isLight ? 0.10 : 0.15) : isVolcanic ? 0.12 : 0.08,
+    causticsSpeed: isFluid ? 0.20 : isCyber ? 0.24 : 0.14,
+    flowStrength: isFluid ? 0.08 : isVolcanic ? 0.10 : 0.06,
+    volumetricIntensity: isLight ? 0.025 : isHolo || isCyber ? 0.055 : 0.04,
+    fresnelPower: isLight ? 3.8 : 3.6,
+    fresnelIntensity: isLight ? 0.22 : 0.34,
+    sssIntensity: isFluid ? 0.18 : isVolcanic ? 0.16 : 0.12,
+    reflectionStrength: isLight ? 0.18 : (profile?.textureMode === 'mirror' ? 0.34 : 0.24),
+    motionBlurGain: isCyber ? 0.12 : 0.08,
     accentHex: profile?.coreColor || '#ff7024',
     secondaryHex: profile?.secondaryColor || '#22f3c4'
   };

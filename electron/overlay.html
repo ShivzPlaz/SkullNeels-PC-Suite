@@ -389,11 +389,28 @@
     animation: none !important;
     opacity: 0 !important;
   }
+  @keyframes hudGridPulse {
+    0%, 100% { opacity: 0.52; }
+    50% { opacity: 1; }
+  }
   .hud-graph-grid {
     stroke: var(--hud-grid-color, rgba(255, 255, 255, 0.12));
     stroke-width: 0.75;
     stroke-dasharray: 3 3;
     transition: stroke 220ms ease;
+    animation: hudGridPulse 3.2s ease-in-out infinite;
+  }
+  .hud-graph-grid:nth-of-type(2) {
+    animation-delay: 0.45s;
+  }
+  .hud-graph-grid:nth-of-type(3) {
+    animation-delay: 0.9s;
+  }
+  .deck-root[data-visual-mode="lite"] .hud-graph-grid,
+  .deck-root[data-visual-mode="reduced_motion"] .hud-graph-grid,
+  .deck-root[data-fullscreen="true"] .hud-graph-grid {
+    animation: none !important;
+    opacity: 1 !important;
   }
 
   /* ── 3) DETAILED — Vodka 0.9.2 Layout × LMB Stat Chips × Enigma Restraint ── */

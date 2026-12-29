@@ -1431,8 +1431,25 @@ test('HUD Graph Color Theme: helpers, IPC validation, overlay CSS vars, and Live
   }
 });
 
+test('HUD Telemetry Grid Lines: smooth staggered opacity pulse with reduced-motion/lite/fullscreen/sleep gates', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'electron', 'overlay.html'), 'utf8');
+  assert.match(htmlSrc, /@keyframes\s+hudGridPulse/);
+  assert.match(htmlSrc, /\.hud-graph-grid\s*\{[\s\S]*?animation:\s*hudGridPulse\s+3\.2s\s+ease-in-out\s+infinite/);
+  assert.match(htmlSrc, /\.hud-graph-grid:nth-of-type\(2\)\s*\{\s*animation-delay:\s*0\.45s;/);
+  assert.match(htmlSrc, /\.hud-graph-grid:nth-of-type\(3\)\s*\{\s*animation-delay:\s*0\.9s;/);
+  assert.match(htmlSrc, /data-visual-mode="lite"\]\s+\.hud-graph-grid[\s\S]*?data-visual-mode="reduced_motion"\]\s+\.hud-graph-grid[\s\S]*?data-fullscreen="true"\]\s+\.hud-graph-grid\s*\{[\s\S]*?animation:\s*none\s*!important;[\s\S]*?opacity:\s*1\s*!important;/);
 
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'src', 'index.css'), 'utf8');
+  assert.match(cssSrc, /@keyframes\s+snGridLinePulse/);
+  assert.match(cssSrc, /\.sn-grid-line-pulse--1\s*\{\s*--sn-grid-delay:\s*0s;/);
+  assert.match(cssSrc, /\.sn-grid-line-pulse--2\s*\{\s*--sn-grid-delay:\s*0\.45s;/);
+  assert.match(cssSrc, /\.sn-grid-line-pulse--3\s*\{\s*--sn-grid-delay:\s*0\.9s;/);
+  assert.match(cssSrc, /:root:not\(\[data-visual-mode="lite"\]\):not\(\[data-visual-mode="reduced_motion"\]\):not\(\[data-visual-sleep="true"\]\)\s+\.sn-grid-line-pulse\s*\{[\s\S]*?animation:\s*snGridLinePulse\s+3\.2s\s+ease-in-out\s+var\(--sn-grid-delay,\s*0s\)\s+infinite;/);
+  assert.match(cssSrc, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.sn-grid-line-pulse\s*\{\s*animation:\s*none\s*!important;\s*opacity:\s*1\s*!important;/);
+  assert.match(cssSrc, /:root\[data-visual-sleep="true"\]\s*:is\([^)]*\.sn-grid-line-pulse/);
 
-
-
-
+  const trendsSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'gaming', 'LiveTelemetryTrendCharts.jsx'), 'utf8');
+  for (const cls of ['sn-grid-line-pulse--1', 'sn-grid-line-pulse--2', 'sn-grid-line-pulse--3']) {
+    assert.match(trendsSrc, new RegExp(`<line\\b[^>]*className="sn-grid-line-pulse ${cls}"[^>]*data-grid-line="true"[^>]*/>`), `LiveTelemetryTrendCharts.jsx missing ${cls} on data-grid-line`);
+  }
+});
