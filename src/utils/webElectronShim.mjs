@@ -444,6 +444,7 @@ export function createWebElectronAPI() {
     netHudOffsetX: 0,
     netHudOffsetY: 0,
     hudOpacity: 0.85,
+    hudGraphTheme: { curveColor: '', pulseColor: '#fde047', gridColor: '#ffffff', gridOpacity: 0.12 },
     hudToggleHotkey: 'Alt+Shift+P',
     statsHudMetrics: {
       fps: true,
@@ -1753,7 +1754,8 @@ export function createWebElectronAPI() {
           ...traySettings,
           ...partial,
           ...(partial.statsHudMetrics ? { statsHudMetrics: { ...traySettings.statsHudMetrics, ...partial.statsHudMetrics } } : {}),
-          ...(partial.netHudMetrics ? { netHudMetrics: { ...traySettings.netHudMetrics, ...partial.netHudMetrics } } : {})
+          ...(partial.netHudMetrics ? { netHudMetrics: { ...traySettings.netHudMetrics, ...partial.netHudMetrics } } : {}),
+          ...(partial.hudGraphTheme && typeof partial.hudGraphTheme === 'object' ? { hudGraphTheme: { ...traySettings.hudGraphTheme, ...partial.hudGraphTheme } } : {})
         };
         if (partial.themeMotionMode === 'static' || partial.themeMotionMode === 'animated') {
           try {

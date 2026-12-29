@@ -33,6 +33,9 @@
   var _lastFgAttr = '';
   var _lastFgStrength = '';
   var _lastFgDuration = '';
+  var _customCurveColor = '';
+  var _lastPulseColor = '';
+  var _lastGridRgba = '';
   var PATH_POINTS = 28;
   var _pathAnimRaf = 0;
   var _pathAnimLastTs = 0;
@@ -132,7 +135,61 @@
     return '#22d3ee';
   }
 
+  function safeHex(val) {
+    if (typeof val !== 'string') return '';
+    var t = val.trim().toLowerCase();
+    return /^#[0-9a-f]{6}$/.test(t) ? t : '';
+  }
+
+  function hexToRgba(hex, alpha) {
+    var clean = safeHex(hex);
+    if (!clean) return '';
+    var r = parseInt(clean.slice(1, 3), 16);
+    var g = parseInt(clean.slice(3, 5), 16);
+    var b = parseInt(clean.slice(5, 7), 16);
+    var a = Math.max(0, Math.min(1, Number.isFinite(Number(alpha)) ? Number(alpha) : 1));
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + (Math.round(a * 100) / 100) + ')';
+  }
+
+  function applyGraphTheme(root, theme) {
+    if (!theme || typeof theme !== 'object') return;
+    _customCurveColor = safeHex(theme.curveColor);
+    var pulseHex = safeHex(theme.pulseColor) || '#fde047';
+    if (pulseHex !== _lastPulseColor) {
+      _lastPulseColor = pulseHex;
+      if (root && root.style && typeof root.style.setProperty === 'function') {
+        root.style.setProperty('--hud-fg-pulse-color', pulseHex);
+      }
+      var stopIds = ['impScanStop0', 'impScanStop1', 'impScanStop2', 'detScanStop0', 'detScanStop1', 'detScanStop2'];
+      for (var s = 0; s < stopIds.length; s++) {
+        var el = $(stopIds[s]);
+        if (el) setAttr(el, stopIds[s], 'stop-color', pulseHex);
+      }
+      var impPulse = $('impFgPulsePath');
+      if (impPulse) setAttr(impPulse, 'impFgPulsePath', 'stroke', pulseHex);
+      var detPulse = $('detFgPulsePath');
+      if (detPulse) setAttr(detPulse, 'detFgPulsePath', 'stroke', pulseHex);
+    }
+    var gridHex = safeHex(theme.gridColor) || '#ffffff';
+    var rawOp = Number(theme.gridOpacity);
+    var gridOp = Number.isFinite(rawOp) ? Math.max(0.04, Math.min(0.65, rawOp)) : 0.12;
+    var gridRgba = hexToRgba(gridHex, gridOp);
+    if (gridRgba && gridRgba !== _lastGridRgba) {
+      _lastGridRgba = gridRgba;
+      if (root && root.style && typeof root.style.setProperty === 'function') {
+        root.style.setProperty('--hud-grid-color', gridRgba);
+      }
+    }
+  }
+
   function graphColors(ftVal) {
+    if (_customCurveColor) {
+      return {
+        stroke: _customCurveColor,
+        glow: hexToRgba(_customCurveColor, 0.40),
+        fill: hexToRgba(_customCurveColor, 0.28)
+      };
+    }
     if (ftVal !== null && ftVal > 33.4) return { stroke: '#f87171', glow: 'rgba(248,113,113,0.40)', fill: 'rgba(248,113,113,0.30)' };
     if (ftVal !== null && ftVal > 16.8) return { stroke: '#fb923c', glow: 'rgba(251,146,60,0.42)', fill: 'rgba(251,146,60,0.30)' };
     if (ftVal !== null && ftVal <= 8.5) return { stroke: '#34d399', glow: 'rgba(52,211,153,0.40)', fill: 'rgba(52,211,153,0.28)' };
@@ -623,6 +680,9 @@
       }
     }
     var root = $('deckRoot');
+    if (payload.graphTheme && typeof payload.graphTheme === 'object') {
+      applyGraphTheme(root, payload.graphTheme);
+    }
     if (root) {
       var visualModeAttr = (typeof payload.visualMode === 'string' && payload.visualMode) ? payload.visualMode : 'full_3d';
       if (visualModeAttr !== _lastVisualModeAttr) {

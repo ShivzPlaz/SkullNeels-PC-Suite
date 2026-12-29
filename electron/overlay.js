@@ -72,6 +72,7 @@ function createOverlayController(deps = {}) {
   let activeOffsetY = 0;
   let activeHotkey = DEFAULT_TELEMETRY_DECK_HOTKEY;
   let activeVisualMode = 'full_3d';
+  let activeGraphTheme = { curveColor: '', pulseColor: '#fde047', gridColor: '#ffffff', gridOpacity: 0.12 };
   let isOccluded = false;
   let pendingOcclusionSync = false;
   let appVersion = '';
@@ -145,6 +146,7 @@ function createOverlayController(deps = {}) {
       hotkey: activeHotkey,
       disableBlur: isBlurDisabled(),
       visualMode: activeVisualMode,
+      graphTheme: activeGraphTheme,
       isFullscreen: Boolean(s.d3dFullscreen),
       activeGameName,
       gamePingMs,
@@ -391,6 +393,30 @@ function createOverlayController(deps = {}) {
     }
   };
 
+  const updateOverlayGraphTheme = (theme) => {
+    if (!theme || typeof theme !== 'object') return;
+    const hexRe = /^#[0-9a-f]{6}$/i;
+    const next = { ...activeGraphTheme };
+    if (typeof theme.curveColor === 'string') {
+      const c = theme.curveColor.trim().toLowerCase();
+      next.curveColor = (c === '' || hexRe.test(c)) ? c : activeGraphTheme.curveColor;
+    }
+    if (typeof theme.pulseColor === 'string' && hexRe.test(theme.pulseColor.trim())) {
+      next.pulseColor = theme.pulseColor.trim().toLowerCase();
+    }
+    if (typeof theme.gridColor === 'string' && hexRe.test(theme.gridColor.trim())) {
+      next.gridColor = theme.gridColor.trim().toLowerCase();
+    }
+    if (theme.gridOpacity !== undefined && Number.isFinite(Number(theme.gridOpacity))) {
+      next.gridOpacity = Number(Math.max(0.04, Math.min(0.65, Number(theme.gridOpacity))).toFixed(2));
+    }
+    if (JSON.stringify(next) === JSON.stringify(activeGraphTheme)) return;
+    activeGraphTheme = next;
+    if (hudWinCtrl.getWindow() && activeMode !== 'off') {
+      pushOverlayData(true);
+    }
+  };
+
   const updateOverlayOcclusion = (occluded) => {
     const nextOcc = Boolean(occluded);
     if (nextOcc === isOccluded) return;
@@ -438,6 +464,7 @@ function createOverlayController(deps = {}) {
     updateOverlayOffsets,
     updateOverlayHotkey,
     updateOverlayVisualMode,
+    updateOverlayGraphTheme,
     updateOverlayOcclusion,
     refreshAfterGpuTransition,
     updateOverlayTheme: () => {},
@@ -458,6 +485,7 @@ function createOverlayController(deps = {}) {
       activeOffsetY,
       activeHotkey,
       activeVisualMode,
+      activeGraphTheme,
       disableBlur: isBlurDisabled(),
       isOccluded,
       longestFrameMs: computeRollingLongestFrameMs(ftHistory, 60000),

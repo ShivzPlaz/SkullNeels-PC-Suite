@@ -1013,6 +1013,40 @@ const CHANNEL_VALIDATORS = {
         }
       }
     }
+    if (partial.hudGraphTheme !== undefined) {
+      if (!isPlainObject(partial.hudGraphTheme)) {
+        return fail('hudGraphTheme must be a plain object.');
+      }
+      const hexRe = /^#[0-9a-f]{6}$/i;
+      const gt = partial.hudGraphTheme;
+      const normGt = {};
+      if (gt.curveColor !== undefined) {
+        if (typeof gt.curveColor !== 'string' || (gt.curveColor.trim() !== '' && !hexRe.test(gt.curveColor.trim()))) {
+          return fail('hudGraphTheme.curveColor must be empty or a #rrggbb hex color.');
+        }
+        normGt.curveColor = gt.curveColor.trim().toLowerCase();
+      }
+      if (gt.pulseColor !== undefined) {
+        if (typeof gt.pulseColor !== 'string' || !hexRe.test(gt.pulseColor.trim())) {
+          return fail('hudGraphTheme.pulseColor must be a #rrggbb hex color.');
+        }
+        normGt.pulseColor = gt.pulseColor.trim().toLowerCase();
+      }
+      if (gt.gridColor !== undefined) {
+        if (typeof gt.gridColor !== 'string' || !hexRe.test(gt.gridColor.trim())) {
+          return fail('hudGraphTheme.gridColor must be a #rrggbb hex color.');
+        }
+        normGt.gridColor = gt.gridColor.trim().toLowerCase();
+      }
+      if (gt.gridOpacity !== undefined) {
+        const go = Number(gt.gridOpacity);
+        if (!Number.isFinite(go)) {
+          return fail('hudGraphTheme.gridOpacity must be a finite number.');
+        }
+        normGt.gridOpacity = Math.round(Math.max(0.04, Math.min(0.65, go)) * 100) / 100;
+      }
+      normalized.hudGraphTheme = normGt;
+    }
     return ok([normalized]);
   },
 

@@ -1332,6 +1332,106 @@ test('telemetryGraphPaths pure math: fixed-topology resampling, cubic Bezier, le
   assert.ok(computeFgFlowDurationSec(6) < computeFgFlowDurationSec(2));
 });
 
+test('HUD Graph Color Theme: helpers, IPC validation, overlay CSS vars, and LiveTelemetryTrendCharts controls', async () => {
+  const {
+    DEFAULT_GRAPH_THEME,
+    GRAPH_THEME_PRESETS,
+    hexToRgba,
+    normalizeGraphTheme,
+    getGraphThemeGridRgba
+  } = await import('../src/utils/telemetryGraphPaths.mjs');
+
+  assert.ok(GRAPH_THEME_PRESETS.length >= 5);
+  assert.equal(hexToRgba('#a78bfa', 0.25), 'rgba(167,139,250,0.25)');
+  const normed = normalizeGraphTheme({ curveColor: '#A78BFA', pulseColor: 'bad', gridColor: '#10B981', gridOpacity: 2 });
+  assert.deepEqual(normed, {
+    curveColor: '#a78bfa',
+    pulseColor: DEFAULT_GRAPH_THEME.pulseColor,
+    gridColor: '#10b981',
+    gridOpacity: 0.65
+  });
+  assert.equal(getGraphThemeGridRgba(normed), 'rgba(16,185,129,0.65)');
+
+  // Strict IPC validation
+  const { validateChannelArgs } = require('../electron/ipc-validator');
+  const okRes = validateChannelArgs('tray:updateSettings', [{
+    hudGraphTheme: { curveColor: '#A78BFA', pulseColor: '#F472B6', gridColor: '#8B5CF6', gridOpacity: 0.24 }
+  }]);
+  assert.equal(okRes.valid, true);
+  assert.deepEqual(okRes.value[0].hudGraphTheme, {
+    curveColor: '#a78bfa',
+    pulseColor: '#f472b6',
+    gridColor: '#8b5cf6',
+    gridOpacity: 0.24
+  });
+  assert.equal(validateChannelArgs('tray:updateSettings', [{ hudGraphTheme: { curveColor: 'red' } }]).valid, false);
+  assert.equal(validateChannelArgs('tray:updateSettings', [{ hudGraphTheme: { pulseColor: '#fff' } }]).valid, false);
+  assert.equal(validateChannelArgs('tray:updateSettings', [{ hudGraphTheme: { gridOpacity: Number.NaN } }]).valid, false);
+
+  // Overlay renderer applies curve, pulse, scan stop, and grid colors live & restores auto mode
+  const ids = [
+    'deckRoot', 'cGameName', 'cGameSep', 'cFps', 'cFgBadge', 'cCpu', 'cCpuTemp', 'cGpu', 'cGpuTemp', 'cPingWrap', 'cPing',
+    'iGameName', 'iSrcTag', 'iFps', 'iFgBadge', 'i1Low', 'iFt', 'iGpu', 'iGpuBar', 'iCpu', 'iCpuBar', 'iRam', 'iRamBar',
+    'impSparkSvg', 'impSparkArea', 'impSparkGlow', 'impSparkLine', 'impSparkAreaPath', 'impSparkGlowPath', 'impSparkPath', 'impFgPulsePath', 'impGradTop', 'impGradBot', 'impScanStop0', 'impScanStop1', 'impScanStop2', 'impSparkBeacon', 'impSparkDot',
+    'dHeroLabel', 'dGameName', 'dFps', 'dFgBadge', 'dSrc', 'dRealSub', 'dFgStatus', 'dFt', 'dYMax', 'dYMid',
+    'detSparkSvg', 'detSparkArea', 'detSparkGlow', 'detSparkLine', 'detSparkAreaPath', 'detSparkGlowPath', 'detSparkPath', 'detFgPulsePath', 'detGradTop', 'detGradBot', 'detScanStop0', 'detScanStop1', 'detScanStop2', 'detSparkBeacon', 'detSparkDot',
+    'd1Low', 'd01Low', 'dLongest', 'dAdvWrap', 'dAdvTitle', 'dAdvHint', 'dGpuBar', 'dGpuVal', 'dCpuBar', 'dCpuVal',
+    'dWholeBar', 'dWholeVal', 'dBusiestRow', 'dBusiestBar', 'dBusiestVal', 'dRamBar', 'dRamVal',
+    'dVramText', 'dVramSeg', 'dVramUsed', 'dVramOther', 'dCpuTemp', 'dGpuTemp', 'dRamPool',
+    'dPingRow', 'dPing', 'dPowerPlan', 'dPriority', 'dUltraStatus', 'dPipe', 'dHotkeyHint'
+  ];
+  const pendingRafs = [];
+  const sb = createHudSandbox(ids);
+  sb.ctx.requestAnimationFrame = (cb) => { pendingRafs.push(cb); return pendingRafs.length; };
+  sb.ctx.cancelAnimationFrame = () => {};
+  const flush = () => {
+    const batch = pendingRafs.splice(0, pendingRafs.length);
+    for (const fn of batch) fn(120);
+  };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'overlay-renderer.js'), 'utf8'), sb.ctx);
+  sb.emitDomReady();
+  flush();
+  const onPayload = sb.getOverlayCb();
+
+  for (const ft of [7.2, 7.8]) {
+    onPayload({
+      mode: 'detailed',
+      activeGameName: 'Cyberpunk 2077',
+      graphTheme: { curveColor: '#a78bfa', pulseColor: '#f472b6', gridColor: '#8b5cf6', gridOpacity: 0.24 },
+      frameGen: { displayedFps: 180, renderedFps: 60, isFrameGenActive: true, badgeText: 'FG 3x', multiplier: 3 },
+      stats: { fps: 180, renderedFps: 60, frameGenActive: true, avgFrameTimeMs: ft, cpuUsage: 50, gpuUsage: 90 }
+    });
+    flush();
+  }
+  assert.equal(sb.map.get('detSparkPath').getAttribute('stroke'), '#a78bfa');
+  assert.equal(sb.map.get('detFgPulsePath').getAttribute('stroke'), '#f472b6');
+  assert.equal(sb.map.get('detScanStop1').getAttribute('stop-color'), '#f472b6');
+  assert.equal(sb.map.get('deckRoot').style.getPropertyValue('--hud-grid-color'), 'rgba(139,92,246,0.24)');
+
+  // Resetting curveColor back to '' restores automatic frame-time health color (#22d3ee at ~16.7ms rendered frame time)
+  onPayload({
+    mode: 'detailed',
+    activeGameName: 'Cyberpunk 2077',
+    graphTheme: { curveColor: '', pulseColor: '#fde047', gridColor: '#ffffff', gridOpacity: 0.12 },
+    frameGen: { displayedFps: 180, renderedFps: 60, isFrameGenActive: true, badgeText: 'FG 3x', multiplier: 3 },
+    stats: { fps: 180, renderedFps: 60, frameGenActive: true, avgFrameTimeMs: 7.5, cpuUsage: 50, gpuUsage: 90 }
+  });
+  flush();
+  assert.equal(sb.map.get('detSparkPath').getAttribute('stroke'), '#22d3ee');
+  assert.equal(sb.map.get('detFgPulsePath').getAttribute('stroke'), '#fde047');
+  assert.equal(sb.map.get('deckRoot').style.getPropertyValue('--hud-grid-color'), 'rgba(255,255,255,0.12)');
+
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'electron', 'overlay.html'), 'utf8');
+  for (const tok of ['--hud-grid-color', '--hud-fg-pulse-color', 'impScanStop1', 'detScanStop1']) {
+    assert.ok(htmlSrc.includes(tok), `overlay.html missing ${tok}`);
+  }
+  const trendsSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'gaming', 'LiveTelemetryTrendCharts.jsx'), 'utf8');
+  for (const tok of ['fg-graph-theme-controls', 'fg-curve-color-input', 'fg-pulse-color-input', 'fg-grid-color-input', 'fg-grid-opacity-slider', 'GRAPH_THEME_PRESETS']) {
+    assert.ok(trendsSrc.includes(tok), `LiveTelemetryTrendCharts.jsx missing ${tok}`);
+  }
+});
+
+
 
 
 

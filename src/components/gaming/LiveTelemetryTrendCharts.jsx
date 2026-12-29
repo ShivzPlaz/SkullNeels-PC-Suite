@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, Cpu, Thermometer, HardDrive, Sparkles } from 'lucide-react';
+import { Activity, Cpu, Thermometer, HardDrive, Sparkles, Palette, RotateCcw } from 'lucide-react';
 import {
   DEFAULT_PATH_POINTS,
+  DEFAULT_GRAPH_THEME,
+  GRAPH_THEME_PRESETS,
   resampleSeriesY,
   buildSmoothPathsFromY,
   stepLerpArray,
-  computeFgFlowDurationSec
+  computeFgFlowDurationSec,
+  normalizeGraphTheme,
+  getGraphThemeGridRgba,
+  hexToRgba
 } from '../../utils/telemetryGraphPaths.mjs';
 
 const MAX_SAMPLES = 60;
@@ -13,6 +18,7 @@ const CHART_W = 260;
 const CHART_H = 62;
 const PAD_X = 4;
 const PAD_Y = 6;
+const STORAGE_KEY = 'sn_fg_graph_theme_v1';
 
 function prefersReducedMotion() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -20,6 +26,17 @@ function prefersReducedMotion() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch {
     return false;
+  }
+}
+
+function loadSavedGraphTheme() {
+  try {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_GRAPH_THEME };
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_GRAPH_THEME };
+    return normalizeGraphTheme(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_GRAPH_THEME };
   }
 }
 
@@ -36,10 +53,13 @@ function AreaTrendChart({
   minBound = 0,
   stroke = '#22d3ee',
   accentTextClass = 'text-cyan-300',
+  accentColorStyle = undefined,
   subtitle = '',
   headerBadge = null,
   fgFlowActive = false,
   fgMultiplier = 2,
+  pulseColor = '#fde047',
+  gridStroke = 'rgba(255,255,255,0.12)',
   formatValue = (v) => `${Math.round(v)}${unit}`,
   icon: Icon = Activity
 }) {
@@ -140,7 +160,6 @@ function AreaTrendChart({
     return undefined;
   });
 
-  // Cancel any in-flight rAF on unmount
   useEffect(() => () => {
     if (animRef.current.rafId) {
       cancelAnimationFrame(animRef.current.rafId);
@@ -168,13 +187,16 @@ function AreaTrendChart({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Icon className={`w-3.5 h-3.5 shrink-0 ${accentTextClass}`} />
+          <Icon className={`w-3.5 h-3.5 shrink-0 ${accentTextClass}`} style={accentColorStyle} />
           <span className="text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-200 truncate">
             {label}
           </span>
           {headerBadge}
         </div>
-        <span className={`text-sm font-mono font-extrabold tabular-nums shrink-0 ${accentTextClass}`}>
+        <span
+          className={`text-sm font-mono font-extrabold tabular-nums shrink-0 ${accentTextClass}`}
+          style={accentColorStyle}
+        >
           {latest !== null ? formatValue(latest) : `--${unit}`}
         </span>
       </div>
@@ -195,9 +217,9 @@ function AreaTrendChart({
                 <stop offset="100%" stopColor={stroke} stopOpacity="0.02" />
               </linearGradient>
               <linearGradient id={scanGradId} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#fde047" stopOpacity="0" />
-                <stop offset="50%" stopColor="#fde047" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="#fde047" stopOpacity="0" />
+                <stop offset="0%" stopColor={pulseColor} stopOpacity="0" />
+                <stop offset="50%" stopColor={pulseColor} stopOpacity="0.22" />
+                <stop offset="100%" stopColor={pulseColor} stopOpacity="0" />
               </linearGradient>
               <clipPath id={clipId}>
                 <rect x="0" y="0" width={CHART_W} height={CHART_H} />
@@ -205,12 +227,33 @@ function AreaTrendChart({
             </defs>
             <line
               x1={PAD_X}
+              y1={PAD_Y + innerH * 0.25}
+              x2={CHART_W - PAD_X}
+              y2={PAD_Y + innerH * 0.25}
+              stroke={gridStroke}
+              strokeDasharray="2 4"
+              strokeWidth="0.75"
+              data-grid-line="true"
+            />
+            <line
+              x1={PAD_X}
               y1={PAD_Y + innerH / 2}
               x2={CHART_W - PAD_X}
               y2={PAD_Y + innerH / 2}
-              stroke="rgba(255,255,255,0.08)"
+              stroke={gridStroke}
               strokeDasharray="3 3"
               strokeWidth="1"
+              data-grid-line="true"
+            />
+            <line
+              x1={PAD_X}
+              y1={PAD_Y + innerH * 0.75}
+              x2={CHART_W - PAD_X}
+              y2={PAD_Y + innerH * 0.75}
+              stroke={gridStroke}
+              strokeDasharray="2 4"
+              strokeWidth="0.75"
+              data-grid-line="true"
             />
             {fgFlowActive && (
               <g clipPath={`url(#${clipId})`}>
@@ -229,8 +272,7 @@ function AreaTrendChart({
               ref={glowRef}
               d={initialPaths.line}
               fill="none"
-              stroke={stroke}
-              strokeOpacity="0.28"
+              stroke={hexToRgba(stroke, 0.3)}
               strokeWidth="4.4"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -251,7 +293,7 @@ function AreaTrendChart({
                 className="sn-fg-flow-pulse"
                 pathLength="100"
                 d={initialPaths.line}
-                stroke="#fde047"
+                stroke={pulseColor}
                 strokeWidth="2.2"
                 style={{ '--sn-fg-flow-dur': `${flowDurSec}s` }}
               />
@@ -295,7 +337,11 @@ function AreaTrendChart({
   );
 }
 
-export default function LiveTelemetryTrendCharts({ hwStats = null }) {
+export default function LiveTelemetryTrendCharts({
+  hwStats = null,
+  graphTheme = null,
+  onChangeGraphTheme = null
+}) {
   const bufRef = useRef({
     frameTimeMs: [],
     vramPct: [],
@@ -304,6 +350,21 @@ export default function LiveTelemetryTrendCharts({ hwStats = null }) {
     lastSig: ''
   });
   const [series, setSeries] = useState({ frameTimeMs: [], vramPct: [], gpuTemp: [], cpuTemp: [] });
+  const [localTheme, setLocalTheme] = useState(loadSavedGraphTheme);
+
+  const activeTheme = normalizeGraphTheme(graphTheme || localTheme);
+  const gridStroke = getGraphThemeGridRgba(activeTheme);
+
+  const updateGraphTheme = (patch) => {
+    const next = normalizeGraphTheme({ ...activeTheme, ...patch });
+    setLocalTheme(next);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      }
+    } catch {}
+    onChangeGraphTheme?.(next);
+  };
 
   useEffect(() => {
     if (!hwStats || typeof hwStats !== 'object') return;
@@ -376,6 +437,15 @@ export default function LiveTelemetryTrendCharts({ hwStats = null }) {
   );
   const fgActive = Boolean(hasFps && !fgUnavailable && (hwStats?.frameGenActive === true || fgMult >= 2));
 
+  const pacingStroke = activeTheme.curveColor || (fgActive ? '#facc15' : '#22d3ee');
+  const pacingAccentStyle = activeTheme.curveColor ? { color: activeTheme.curveColor } : undefined;
+  const isDefaultTheme = (
+    activeTheme.curveColor === DEFAULT_GRAPH_THEME.curveColor
+    && activeTheme.pulseColor === DEFAULT_GRAPH_THEME.pulseColor
+    && activeTheme.gridColor === DEFAULT_GRAPH_THEME.gridColor
+    && activeTheme.gridOpacity === DEFAULT_GRAPH_THEME.gridOpacity
+  );
+
   const pacingSubtitle = fgUnavailable
     ? 'FG unavailable'
     : fgActive && hasRendered
@@ -412,6 +482,115 @@ export default function LiveTelemetryTrendCharts({ hwStats = null }) {
         </span>
       </div>
 
+      {/* Real-Time SVG Chart Color Customization Strip */}
+      <div
+        data-testid="fg-graph-theme-controls"
+        className="chrono-well border border-white/10 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-300 mr-1">
+            <Palette className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+            <span>Chart Theme</span>
+          </span>
+          {GRAPH_THEME_PRESETS.map((preset) => {
+            const active = (
+              activeTheme.curveColor === preset.curveColor
+              && activeTheme.pulseColor === preset.pulseColor
+              && activeTheme.gridColor === preset.gridColor
+              && activeTheme.gridOpacity === preset.gridOpacity
+            );
+            const swatch = preset.curveColor || '#22d3ee';
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateGraphTheme({
+                  curveColor: preset.curveColor,
+                  pulseColor: preset.pulseColor,
+                  gridColor: preset.gridColor,
+                  gridOpacity: preset.gridOpacity
+                })}
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-mono font-bold cursor-pointer transition whitespace-nowrap ${
+                  active
+                    ? 'border-cyan-400/70 bg-cyan-950/35 text-white'
+                    : 'border-white/10 bg-black/30 text-slate-300 hover:border-white/25 hover:text-white'
+                }`}
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: preset.curveColor ? swatch : 'linear-gradient(135deg, #22d3ee 0%, #facc15 100%)' }}
+                />
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[10px]">
+          <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+            <span>Curve</span>
+            <input
+              type="color"
+              aria-label="Frame generation curve color"
+              data-testid="fg-curve-color-input"
+              value={activeTheme.curveColor || '#facc15'}
+              onChange={(e) => updateGraphTheme({ curveColor: e.target.value })}
+              className="w-5 h-5 rounded border border-white/20 bg-transparent cursor-pointer p-0"
+            />
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+            <span>FG Pulse</span>
+            <input
+              type="color"
+              aria-label="Frame generation pulse color"
+              data-testid="fg-pulse-color-input"
+              value={activeTheme.pulseColor}
+              onChange={(e) => updateGraphTheme({ pulseColor: e.target.value })}
+              className="w-5 h-5 rounded border border-white/20 bg-transparent cursor-pointer p-0"
+            />
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+            <span>Grid</span>
+            <input
+              type="color"
+              aria-label="Telemetry chart grid line color"
+              data-testid="fg-grid-color-input"
+              value={activeTheme.gridColor}
+              onChange={(e) => updateGraphTheme({ gridColor: e.target.value })}
+              className="w-5 h-5 rounded border border-white/20 bg-transparent cursor-pointer p-0"
+            />
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-slate-300">
+            <span>Alpha</span>
+            <input
+              type="range"
+              min="0.04"
+              max="0.65"
+              step="0.02"
+              aria-label="Telemetry chart grid line opacity"
+              data-testid="fg-grid-opacity-slider"
+              value={activeTheme.gridOpacity}
+              onChange={(e) => updateGraphTheme({ gridOpacity: Number(e.target.value) })}
+              className="w-16 accent-cyan-400 cursor-pointer h-1.5"
+            />
+            <span className="text-slate-400 w-7 tabular-nums text-right">
+              {Math.round(activeTheme.gridOpacity * 100)}%
+            </span>
+          </label>
+          <button
+            type="button"
+            disabled={isDefaultTheme}
+            onClick={() => updateGraphTheme(DEFAULT_GRAPH_THEME)}
+            aria-label="Reset chart colors to default"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-white/10 bg-black/30 text-slate-300 hover:text-white hover:border-white/25 cursor-pointer transition disabled:opacity-40 disabled:cursor-default"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         <AreaTrendChart
           id="frame-pacing"
@@ -420,12 +599,15 @@ export default function LiveTelemetryTrendCharts({ hwStats = null }) {
           unit="ms"
           minBound={4}
           maxBound={24}
-          stroke={fgActive ? '#facc15' : '#22d3ee'}
-          accentTextClass={fgActive ? 'text-amber-300' : 'text-cyan-300'}
+          stroke={pacingStroke}
+          accentTextClass={activeTheme.curveColor ? '' : (fgActive ? 'text-amber-300' : 'text-cyan-300')}
+          accentColorStyle={pacingAccentStyle}
           subtitle={pacingSubtitle}
           headerBadge={pacingBadge}
           fgFlowActive={fgActive}
           fgMultiplier={fgMult}
+          pulseColor={activeTheme.pulseColor}
+          gridStroke={gridStroke}
           formatValue={(v) => `${v.toFixed(1)}ms`}
           icon={Sparkles}
         />
@@ -439,6 +621,7 @@ export default function LiveTelemetryTrendCharts({ hwStats = null }) {
           stroke="#22d3ee"
           accentTextClass="text-cyan-300"
           subtitle={vramSubtitle}
+          gridStroke={gridStroke}
           icon={HardDrive}
         />
         <AreaTrendChart
@@ -451,6 +634,7 @@ export default function LiveTelemetryTrendCharts({ hwStats = null }) {
           stroke="#fb923c"
           accentTextClass="text-orange-300"
           subtitle="GPU sensor"
+          gridStroke={gridStroke}
           icon={Thermometer}
         />
         <AreaTrendChart
@@ -463,6 +647,7 @@ export default function LiveTelemetryTrendCharts({ hwStats = null }) {
           stroke="#34d399"
           accentTextClass="text-emerald-300"
           subtitle="ACPI / MAHM"
+          gridStroke={gridStroke}
           icon={Cpu}
         />
       </div>

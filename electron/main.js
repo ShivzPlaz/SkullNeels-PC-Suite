@@ -723,6 +723,9 @@ function applyStatsOverlaySettings(settings, hw = null) {
   overlay.updateOverlayOpacity(settings.hudOpacity);
   overlay.updateOverlayHotkey?.(settings.hudToggleHotkey);
   overlay.updateOverlayVisualMode?.(settings.visualMode);
+  if (settings.hudGraphTheme) {
+    overlay.updateOverlayGraphTheme?.(settings.hudGraphTheme);
+  }
   const hideForDesktop = Boolean(settings.hudGameOnly) && !isGameActiveForHud(hw);
   if (mode === 'off') {
     hardware.setOverlayActive(false);
@@ -1314,6 +1317,9 @@ function setupIpc() {
     }
     if (safePartial?.visualMode !== undefined) {
       overlay.updateOverlayVisualMode?.(next.visualMode);
+    }
+    if (safePartial?.hudGraphTheme !== undefined) {
+      overlay.updateOverlayGraphTheme?.(next.hudGraphTheme);
     }
     if (safePartial?.statsHudCorner) {
       overlay.updateOverlayCorner(next.statsHudCorner);

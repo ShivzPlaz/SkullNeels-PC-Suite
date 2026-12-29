@@ -142,3 +142,55 @@ export function computeFgFlowDurationSec(multiplier) {
   const duration = 1.7 - ((clamped - 2) / 4) * 0.85;
   return Number(duration.toFixed(2));
 }
+
+export const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+export const DEFAULT_GRAPH_THEME = Object.freeze({
+  curveColor: '',
+  pulseColor: '#fde047',
+  gridColor: '#ffffff',
+  gridOpacity: 0.12
+});
+
+export const GRAPH_THEME_PRESETS = Object.freeze([
+  Object.freeze({ id: 'auto', label: 'Auto', curveColor: '', pulseColor: '#fde047', gridColor: '#ffffff', gridOpacity: 0.12 }),
+  Object.freeze({ id: 'cyan', label: 'Cyber Cyan', curveColor: '#22d3ee', pulseColor: '#facc15', gridColor: '#22d3ee', gridOpacity: 0.22 }),
+  Object.freeze({ id: 'ember', label: 'Forge Ember', curveColor: '#fb923c', pulseColor: '#fde047', gridColor: '#f97316', gridOpacity: 0.22 }),
+  Object.freeze({ id: 'emerald', label: 'Emerald Sync', curveColor: '#34d399', pulseColor: '#a7f3d0', gridColor: '#10b981', gridOpacity: 0.22 }),
+  Object.freeze({ id: 'violet', label: 'Neon Violet', curveColor: '#a78bfa', pulseColor: '#f472b6', gridColor: '#8b5cf6', gridOpacity: 0.24 })
+]);
+
+export function normalizeHexColor(val, fallback = '') {
+  if (typeof val !== 'string') return fallback;
+  const trimmed = val.trim().toLowerCase();
+  if (!trimmed) return '';
+  return HEX_COLOR_RE.test(trimmed) ? trimmed : fallback;
+}
+
+export function hexToRgba(hex, alpha = 1) {
+  const clean = normalizeHexColor(hex, '#22d3ee');
+  const a = Math.max(0, Math.min(1, Number.isFinite(Number(alpha)) ? Number(alpha) : 1));
+  const r = parseInt(clean.slice(1, 3), 16);
+  const g = parseInt(clean.slice(3, 5), 16);
+  const b = parseInt(clean.slice(5, 7), 16);
+  return `rgba(${r},${g},${b},${Number(a.toFixed(2))})`;
+}
+
+export function normalizeGraphTheme(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rawCurve = typeof src.curveColor === 'string' ? src.curveColor.trim().toLowerCase() : '';
+  const curveColor = rawCurve === '' ? '' : normalizeHexColor(rawCurve, DEFAULT_GRAPH_THEME.curveColor);
+  const pulseColor = normalizeHexColor(src.pulseColor, DEFAULT_GRAPH_THEME.pulseColor) || DEFAULT_GRAPH_THEME.pulseColor;
+  const gridColor = normalizeHexColor(src.gridColor, DEFAULT_GRAPH_THEME.gridColor) || DEFAULT_GRAPH_THEME.gridColor;
+  const rawOp = Number(src.gridOpacity);
+  const gridOpacity = Number.isFinite(rawOp)
+    ? Number(Math.max(0.04, Math.min(0.65, rawOp)).toFixed(2))
+    : DEFAULT_GRAPH_THEME.gridOpacity;
+  return { curveColor, pulseColor, gridColor, gridOpacity };
+}
+
+export function getGraphThemeGridRgba(theme) {
+  const norm = normalizeGraphTheme(theme);
+  return hexToRgba(norm.gridColor, norm.gridOpacity);
+}
+

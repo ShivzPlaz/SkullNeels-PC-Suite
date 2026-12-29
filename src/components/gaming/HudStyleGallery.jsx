@@ -657,7 +657,11 @@ export default function HudStyleGallery({
         <TelemetryFallbackNotice hwStats={hwStats} />
       </div>
 
-      <LiveTelemetryTrendCharts hwStats={hwStats} />
+      <LiveTelemetryTrendCharts
+        hwStats={hwStats}
+        graphTheme={traySettings.hudGraphTheme}
+        onChangeGraphTheme={(nextTheme) => applySettingPatch({ hudGraphTheme: nextTheme })}
+      />
     </div>
   );
 }
