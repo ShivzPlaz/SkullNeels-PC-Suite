@@ -108,6 +108,10 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
       id: 'dism-analyze-winsxs',
       title: 'Windows Update Backup Check',
       currentName: 'Checking old update backups...',
+      timeoutMs: 65000,
+      onTimeout: () => {
+        try { window.electronAPI?.abortActiveClean?.(); } catch {}
+      },
       run: async () => {
         const out = await window.electronAPI?.analyzeDismStore?.();
         if (out && typeof out === 'object') return out;
@@ -186,7 +190,7 @@ export default function SystemCleanTab({ onLog, isAdmin, embedded = false }) {
         targets,
         selectedIds: targetIds,
         timeoutMs: 30000,
-        dismTimeoutMs: 210000,
+        dismTimeoutMs: 65000,
         isStale: () => scanSeqRef.current !== seq,
         onTargetDone: (target, res, meta) => {
           if (scanSeqRef.current !== seq) return;

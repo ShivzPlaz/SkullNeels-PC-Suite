@@ -155,6 +155,13 @@ function abortActiveClean() {
     try { activeDismProc.kill(); } catch {}
     activeDismProc = null;
   }
+  if (activeDismAnalyzeProc && activeDismAnalyzeProc.pid) {
+    try {
+      execFile(resolveSystemBinary('taskkill.exe'), ['/T', '/F', '/PID', String(activeDismAnalyzeProc.pid)], { windowsHide: true, timeout: 5000 }, () => {});
+    } catch {}
+    try { activeDismAnalyzeProc.kill(); } catch {}
+    activeDismAnalyzeProc = null;
+  }
   return { aborted: true };
 }
 
@@ -1234,6 +1241,8 @@ function parseDismAnalyzeOutput(stdout) {
 }
 
 const DEFAULT_DISM_TIMEOUT_MS = 300000;
+const DEFAULT_DISM_ANALYZE_TIMEOUT_MS = 60000;
+let activeDismAnalyzeProc = null;
 
 /**
  * Parses DISM stdout/stderr/err into a clear human-readable error without raw "Command failed: dism.exe ..." strings.
@@ -1261,7 +1270,7 @@ function parseDismError(err, stdout = '', stderr = '') {
       requiresAdmin: false,
       timedOut: true,
       code: typeof err?.code === 'number' ? err.code : null,
-      message: 'Checking old Windows update files timed out after 5 minutes while Windows was busy. Wait a moment and try again.'
+      message: 'Checking old Windows update files timed out while Windows was busy. Wait a moment and try again.'
     };
   }
 
@@ -1311,6 +1320,24 @@ async function analyzeDismComponentStore(options = {}) {
     return await dismAnalyzeInFlight;
   }
 
+  // Fast-fail if Windows servicing (TiWorker/TrustedInstaller) is actively running so DISM doesn't block for minutes
+  if (!isCustomTestExec || typeof options.checkLockFn === 'function') {
+    try {
+      const checkFn = typeof options.checkLockFn === 'function' ? options.checkLockFn : checkWindowsUpdateLock;
+      const lock = await checkFn();
+      const activeProcs = Array.isArray(lock?.activeProcesses) ? lock.activeProcesses : [];
+      if (activeProcs.length > 0) {
+        return {
+          success: false,
+          busy: true,
+          requiresAdmin: false,
+          ...parseDismAnalyzeOutput(''),
+          error: `Windows Update is currently busy (${activeProcs.join(', ')}). Wait a moment or restart your PC, then try again.`
+        };
+      }
+    } catch {}
+  }
+
   const execFileFn = isCustomTestExec ? options.execFileFn : execFile;
   const timeoutMs = Number.isFinite(Number(options.timeoutMs)) && Number(options.timeoutMs) > 0
     ? Number(options.timeoutMs)
@@ -1318,7 +1345,8 @@ async function analyzeDismComponentStore(options = {}) {
 
   const runDism = () => new Promise((resolve) => {
     try {
-      execFileFn(
+      let child = null;
+      child = execFileFn(
         isCustomTestExec ? 'dism.exe' : resolveSystemBinary('dism.exe'),
         ['/online', '/Cleanup-Image', '/AnalyzeComponentStore'],
         {
@@ -1327,12 +1355,19 @@ async function analyzeDismComponentStore(options = {}) {
           maxBuffer: 4 * 1024 * 1024
         },
         (err, stdout, stderr) => {
+          if (child && activeDismAnalyzeProc === child) activeDismAnalyzeProc = null;
+          if (err?.killed && child?.pid && !isCustomTestExec) {
+            try {
+              execFile(resolveSystemBinary('taskkill.exe'), ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true, timeout: 5000 }, () => {});
+            } catch {}
+          }
           const parsed = parseDismAnalyzeOutput(stdout);
           const hasData = parsed.actualSize !== null || parsed.explorerReportedSize !== null;
           if (err && !hasData) {
             const parsedErr = parseDismError(err, stdout, stderr);
             return resolve({
               success: false,
+              timedOut: Boolean(parsedErr.timedOut),
               requiresAdmin: parsedErr.requiresAdmin,
               ...parsed,
               error: parsedErr.message
@@ -1346,6 +1381,9 @@ async function analyzeDismComponentStore(options = {}) {
           });
         }
       );
+      if (child && !isCustomTestExec) {
+        activeDismAnalyzeProc = child;
+      }
     } catch (err) {
       const parsedErr = parseDismError(err, '', '');
       resolve({
@@ -2390,6 +2428,7 @@ module.exports = {
   getDirSizeAsync,
   analyzeTarget,
   DEFAULT_DISM_TIMEOUT_MS,
+  DEFAULT_DISM_ANALYZE_TIMEOUT_MS,
   parseDismAnalyzeOutput,
   parseDismError,
   analyzeDismComponentStore,

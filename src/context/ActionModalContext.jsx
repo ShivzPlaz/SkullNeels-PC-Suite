@@ -368,7 +368,8 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
     title = 'Background Task',
     currentName = 'Working...',
     run,
-    timeoutMs = 90000,
+    timeoutMs = 65000,
+    onTimeout,
     onSuccessToast,
     onErrorToast
   }) => {
@@ -402,17 +403,22 @@ export function ActionModalProvider({ children, isAdmin, onRestartAdmin }) {
     };
     pushWidget(progressPct, currentName);
 
-    // Smooth monotonic heartbeat so the floating widget never appears frozen at 35%
+    // Smooth monotonic heartbeat with live elapsed counter so the floating widget never appears frozen
+    const startedMs = Date.now();
     const heartbeat = setInterval(() => {
       if (settled) return;
-      progressPct = Math.min(88, progressPct + (progressPct < 55 ? 7 : 3));
-      pushWidget(progressPct, currentName);
-    }, 1200);
+      const elapsedSec = Math.max(1, Math.round((Date.now() - startedMs) / 1000));
+      progressPct = Math.min(92, progressPct + (progressPct < 55 ? 6 : 2));
+      pushWidget(progressPct, `${currentName} (${elapsedSec}s)`);
+    }, 1000);
 
     let timeoutId = null;
     const timeoutPromise = timeoutMs > 0
       ? new Promise((_, reject) => {
-          timeoutId = setTimeout(() => reject(new Error(`${title} timed out. Windows may be busy right now.`)), timeoutMs);
+          timeoutId = setTimeout(() => {
+            try { onTimeout?.(); } catch {}
+            reject(new Error(`${title} took too long. Windows may be busy right now.`));
+          }, timeoutMs);
         })
       : null;
 

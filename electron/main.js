@@ -1512,7 +1512,7 @@ function setupIpc() {
     }
     return res;
   }));
-  ipcMain.handle('cleaner:analyzeDismStore', ipcValidator.safeHandler('cleaner:analyzeDismStore', async () => await cleaner.analyzeDismComponentStore()));
+  ipcMain.handle('cleaner:analyzeDismStore', ipcValidator.safeHandler('cleaner:analyzeDismStore', async () => await cleaner.analyzeDismComponentStore({ timeoutMs: cleaner.DEFAULT_DISM_ANALYZE_TIMEOUT_MS })));
 
   // Network
   ipcMain.handle('network:flushDns', ipcValidator.safeHandler('network:flushDns', async () => {
