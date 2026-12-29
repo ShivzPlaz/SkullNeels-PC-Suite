@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.4",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.7.4 — Maintenance & Feature Release",
+      "changes": [
+        "Fixed taskbar ride animation Preview Launch/Exit and game profile launch/exit overlay not showing in packaged builds (fixed file:// URI passed to loadFile and added ride:getPending pull handshake to prevent did-finish-load race)."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.7.3",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.7.3 — Maintenance & Feature Release",
