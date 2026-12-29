@@ -2,6 +2,15 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.7.2",
+      "date": "2026-12-29",
+      "title": "SkullNeel's PC Suite v2.7.2 — Maintenance & Feature Release",
+      "changes": [
+        "Synced taskbar ride animation progress with live apply/revert completion, eliminated instant-complete teleport and backward jumps, upgraded floating progress widget to GPU scaleX with 100% finish hold, and fixed header update pill test regex."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.7.1",
       "date": "2026-12-28",
       "title": "SkullNeel's PC Suite v2.7.1 — Maintenance & Feature Release",
