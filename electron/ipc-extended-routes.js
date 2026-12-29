@@ -19,6 +19,31 @@ const configLedger = require('./engines/config-ledger');
 const path = require('path');
 const { createRideOverlayController, createRideSyncCoordinator } = require('./ride-overlay');
 const { canAllowBackgroundRamTrim, isFpsOrEsportsGame, isLiveAntiCheatRunning } = require('./engines/anticheat-guard');
+const { execFile } = require('child_process');
+const os = require('os');
+const { resolveSystemBinary } = require('./engines/engine-utils');
+
+function queryAllRunningProcessNames(parseCsvNames, timeoutMs = 3000) {
+  return new Promise((resolve) => {
+    try {
+      const tasklist = resolveSystemBinary('tasklist.exe');
+      execFile(tasklist, ['/FO', 'CSV', '/NH'], { timeout: timeoutMs, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
+        if (err || !stdout) {
+          resolve(null); // null signals read failure so caller fails closed
+          return;
+        }
+        try {
+          const names = typeof parseCsvNames === 'function' ? parseCsvNames(String(stdout)) : [];
+          resolve(Array.isArray(names) ? names : null);
+        } catch {
+          resolve(null);
+        }
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
 
 /**
  * Modular registration for Hardware Health, Disk Visualizer, Crash Doctor,
@@ -600,17 +625,22 @@ function registerExtendedIpcRoutes({
         const active = Boolean(prof || st?.active);
         const gameName = prof?.name || st?.activeGameName || '';
         let runningNames = [];
+        let procScanFailed = false;
         if (active && prof?.allowBackgroundRamTrim) {
-          try {
-            const procs = await gameProfiles.listRunningProcesses?.().catch(() => []);
-            if (Array.isArray(procs)) {
-              runningNames = procs.map((p) => (typeof p === 'string' ? p : (p?.processName || p?.name || ''))).filter(Boolean);
-            }
-          } catch {}
+          const scanned = await queryAllRunningProcessNames(gameProfiles.parseTasklistCsvNames, 3000);
+          if (scanned === null) {
+            procScanFailed = true;
+          } else {
+            runningNames = scanned;
+          }
         }
-        const antiCheatRunning = active && isLiveAntiCheatRunning(runningNames);
+        const antiCheatRunning = active && (procScanFailed || isLiveAntiCheatRunning(runningNames));
         const isFpsGame = active && (isFpsOrEsportsGame(prof?.processName) || isFpsOrEsportsGame(prof?.name) || isFpsOrEsportsGame(gameName));
-        const trimCheck = active ? canAllowBackgroundRamTrim(prof, { runningProcessNames: runningNames, gameName }) : { allowed: false, reason: '' };
+        const trimCheck = active
+          ? (procScanFailed
+            ? { allowed: false, reason: 'Blocked: could not verify running processes for anti-cheat safety.' }
+            : canAllowBackgroundRamTrim(prof, { runningProcessNames: runningNames, gameName }))
+          : { allowed: false, reason: '' };
         return {
           active,
           gameName,
@@ -689,11 +719,26 @@ function registerExtendedIpcRoutes({
         : null;
       if (trimFn) {
         const r = await trimFn();
+        const totalMb = Math.round(os.totalmem() / (1024 * 1024));
+        const freedBytes = Number(r?.freedBytes);
+        const hasFreedBytes = Number.isFinite(freedBytes) && freedBytes >= 0;
+        const freedMb = hasFreedBytes
+          ? Math.round(freedBytes / (1024 * 1024))
+          : (Number(r?.freedMB ?? r?.freedMb ?? r?.reclaimedMB ?? r?.reclaimedMb ?? 0) || 0);
+        const initFreeGb = Number(r?.initialFreeGB);
+        const newFreeGb = Number(r?.newFreeGB);
+        const beforeMb = Number.isFinite(initFreeGb) && totalMb > 0
+          ? Math.max(0, Math.round(totalMb - initFreeGb * 1024))
+          : (Number(r?.beforeMB ?? r?.beforeMb ?? 0) || 0);
+        const afterMb = Number.isFinite(newFreeGb) && totalMb > 0
+          ? Math.max(0, Math.round(totalMb - newFreeGb * 1024))
+          : (Number(r?.afterMB ?? r?.afterMb ?? 0) || 0);
         return {
           ok: Boolean(r?.success !== false),
-          freedMb: Number(r?.freedMB ?? r?.freedMb ?? r?.reclaimedMB ?? r?.reclaimedMb ?? 0) || 0,
-          beforeMb: Number(r?.beforeMB ?? r?.beforeMb ?? 0) || 0,
-          afterMb: Number(r?.afterMB ?? r?.afterMb ?? 0) || 0,
+          freedMb,
+          beforeMb,
+          afterMb,
+          trimmedCount: Number(r?.trimmedCount) || 0,
           reason: r?.error || r?.message || ''
         };
       }
@@ -706,7 +751,7 @@ function registerExtendedIpcRoutes({
       });
     },
     getGamingUltraStatus: async () => await optimizer.getGamingUltraModeStatus(),
-    setGamingUltraMode: async (enable) => await optimizer.setGamingUltraMode(Boolean(enable)),
+    setGamingUltraMode: async (enable) => await optimizer.setGamingUltraMode(Boolean(enable), { userDataPath, skipLedger: true }),
     probeDnsLatency: async () => {
       try {
         const adapters = await network.getNetworkAdapters?.().catch(() => []);

@@ -376,8 +376,16 @@ test('Non-FPS Background RAM Trim Guard & Launchpad Auto-Trigger Coordination', 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  // Regression: ipc-extended-routes.js must call real optimizer.flushRamWorkingSet() (never flushStandbyList)
+  // Regression: ipc-extended-routes.js must call real optimizer.flushRamWorkingSet() (never flushStandbyList),
+  // convert real freedBytes/initialFreeGB/newFreeGB fields, pass userDataPath to setGamingUltraMode,
+  // and check ALL running processes via tasklist.exe + parseTasklistCsvNames (never missing listRunningProcesses).
   const routesSrc = fs.readFileSync(path.join(root, 'electron/ipc-extended-routes.js'), 'utf8');
   assert.doesNotMatch(routesSrc, /flushStandbyList/, 'Non-existent optimizer.flushStandbyList must not be referenced');
+  assert.doesNotMatch(routesSrc, /gameProfiles\.listRunningProcesses/, 'Non-existent gameProfiles.listRunningProcesses must not be referenced');
   assert.match(routesSrc, /optimizer\.flushRamWorkingSet/, 'Must wire real optimizer.flushRamWorkingSet');
+  assert.match(routesSrc, /r\?\.freedBytes/, 'Must map real flushRamWorkingSet freedBytes field');
+  assert.match(routesSrc, /r\?\.initialFreeGB/, 'Must map real flushRamWorkingSet initialFreeGB field');
+  assert.match(routesSrc, /r\?\.newFreeGB/, 'Must map real flushRamWorkingSet newFreeGB field');
+  assert.match(routesSrc, /queryAllRunningProcessNames\(gameProfiles\.parseTasklistCsvNames/, 'Must scan all running processes including anti-cheat services');
+  assert.match(routesSrc, /optimizer\.setGamingUltraMode\(Boolean\(enable\), \{ userDataPath, skipLedger: true \}\)/, 'Must pass userDataPath to Launchpad setGamingUltraMode');
 });
