@@ -388,13 +388,32 @@ test('Ride Sync Coordinator & HUD Tune Refresh: gates completion on all active t
   // Wiring checks across main.js & ipc-extended-routes.js
   const mainJs = readText('electron/main.js');
   assert.match(mainJs, /pendingForce/);
+  assert.match(mainJs, /overlay\.isOverlayVisible\?\.\(\)/, 'Must use real overlay.isOverlayVisible() API');
   assert.match(mainJs, /refreshSystemTuneState:\s*\(force = true\)\s*=>\s*refreshSystemTuneStateAsync\(force\)/);
   assert.match(mainJs, /overlay\.updateOverlayStats\(enrichStatsForOverlay\(hw\)\)/);
+  assert.match(mainJs, /tuneTransitionPhase:\s*activeTuneTransition\.phase/);
+  assert.match(mainJs, /tuneTransitionProgress:\s*activeTuneTransition\.progress/);
+  assert.match(mainJs, /setTuneTransitionState,/);
 
   const routes = readText('electron/ipc-extended-routes.js');
   assert.match(routes, /createRideSyncCoordinator/);
   assert.match(routes, /completeRideTask\('launch', 'profile'\)/);
   assert.match(routes, /completeRideTask\('exit', 'profile'\)/);
   assert.match(routes, /syncHudTuneWithTimeout/);
+  assert.match(routes, /pushTuneFlow\('launch', 0\.08, false\)/, 'HUD-only launch flow must run even when ride toggle is off');
+  assert.match(routes, /pushTuneFlow\('exit', 0\.08, false\)/, 'HUD-only exit flow must run even when ride toggle is off');
+
+  // HUD overlay smooth flow CSS & renderer checks (no layout shifts, respects reduced motion)
+  const overlayHtml = readText('electron/overlay.html');
+  assert.match(overlayHtml, /id="dSyncBar"/);
+  assert.match(overlayHtml, /id="dSyncFill"/);
+  assert.match(overlayHtml, /\.det-kv-val\.is-transitioning/);
+  assert.match(overlayHtml, /@media \(prefers-reduced-motion: reduce\)/);
+
+  const overlayJs = readText('electron/overlay-renderer.js');
+  assert.match(overlayJs, /setTuneValWithFlow/);
+  assert.match(overlayJs, /Applying… /);
+  assert.match(overlayJs, /Reverting… /);
+  assert.match(overlayJs, /scaleX\(/);
 });
 

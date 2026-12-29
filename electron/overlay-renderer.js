@@ -12,6 +12,8 @@
   var _prevText = Object.create(null);
   var _prevColor = Object.create(null);
   var _prevHidden = Object.create(null);
+  var _snPrevTuneVals = { plan: '', pri: '', ultra: '' };
+  var _snTuneTimers = Object.create(null);
   var _prevBarW = Object.create(null);
   var _prevBarBg = Object.create(null);
   var _prevAttr = Object.create(null);
@@ -1126,20 +1128,60 @@
       setColor('dPing', pingColor(pingVal));
     }
 
+    var _prevTuneVals = _snPrevTuneVals;
+    var _tuneTimers = _snTuneTimers;
+    function setTuneValWithFlow(id, key, nextVal, nextColor) {
+      var prevVal = _prevTuneVals[key];
+      setText(id, nextVal);
+      setColor(id, nextColor);
+      if (prevVal && prevVal !== '--' && nextVal !== prevVal) {
+        var el = $(id);
+        if (el && el.classList && typeof setTimeout === 'function') {
+          el.classList.add('is-transitioning');
+          if (_tuneTimers[key] && typeof clearTimeout === 'function') clearTimeout(_tuneTimers[key]);
+          _tuneTimers[key] = setTimeout(function () {
+            try { el.classList.remove('is-transitioning'); } catch (_e) {}
+            _tuneTimers[key] = 0;
+          }, 480);
+        }
+      }
+      _prevTuneVals[key] = nextVal;
+    }
+
     var planText = plainPowerPlan(stats.activePowerPlan);
     var priText = plainPriority(stats.activePriority);
     var ultraRaw = String(stats.gamingUltraStatus || '').trim();
     var ultraText = /^active$|^on$|^true$/i.test(ultraRaw)
       ? 'Active'
       : (/^partial$/i.test(ultraRaw) ? 'Partial' : (/^off$|^false$/i.test(ultraRaw) ? 'Off' : '--'));
-    setText('dPowerPlan', planText);
-    setColor('dPowerPlan', /ultimate/i.test(planText) ? '#4ade80' : (/high/i.test(planText) ? '#fde68a' : '#f8fafc'));
-    setText('dPriority', priText);
-    setColor('dPriority', /high/i.test(priText) ? '#4ade80' : '#f8fafc');
-    setText('dUltraStatus', ultraText);
-    setColor('dUltraStatus', ultraText === 'Active' ? '#4ade80' : (ultraText === 'Partial' ? '#fde047' : '#e2e8f0'));
+    setTuneValWithFlow('dPowerPlan', 'plan', planText, /ultimate/i.test(planText) ? '#4ade80' : (/high/i.test(planText) ? '#fde68a' : '#f8fafc'));
+    setTuneValWithFlow('dPriority', 'pri', priText, /high/i.test(priText) ? '#4ade80' : '#f8fafc');
+    setTuneValWithFlow('dUltraStatus', 'ultra', ultraText, ultraText === 'Active' ? '#4ade80' : (ultraText === 'Partial' ? '#fde047' : '#e2e8f0'));
 
-    setText('dPipe', hasFps ? 'Live' : 'Standby');
+    var tPhase = String(stats.tuneTransitionPhase || 'idle');
+    var tProg = Number.isFinite(Number(stats.tuneTransitionProgress))
+      ? Math.max(0, Math.min(1, Number(stats.tuneTransitionProgress)))
+      : 0;
+    var syncBar = $('dSyncBar');
+    var syncFill = $('dSyncFill');
+    if (syncBar && syncFill) {
+      if (tPhase === 'applying' || tPhase === 'reverting') {
+        syncBar.classList.add('is-active');
+        syncBar.classList.toggle('is-reverting', tPhase === 'reverting');
+        syncFill.style.transform = 'scaleX(' + tProg.toFixed(4) + ')';
+      } else {
+        syncBar.classList.remove('is-active');
+        syncBar.classList.remove('is-reverting');
+        syncFill.style.transform = 'scaleX(' + (tProg >= 0.99 ? '1' : '0') + ')';
+      }
+    }
+    if (tPhase === 'applying') {
+      setText('dPipe', 'Applying… ' + Math.round(tProg * 100) + '%');
+    } else if (tPhase === 'reverting') {
+      setText('dPipe', 'Reverting… ' + Math.round(tProg * 100) + '%');
+    } else {
+      setText('dPipe', hasFps ? 'Live' : 'Standby');
+    }
 
     var detLayoutKey = layoutKey + '|' + (showWholeRow ? 1 : 0) + '|' + (busiest !== null ? 1 : 0) + '|' + (hasVram ? 1 : 0);
     if (modeChanged || scaleChanged || detLayoutKey !== _lastLayoutKey) {

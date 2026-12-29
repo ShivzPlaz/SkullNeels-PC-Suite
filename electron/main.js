@@ -137,6 +137,31 @@ let activeExtendedDestroy = null;
 let isSystemSuspended = false;
 let isSystemLocked = false;
 const isSystemIdle = () => isSystemSuspended || isSystemLocked;
+let activeTuneTransition = {
+  phase: 'idle',
+  progress: 0
+};
+function pushHudStatsIfVisible() {
+  try {
+    if (!overlay.isOverlayVisible?.()) return;
+    const hw = hardware.getLatest?.() || {};
+    overlay.updateOverlayStats(enrichStatsForOverlay(hw));
+  } catch {}
+}
+function setTuneTransitionState(next = {}) {
+  const rawPhase = String(next?.phase || 'idle');
+  const phase = (rawPhase === 'applying' || rawPhase === 'reverting') ? rawPhase : 'idle';
+  const rawProg = Number(next?.progress);
+  const progress = phase === 'idle'
+    ? (Number.isFinite(rawProg) ? Math.max(0, Math.min(1, rawProg)) : 0)
+    : (Number.isFinite(rawProg) ? Math.max(0, Math.min(1, rawProg)) : 0);
+  if (activeTuneTransition.phase === phase && Math.abs(activeTuneTransition.progress - progress) < 0.005) {
+    return;
+  }
+  activeTuneTransition = { phase, progress };
+  pushHudStatsIfVisible();
+}
+
 let cachedSystemTuneState = {
   activePowerPlan: '',
   activePriority: '',
@@ -164,12 +189,7 @@ function refreshSystemTuneStateAsync(force = false) {
       cachedSystemTuneState.gamingUltraStatus = formatGamingUltraLabel(st);
       cachedSystemTuneState.updatedAt = Date.now();
       // Immediately push fresh OS tune state to the live HUD so it stays synced with apply/revert
-      try {
-        const hw = hardware.getLatest?.();
-        if (hw && overlay.getOverlayState?.()?.visible) {
-          overlay.updateOverlayStats(enrichStatsForOverlay(hw));
-        }
-      } catch {}
+      pushHudStatsIfVisible();
       return {
         activePowerPlan: cachedSystemTuneState.activePowerPlan,
         activePriority: cachedSystemTuneState.activePriority,
@@ -712,7 +732,9 @@ function enrichStatsForOverlay(hw) {
     activeGameProfile,
     activePowerPlan,
     activePriority,
-    gamingUltraStatus
+    gamingUltraStatus,
+    tuneTransitionPhase: activeTuneTransition.phase,
+    tuneTransitionProgress: activeTuneTransition.progress
   };
 }
 
@@ -1763,6 +1785,7 @@ function setupIpc() {
     enrichStatsForOverlay,
     syncBackgroundMonitors,
     refreshSystemTuneState: (force = true) => refreshSystemTuneStateAsync(force),
+    setTuneTransitionState,
     deps: {
       systemInfo,
       cleaner,

@@ -643,6 +643,47 @@
   }
   .det-vram-seg > span.v-primary { background: #22d3ee; }
   .det-vram-seg > span.v-mid { position: absolute; inset: 1px; width: auto; background: #94a3b8; }
+  .det-sync-bar {
+    position: relative;
+    width: 100%;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 2px 0;
+    opacity: 0;
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .det-sync-bar.is-active {
+    opacity: 1;
+  }
+  .det-sync-bar > span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    transform-origin: left center;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, var(--th-accent, #f97316), #4ade80);
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .det-sync-bar.is-reverting > span {
+    background: linear-gradient(90deg, #38bdf8, #a78bfa);
+  }
+  .det-kv-val {
+    transition: color 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .det-kv-val.is-transitioning {
+    opacity: 0.92;
+    transform: translateX(-2px);
+    text-shadow: 0 0 10px rgba(74, 222, 128, 0.55);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .det-sync-bar, .det-sync-bar > span, .det-kv-val {
+      transition: none !important;
+    }
+  }
   .det-foot {
     display: flex;
     align-items: center;
@@ -870,6 +911,7 @@
           <span class="det-kv-val" id="dUltraStatus">--</span>
         </div>
         <div class="det-divider"></div>
+        <div class="det-sync-bar" id="dSyncBar" aria-hidden="true"><span id="dSyncFill"></span></div>
         <div class="det-foot">
           <span id="dPipe">Standby</span>
           <span id="dHotkeyHint">Cycle: Alt+Shift+P</span>

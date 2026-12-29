@@ -35,6 +35,7 @@ function registerExtendedIpcRoutes({
   enrichStatsForOverlay,
   syncBackgroundMonitors,
   refreshSystemTuneState,
+  setTuneTransitionState,
   deps
 }) {
   const {
@@ -96,6 +97,14 @@ function registerExtendedIpcRoutes({
       if (timer) clearTimeout(timer);
     }
   };
+  const pushTuneFlow = (mode, progress, done = false) => {
+    try {
+      setTuneTransitionState?.({
+        phase: done ? 'idle' : (mode === 'exit' ? 'reverting' : 'applying'),
+        progress: done ? 1 : Math.max(0, Math.min(1, Number(progress) || 0))
+      });
+    } catch {}
+  };
   const triggerRide = (mode, phase = 'active', autoCompleteMs = 0, tasks = []) => {
     clearRideFallback();
     activeRideMode = phase === 'complete' ? null : mode;
@@ -108,8 +117,10 @@ function registerExtendedIpcRoutes({
     activeRideRunId = capturedRunId;
     if (phase === 'active' && Array.isArray(tasks) && tasks.length > 0) {
       rideSync.begin(mode, tasks, capturedRunId);
+      pushTuneFlow(mode, 0.08, false);
     } else {
       rideSync.reset();
+      if (phase === 'complete') pushTuneFlow(mode, 1, true);
     }
     if (autoCompleteMs > 0 && phase === 'active') {
       rideFallbackTimer = setTimeout(() => {
@@ -117,6 +128,7 @@ function registerExtendedIpcRoutes({
         if (activeRideMode === mode && capturedRunId === activeRideRunId) {
           activeRideMode = null;
           rideSync.reset();
+          pushTuneFlow(mode, 1, true);
           try { rideOverlay.complete(mode, capturedRunId); } catch {}
         }
       }, autoCompleteMs);
@@ -124,21 +136,29 @@ function registerExtendedIpcRoutes({
     }
   };
   const reportRideTaskProgress = (mode, task, progress) => {
+    const p = Math.max(0, Math.min(0.95, Number(progress) || 0));
+    pushTuneFlow(mode, p, false);
     if (activeRideMode !== mode) return;
-    const agg = rideSync.reportProgress(mode, task, progress, activeRideRunId);
+    const agg = rideSync.reportProgress(mode, task, p, activeRideRunId);
     if (agg !== null) {
+      pushTuneFlow(mode, agg, false);
       try { rideOverlay.updateProgress(mode, agg, activeRideRunId); } catch {}
     }
   };
   const completeRideTask = (mode, task) => {
-    if (activeRideMode !== mode) return;
+    if (activeRideMode !== mode) {
+      pushTuneFlow(mode, 1, true);
+      return;
+    }
     const res = rideSync.finishTask(mode, task, activeRideRunId);
     if (!res.matched) return;
     if (res.allDone) {
       clearRideFallback();
       activeRideMode = null;
+      pushTuneFlow(mode, 1, true);
       try { rideOverlay.complete(mode, activeRideRunId); } catch {}
     } else if (res.progress !== null) {
+      pushTuneFlow(mode, res.progress, false);
       try { rideOverlay.updateProgress(mode, res.progress, activeRideRunId); } catch {}
     }
   };
@@ -506,6 +526,9 @@ function registerExtendedIpcRoutes({
             if (hasProfile) launchTasks.push('profile');
             if (autoTrig && isNowActive && !wasWatcherActive) launchTasks.push('launchpad');
             triggerRide('launch', 'active', 18000, launchTasks);
+          } else if (hasProfile || autoTrig) {
+            // HUD-only smooth flow when ride animation toggle is OFF
+            pushTuneFlow('launch', 0.08, false);
           }
           if (isNowActive && !wasWatcherActive) {
             void pregameLaunchpad?.handleAutoGameEvent('game-started', { gameName: nextActiveName }).catch(() => {});
@@ -522,6 +545,9 @@ function registerExtendedIpcRoutes({
             if (hadProfile) exitTasks.push('profile');
             if (hasLpSession) exitTasks.push('launchpad');
             triggerRide('exit', 'active', 18000, exitTasks);
+          } else if (hadProfile || hasLpSession) {
+            // HUD-only smooth flow when ride animation toggle is OFF
+            pushTuneFlow('exit', 0.08, false);
           }
           void pregameLaunchpad?.handleAutoGameEvent('game-exited', { gameName: lastWatcherGameName }).catch(() => {});
           void automationRules?.handleEvent('game_exit', { gameName: lastWatcherGameName, gameActive: false }).catch(() => {});
