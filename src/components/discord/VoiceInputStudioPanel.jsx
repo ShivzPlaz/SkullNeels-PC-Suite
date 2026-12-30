@@ -78,6 +78,7 @@ export default function VoiceInputStudioPanel() {
     updatePrefs,
     prioritizedInputDevices,
     outputDevices,
+    isScanningDevices,
     refreshDevices,
     selectMicrophone,
     autoVoiceRoute,
@@ -358,7 +359,7 @@ export default function VoiceInputStudioPanel() {
                 type="button"
                 onClick={() => {
                   updatePrefs({ manualMicOverride: false });
-                  refreshDevices();
+                  refreshDevices({ unlockLabels: true });
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-[var(--th-accent)]/40 text-[11.5px] font-semibold text-[var(--th-accent)] cursor-pointer whitespace-nowrap"
               >
@@ -368,12 +369,13 @@ export default function VoiceInputStudioPanel() {
             )}
             <button
               type="button"
-              onClick={refreshDevices}
+              disabled={isScanningDevices}
+              onClick={() => refreshDevices({ unlockLabels: true })}
               title="Re-scan microphones & virtual audio bridges"
-              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-[11.5px] font-medium cursor-pointer whitespace-nowrap ${btnCls}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-[11.5px] font-medium cursor-pointer whitespace-nowrap disabled:opacity-60 ${btnCls}`}
             >
-              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-              Re-Scan
+              <RefreshCw className={`w-3.5 h-3.5 ${isScanningDevices ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {isScanningDevices ? 'Scanning...' : 'Re-Scan'}
             </button>
           </div>
         </div>

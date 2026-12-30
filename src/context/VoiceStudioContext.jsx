@@ -357,6 +357,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     };
   }, []);
 
+  const [isScanningDevices, setIsScanningDevices] = useState(false);
   const labelUnlockAttemptedRef = useRef(false);
 
   // Enumerate input/output audio devices, auto-select NVIDIA Broadcast -> AMD Noise Suppression,
@@ -365,6 +366,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     if (!navigator?.mediaDevices?.enumerateDevices) return;
     const isEvent = typeof Event !== 'undefined' && opts instanceof Event;
     const forceUnlock = Boolean(!isEvent && opts && typeof opts === 'object' && opts.unlockLabels);
+    if (forceUnlock) setIsScanningDevices(true);
     try {
       let list = await navigator.mediaDevices.enumerateDevices();
       let mics = list.filter((d) => d.kind === 'audioinput');
@@ -376,12 +378,14 @@ export function VoiceStudioProvider({ children, onLog }) {
       const shouldUnlock = missingLabels
         && typeof navigator?.mediaDevices?.getUserMedia === 'function'
         && (forceUnlock || (!labelUnlockAttemptedRef.current && Boolean(window?.electronAPI)));
+      let unlockErr = null;
       if (shouldUnlock && !streamRef.current) {
         labelUnlockAttemptedRef.current = true;
         let probeStream = null;
         try {
           probeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch {
+        } catch (err) {
+          unlockErr = err || null;
           probeStream = null;
         } finally {
           if (probeStream) {
@@ -396,6 +400,22 @@ export function VoiceStudioProvider({ children, onLog }) {
           list = await navigator.mediaDevices.enumerateDevices();
           mics = list.filter((d) => d.kind === 'audioinput');
           outs = list.filter((d) => d.kind === 'audiooutput');
+        }
+      }
+
+      const namedMicCount = mics.filter((d) => Boolean(String(d.label || '').trim())).length;
+      if (forceUnlock) {
+        if (unlockErr && /NotAllowed|PermissionDenied/i.test(String(unlockErr?.name || ''))) {
+          setMicPermissionDenied(true);
+          setErrorNote('Windows or Electron blocked microphone label access. Enable Windows Settings -> Privacy & security -> Microphone -> Let desktop apps access your microphone, then click Re-Scan.');
+        } else if (mics.length === 0) {
+          setStatusNote('No microphones found. Plug in a mic or reboot after installing Voicemeeter, then click Re-Scan.');
+        } else if (namedMicCount === 0) {
+          setStatusNote(`Found ${mics.length} mic(s) & ${outs.length} speaker(s), but Windows/Chromium hid device names (${unlockErr?.name || 'permission pending'}). Check Windows Microphone Privacy or click Start Auto Studio.`);
+        } else {
+          setMicPermissionDenied(false);
+          setErrorNote('');
+          setStatusNote(`Re-scanned: ${namedMicCount}/${mics.length} mic name(s) & ${outs.length} speaker(s) loaded.`);
         }
       }
 
@@ -446,7 +466,13 @@ export function VoiceStudioProvider({ children, onLog }) {
           }
         }
       }
-    } catch {}
+    } catch (err) {
+      if (forceUnlock) {
+        setErrorNote(err?.message || 'Could not scan audio devices right now.');
+      }
+    } finally {
+      if (forceUnlock) setIsScanningDevices(false);
+    }
   }, [updatePrefs]);
 
   useEffect(() => {
@@ -1436,6 +1462,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     prioritizedInputDevices,
     outputDevices,
     virtualCableOutputs,
+    isScanningDevices,
     refreshDevices,
     selectMicrophone,
     engine,
@@ -1530,6 +1557,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     prioritizedInputDevices,
     outputDevices,
     virtualCableOutputs,
+    isScanningDevices,
     refreshDevices,
     selectMicrophone,
     engine,

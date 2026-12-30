@@ -581,6 +581,19 @@ test('Input mic auto-select clears manualMicOverride and Discord bridge prefers 
   assert.equal(fallbackRoute.discordInputDevice, 'CABLE Output / Voicemeeter Out');
 });
 
+test('Re-Scan buttons pass unlockLabels and VoiceStudioContext surfaces permission/scan feedback', () => {
+  const panelSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'), 'utf8');
+  const walkthroughSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceStudioWalkthrough.jsx'), 'utf8');
+  const ctxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'context', 'VoiceStudioContext.jsx'), 'utf8');
+
+  assert.equal(/onClick=\{refreshDevices\}/.test(panelSrc), false, 'Re-Scan must pass { unlockLabels: true }');
+  assert.match(panelSrc, /refreshDevices\(\{ unlockLabels: true \}\)/);
+  assert.match(walkthroughSrc, /isScanningDevices/);
+  assert.match(ctxSrc, /isScanningDevices/);
+  assert.match(ctxSrc, /Windows or Electron blocked microphone label access/);
+  assert.match(ctxSrc, /Re-scanned:/);
+});
+
 
 
 

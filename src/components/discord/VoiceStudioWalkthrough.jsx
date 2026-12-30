@@ -31,6 +31,7 @@ export default function VoiceStudioWalkthrough({
   const {
     prefs,
     prioritizedInputDevices,
+    isScanningDevices,
     refreshDevices,
     autoVoiceRoute,
     isActive,
@@ -161,11 +162,12 @@ export default function VoiceStudioWalkthrough({
               </div>
               <button
                 type="button"
+                disabled={isScanningDevices}
                 onClick={() => refreshDevices({ unlockLabels: true })}
-                className={`w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-semibold cursor-pointer ${btnCls}`}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-semibold cursor-pointer disabled:opacity-60 ${btnCls}`}
               >
-                <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                Re-Scan Mics
+                <RefreshCw className={`w-3 h-3 ${isScanningDevices ? 'animate-spin' : ''}`} aria-hidden="true" />
+                {isScanningDevices ? 'Scanning...' : 'Re-Scan Mics'}
               </button>
             </div>
 
