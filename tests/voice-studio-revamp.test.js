@@ -691,22 +691,34 @@ test('sortInputDevicesByPriority preserves prototype-getter properties on real C
   }
 
   const devices = [
+    new FakeMediaDeviceInfo('default', 'audioinput', 'Default - Microphone (NVIDIA Broadcast)', 'g2'),
+    new FakeMediaDeviceInfo('communications', 'audioinput', 'Communications - Microphone (USB Audio) (001f:0b21)', 'g1'),
     new FakeMediaDeviceInfo('usb-1', 'audioinput', 'Microphone (USB Audio) (001f:0b21)', 'g1'),
     new FakeMediaDeviceInfo('nv-1', 'audioinput', 'Microphone (NVIDIA Broadcast)', 'g2'),
     new FakeMediaDeviceInfo('vm-b1', 'audioinput', 'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)', 'g3')
   ];
 
   const sorted = sortInputDevicesByPriority(devices);
-  assert.equal(sorted.length, 3);
+  assert.equal(sorted.length, 5);
+  // Real hardware deviceId must rank ahead of Chromium 'default' / 'communications' aliases
   assert.equal(sorted[0].deviceId, 'nv-1');
   assert.equal(sorted[0].label, 'Microphone (NVIDIA Broadcast)');
   assert.equal(sorted[0].kind, 'audioinput');
   assert.equal(sorted[0].groupId, 'g2');
   assert.equal(sorted[0].vendorPriority, 'nvidia_broadcast');
-  assert.equal(sorted[1].deviceId, 'usb-1');
-  assert.equal(sorted[1].label, 'Microphone (USB Audio) (001f:0b21)');
-  assert.equal(sorted[2].deviceId, 'vm-b1');
-  assert.equal(sorted[2].label, 'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)');
+  assert.equal(sorted[1].deviceId, 'default');
+  assert.equal(sorted[2].deviceId, 'usb-1');
+  assert.equal(sorted[2].label, 'Microphone (USB Audio) (001f:0b21)');
+  assert.equal(sorted[3].deviceId, 'vm-b1');
+  assert.equal(sorted[3].label, 'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)');
+  assert.equal(sorted[4].deviceId, 'communications');
+
+  // resolveAutoVoiceRoute must pick real hardware deviceId and strip 'Default -' prefix from discordInputDevice
+  const { resolveAutoVoiceRoute } = await import('../src/utils/webGpuVoiceEngine.mjs');
+  const route = resolveAutoVoiceRoute({ inputDevices: devices, outputDevices: [] });
+  assert.equal(route.routeId, 'nvidia_broadcast');
+  assert.equal(route.autoPickedDeviceId, 'nv-1');
+  assert.equal(route.discordInputDevice, 'Microphone (NVIDIA Broadcast)');
 });
 
 

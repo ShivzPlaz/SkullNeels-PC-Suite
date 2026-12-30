@@ -137,10 +137,11 @@ export function sortInputDevicesByPriority(inputDevices = []) {
     intel_ai_audio: 2,
     hardware: 3
   };
+  const isAlias = (id) => id === 'default' || id === 'communications';
   return (Array.isArray(inputDevices) ? inputDevices : [])
     .filter((d) => d && typeof d === 'object')
-    .map((d, idx) => ({ device: d, vendor: classifyInputMicVendor(d.label), idx }))
-    .sort((a, b) => (rank[a.vendor] - rank[b.vendor]) || (a.idx - b.idx))
+    .map((d, idx) => ({ device: d, vendor: classifyInputMicVendor(d.label), alias: isAlias(d.deviceId) ? 1 : 0, idx }))
+    .sort((a, b) => (rank[a.vendor] - rank[b.vendor]) || (a.alias - b.alias) || (a.idx - b.idx))
     .map((item) => {
       const d = item.device;
       return {
@@ -249,8 +250,11 @@ export function resolveAutoVoiceRoute({
   const mics = Array.isArray(inputDevices) ? inputDevices.filter((d) => d && d.deviceId) : [];
   const outs = Array.isArray(outputDevices) ? outputDevices.filter((o) => o && o.deviceId) : [];
 
-  const nvidiaMic = mics.find((d) => NVIDIA_MIC_RE.test(String(d.label || '')));
-  const amdMic = mics.find((d) => AMD_MIC_RE.test(String(d.label || '')));
+  const isRealHw = (d) => d?.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications';
+  const nvidiaMic = mics.find((d) => isRealHw(d) && NVIDIA_MIC_RE.test(String(d.label || '')))
+    || mics.find((d) => NVIDIA_MIC_RE.test(String(d.label || '')));
+  const amdMic = mics.find((d) => isRealHw(d) && AMD_MIC_RE.test(String(d.label || '')))
+    || mics.find((d) => AMD_MIC_RE.test(String(d.label || '')));
   const virtualBridgeOut = pickPreferredBridgeOutput(outs);
   const virtualBridgeMicName = pickPreferredDiscordBridgeMic(mics, outs, windowsEndpointInputs);
 
@@ -271,7 +275,7 @@ export function resolveAutoVoiceRoute({
   const effectiveVendor = effectiveMic ? classifyInputMicVendor(effectiveMic.label) : 'hardware';
 
   if (effectiveVendor === 'nvidia_broadcast' || (!manualMicOverride && nvidiaMic)) {
-    const micName = (nvidiaMic || effectiveMic)?.label || 'Microphone (NVIDIA Broadcast)';
+    const micName = stripChromiumDevicePrefix((nvidiaMic || effectiveMic)?.label) || 'Microphone (NVIDIA Broadcast)';
     return {
       routeId: 'nvidia_broadcast',
       priority: 1,
@@ -282,7 +286,7 @@ export function resolveAutoVoiceRoute({
       gpuComputeActive: true,
       needsVirtualBridge: false,
       autoPickedDeviceId: nvidiaMic?.deviceId || '',
-      autoPickedDeviceLabel: nvidiaMic?.label || '',
+      autoPickedDeviceLabel: micName,
       bridgeOutputId: '',
       bridgeOutputLabel: '',
       discordInputDevice: micName,
@@ -292,7 +296,7 @@ export function resolveAutoVoiceRoute({
   }
 
   if (effectiveVendor === 'amd_noise_suppression' || (!manualMicOverride && amdMic)) {
-    const micName = (amdMic || effectiveMic)?.label || 'AMD Streaming Audio Device';
+    const micName = stripChromiumDevicePrefix((amdMic || effectiveMic)?.label) || 'AMD Streaming Audio Device';
     return {
       routeId: 'amd_noise_suppression',
       priority: 2,
@@ -303,7 +307,7 @@ export function resolveAutoVoiceRoute({
       gpuComputeActive: true,
       needsVirtualBridge: false,
       autoPickedDeviceId: amdMic?.deviceId || '',
-      autoPickedDeviceLabel: amdMic?.label || '',
+      autoPickedDeviceLabel: micName,
       bridgeOutputId: '',
       bridgeOutputLabel: '',
       discordInputDevice: micName,
