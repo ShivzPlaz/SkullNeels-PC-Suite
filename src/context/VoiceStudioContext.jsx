@@ -484,6 +484,11 @@ export function VoiceStudioProvider({ children, onLog }) {
     return () => md.removeEventListener('devicechange', onDeviceChange);
   }, [refreshDevices]);
 
+  const windowsEndpoints = useMemo(
+    () => audioStatus?.windowsEndpoints || { inputs: [], outputs: [], all: [] },
+    [audioStatus]
+  );
+
   const virtualCableOutputs = useMemo(
     () => outputDevices.filter((o) => isVirtualCableLabel(o.label)),
     [outputDevices]
@@ -1461,6 +1466,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     inputDevices,
     prioritizedInputDevices,
     outputDevices,
+    windowsEndpoints,
     virtualCableOutputs,
     isScanningDevices,
     refreshDevices,
@@ -1556,6 +1562,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     inputDevices,
     prioritizedInputDevices,
     outputDevices,
+    windowsEndpoints,
     virtualCableOutputs,
     isScanningDevices,
     refreshDevices,

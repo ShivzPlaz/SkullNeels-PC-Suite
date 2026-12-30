@@ -78,6 +78,7 @@ export default function VoiceInputStudioPanel() {
     updatePrefs,
     prioritizedInputDevices,
     outputDevices,
+    windowsEndpoints,
     isScanningDevices,
     refreshDevices,
     selectMicrophone,
@@ -379,6 +380,22 @@ export default function VoiceInputStudioPanel() {
             </button>
           </div>
         </div>
+
+        {/* Honest read-only Windows AudioEndpoint fallback when Chromium still hides mic labels */}
+        {prioritizedInputDevices.length > 0 && prioritizedInputDevices.every((d) => !String(d?.label || '').trim()) && windowsEndpoints?.inputs?.length > 0 && (
+          <div className={`rounded-xl border px-3 py-2 text-[11.5px] space-y-1 ${wellCls}`}>
+            <div className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+              Windows sees these real mic(s) (enable Windows Microphone Privacy or restart to show them in the dropdown above):
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {windowsEndpoints.inputs.map((name) => (
+                <span key={name} className="px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] font-mono text-[10.5px]">
+                  {name}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Hero Single-Control Gain Mixer + Minimal Raw vs Enhanced Meters & Waveform */}
         <div className={`rounded-xl border p-4 space-y-3.5 ${wellCls}`}>

@@ -594,6 +594,26 @@ test('Re-Scan buttons pass unlockLabels and VoiceStudioContext surfaces permissi
   assert.match(ctxSrc, /Re-scanned:/);
 });
 
+test('classifyWindowsEndpointNames separates real Windows Voicemeeter/VB-CABLE/mic inputs from outputs', () => {
+  const voiceAudio = require('../electron/engines/voice-audio-optimizer');
+  const res = voiceAudio.classifyWindowsEndpointNames([
+    'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Input (VB-Audio Voicemeeter VAIO)',
+    'CABLE Output (VB-Audio Virtual Cable)',
+    'CABLE Input (VB-Audio Virtual Cable)',
+    'Microphone (NVIDIA Broadcast)',
+    'Microphone (USB Audio)',
+    'Speakers (USB Audio)'
+  ]);
+  assert.equal(res.inputs.includes('Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)'), true);
+  assert.equal(res.inputs.includes('CABLE Output (VB-Audio Virtual Cable)'), true);
+  assert.equal(res.inputs.includes('Microphone (NVIDIA Broadcast)'), true);
+  assert.equal(res.inputs.includes('Microphone (USB Audio)'), true);
+  assert.equal(res.outputs.includes('Voicemeeter Input (VB-Audio Voicemeeter VAIO)'), true);
+  assert.equal(res.outputs.includes('CABLE Input (VB-Audio Virtual Cable)'), true);
+  assert.equal(res.outputs.includes('Speakers (USB Audio)'), true);
+});
+
 
 
 

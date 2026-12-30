@@ -189,7 +189,7 @@ export default function VoiceStudioWalkthrough({
                 <p className="text-[11px] leading-snug truncate" title={autoVoiceRoute?.shortLabel} style={{ color: 'var(--text-muted)' }}>
                   {step2Done
                     ? (autoVoiceRoute?.shortLabel || 'GPU / Bridge detected')
-                    : 'Install Voicemeeter or VB-CABLE'}
+                    : 'Optional for NVIDIA/AMD GPU mic'}
                 </p>
               </div>
               <button

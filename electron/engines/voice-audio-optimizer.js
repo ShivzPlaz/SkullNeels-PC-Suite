@@ -380,12 +380,63 @@ async function writeDuckingPreference(value, deps = {}) {
   }
 }
 
+function classifyWindowsEndpointNames(rawNames = []) {
+  const seen = new Set();
+  const all = [];
+  for (const item of rawNames) {
+    const name = String(item || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    all.push(name);
+  }
+  all.sort((a, b) => a.localeCompare(b));
+
+  const inputs = [];
+  const outputs = [];
+  for (const name of all) {
+    const lower = name.toLowerCase();
+    const isExplicitInput = /\b(voicemeeter\s+out|cable\s+output|line\s+in|microphone|stereo\s+mix|nvidia\s+broadcast|rtx\s+voice|amd\s+streaming\s+audio)\b/i.test(lower);
+    const isExplicitOutput = /\b(voicemeeter\s+(?:aux\s+)?input|cable\s+input|speakers|headphones|digital\s+audio|spdif|hdmi)\b/i.test(lower);
+    if (isExplicitInput && !isExplicitOutput) {
+      inputs.push(name);
+    } else if (isExplicitOutput && !isExplicitInput) {
+      outputs.push(name);
+    } else if (/\bmic\b/i.test(lower)) {
+      inputs.push(name);
+    } else {
+      outputs.push(name);
+    }
+  }
+  return { inputs, outputs, all };
+}
+
+async function readWindowsAudioEndpoints(deps = {}) {
+  if (typeof deps.readWindowsEndpoints === 'function') {
+    return deps.readWindowsEndpoints();
+  }
+  if (process.platform !== 'win32') {
+    return { inputs: [], outputs: [], all: [] };
+  }
+  try {
+    const psExe = resolveSystemBinary('powershell.exe');
+    const cmd = "Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FriendlyName";
+    const { stdout } = await execFileAsync(psExe, ['-NoProfile', '-NonInteractive', '-Command', cmd], { timeout: 3500, windowsHide: true });
+    const lines = String(stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    return classifyWindowsEndpointNames(lines);
+  } catch {
+    return { inputs: [], outputs: [], all: [] };
+  }
+}
+
 async function getAudioStatus(deps = {}) {
   const ledgerMod = deps.ledger || configLedger;
-  const [ducking, micPrivacy, defaultMic] = await Promise.all([
+  const [ducking, micPrivacy, defaultMic, windowsEndpoints] = await Promise.all([
     readDuckingPreference(deps),
     readMicPrivacyStatus(deps),
-    readDefaultMicDevice(deps)
+    readDefaultMicDevice(deps),
+    readWindowsAudioEndpoints(deps)
   ]);
   const ledger = ledgerMod.readLedger(deps.userDataPath);
   const duckEntry = (ledger.entries || []).find((e) => e.id === DUCKING_LEDGER_ID);
@@ -449,6 +500,7 @@ async function getAudioStatus(deps = {}) {
     },
     micPrivacy,
     defaultMic,
+    windowsEndpoints,
     micChecks,
     troubleshooting: VOICE_TROUBLESHOOTING_CHECKLIST,
     guidance
@@ -501,6 +553,8 @@ module.exports = {
   recommendDiscordSensitivityDb,
   detectInstalledAudioCompanions,
   readMicPrivacyStatus,
+  classifyWindowsEndpointNames,
+  readWindowsAudioEndpoints,
   readDefaultMicDevice,
   getAudioStatus,
   setCommunicationsDucking,
