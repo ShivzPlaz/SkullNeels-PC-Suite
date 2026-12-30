@@ -26,6 +26,8 @@ import {
 import {
   resolveAutoVoiceRoute,
   pickPreferredBridgeOutput,
+  isVirtualLoopbackMicLabel,
+  stripChromiumDevicePrefix,
   sortInputDevicesByPriority,
   computeAutoStudioStages,
   createWebGpuVoiceProcessor,
@@ -385,6 +387,10 @@ export function VoiceStudioProvider({ children, onLog }) {
         let probeStream = null;
         try {
           probeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // Enumerate WHILE probeStream is still active so Windows Chromium keeps real labels populated.
+          list = await navigator.mediaDevices.enumerateDevices();
+          mics = list.filter((d) => d.kind === 'audioinput');
+          outs = list.filter((d) => d.kind === 'audiooutput');
         } catch (err) {
           unlockErr = err || null;
           probeStream = null;
@@ -396,11 +402,6 @@ export function VoiceStudioProvider({ children, onLog }) {
               });
             } catch {}
           }
-        }
-        if (probeStream) {
-          list = await navigator.mediaDevices.enumerateDevices();
-          mics = list.filter((d) => d.kind === 'audioinput');
-          outs = list.filter((d) => d.kind === 'audiooutput');
         }
       }
 
@@ -971,10 +972,17 @@ export function VoiceStudioProvider({ children, onLog }) {
       streamRef.current = stream;
 
       const primaryTrack = stream.getAudioTracks()[0];
-      const detectedLabel = opts?.overrideDeviceLabel || primaryTrack?.label || curPrefs.selectedDeviceLabel || '';
+      const rawTrackLabel = opts?.overrideDeviceLabel || primaryTrack?.label || curPrefs.selectedDeviceLabel || '';
+      const isLoopbackTrack = isVirtualLoopbackMicLabel(rawTrackLabel);
+      const detectedLabel = isLoopbackTrack ? '' : rawTrackLabel;
       const detectedTrackRate = Number(primaryTrack?.getSettings?.()?.sampleRate) || null;
       setTrackRateHz(detectedTrackRate);
-      if (detectedLabel && detectedLabel !== curPrefs.selectedDeviceLabel) {
+      if (isLoopbackTrack) {
+        if (curPrefs.selectedDeviceLabel && isVirtualLoopbackMicLabel(curPrefs.selectedDeviceLabel)) {
+          updatePrefs({ selectedDeviceLabel: '' });
+        }
+        setStatusNote(`Windows Default Recording is set to "${stripChromiumDevicePrefix(rawTrackLabel)}" (a virtual output, not your physical mic). Set your real microphone as Default in Windows Sound Settings.`);
+      } else if (detectedLabel && detectedLabel !== curPrefs.selectedDeviceLabel) {
         updatePrefs({ selectedDeviceLabel: detectedLabel });
       }
       reconnectTargetRef.current = { active: false, deviceId: targetDeviceId || '', deviceLabel: detectedLabel };

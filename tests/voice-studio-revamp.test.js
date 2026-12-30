@@ -549,7 +549,7 @@ test('Input mic auto-select clears manualMicOverride and Discord bridge prefers 
   const ctxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'context', 'VoiceStudioContext.jsx'), 'utf8');
   const panelSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'), 'utf8');
   assert.match(ctxSrc, /manualMicOverride: deviceId \? Boolean\(manual\) : false/);
-  assert.match(panelSrc, /selectMicrophone\(e\.target\.value, Boolean\(e\.target\.value\)\)/);
+  assert.match(panelSrc, /selectMicrophone\((?:val|e\.target\.value), Boolean\((?:val|e\.target\.value)\)\)/);
 
   // Real virtual input device label must take priority over "Speakers (...)" output label
   const route = resolveAutoVoiceRoute({
@@ -654,6 +654,24 @@ test('pickPreferredDiscordBridgeMic picks Voicemeeter Out B1 (never A1..A5 or B2
     ]).deviceId,
     'o2'
   );
+});
+
+test('Input Mic excludes Voicemeeter/CABLE virtual outputs and populates Windows-detected physical mics', () => {
+  const ctxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'context', 'VoiceStudioContext.jsx'), 'utf8');
+  const panelSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'), 'utf8');
+  const walkthroughSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceStudioWalkthrough.jsx'), 'utf8');
+
+  // Context must enumerate while probeStream is still alive and never store virtual loopback as selectedDeviceLabel
+  assert.match(ctxSrc, /getUserMedia\(\{ audio: true \}\)[\s\S]{0,220}enumerateDevices\(\)[\s\S]{0,300}finally/);
+  assert.match(ctxSrc, /const isLoopbackTrack = isVirtualLoopbackMicLabel\(rawTrackLabel\);/);
+
+  // Panel must separate Output Mic (Discord Input) from Input Mic and list Windows-detected physical mics inside dropdown
+  assert.match(panelSrc, /Output Mic \(Discord Input\):/);
+  assert.match(panelSrc, /winFallbackMics\.map\(\(name\) =>/);
+  assert.match(panelSrc, /const activePhysicalClean = activeCleanRaw && !isVirtualLoopbackMicLabel\(activeCleanRaw\)/);
+
+  // Walkthrough Step 1 must never show Voicemeeter Out / CABLE Output as the chosen physical mic
+  assert.match(walkthroughSrc, /const safePrefLabel = prefs\?\.selectedDeviceLabel && !isLoopback\(prefs\.selectedDeviceLabel\)/);
 });
 
 

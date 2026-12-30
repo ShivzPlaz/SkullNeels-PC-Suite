@@ -51,12 +51,17 @@ export default function VoiceStudioWalkthrough({
 
   const hasChromiumNamedMic = prioritizedInputDevices.some((d) => Boolean(String(d?.label || '').trim()));
   const winPhysicalMics = (windowsEndpoints?.inputs || []).filter((n) => !/\b(voicemeeter\s+out|cable\s+output)\b/i.test(String(n || '')));
+  const isLoopback = (lbl) => /\b(voicemeeter\s+out|cable\s+output)\b/i.test(String(lbl || ''));
   const hasNamedMic = hasChromiumNamedMic || winPhysicalMics.length > 0;
   const selectedMicObj = prioritizedInputDevices.find((d) => d.deviceId === prefs?.selectedDeviceId);
-  const rawMicLabel = selectedMicObj?.label
-    || prefs?.selectedDeviceLabel
+  const safeSelectedObjLabel = selectedMicObj?.label && !isLoopback(selectedMicObj.label) ? selectedMicObj.label : '';
+  const safePrefLabel = prefs?.selectedDeviceLabel && !isLoopback(prefs.selectedDeviceLabel) ? prefs.selectedDeviceLabel : '';
+  const firstPhysicalChromium = prioritizedInputDevices.find((d) => Boolean(String(d?.label || '').trim()) && !isLoopback(d.label))?.label || '';
+  const rawMicLabel = safeSelectedObjLabel
+    || safePrefLabel
     || winPhysicalMics[0]
-    || (hasChromiumNamedMic ? (prioritizedInputDevices[0]?.label || 'Default Mic') : 'Click Re-Scan to load names');
+    || firstPhysicalChromium
+    || 'Click Re-Scan to load names';
   const selectedMicLabel = String(rawMicLabel || '').replace(/^(?:default|communications)\s*-\s*/i, '').trim() || rawMicLabel;
 
   const step1Done = hasNamedMic;
