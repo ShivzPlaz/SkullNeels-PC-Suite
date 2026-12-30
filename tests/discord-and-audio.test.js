@@ -142,26 +142,85 @@ test('cleanDiscordCache only deletes allowlisted caches and never touches logins
   }
 });
 
-test('GPU-aware HW acceleration recommendations cover RTX, GTX, AMD RX, low VRAM, iGPU, and unknown GPUs', () => {
-  assert.equal(discordOpt.recommendDiscordHwAccel({ name: 'NVIDIA GeForce RTX 4080', vramMb: 16384 }).recommendedValue, true);
-  assert.equal(discordOpt.recommendDiscordHwAccel({ name: 'NVIDIA GeForce GTX 1660 Super', vramMb: 6144 }).recommendedValue, true);
-  assert.equal(discordOpt.recommendDiscordHwAccel({ name: 'AMD Radeon RX 7800 XT', vramMb: 16384 }).recommendedValue, true);
+test('GPU-aware HW acceleration & encoder recommendations cover RTX, GTX, AMD RX, Arc, low VRAM, iGPU, and unknown GPUs', () => {
+  const rtx4080 = discordOpt.recommendDiscordHwAccel({ name: 'NVIDIA GeForce RTX 4080', vramMb: 16384 });
+  assert.equal(rtx4080.recommendedValue, true);
+  assert.equal(rtx4080.openH264RecommendedValue, false);
+  assert.equal(rtx4080.encoder, 'NVENC');
+  assert.equal(rtx4080.supportsAv1, true);
+
+  const gtx1660 = discordOpt.recommendDiscordHwAccel({ name: 'NVIDIA GeForce GTX 1660 Super', vramMb: 6144 });
+  assert.equal(gtx1660.recommendedValue, true);
+  assert.equal(gtx1660.openH264RecommendedValue, false);
+  assert.equal(gtx1660.encoder, 'NVENC');
+  assert.equal(gtx1660.supportsAv1, false);
+
+  const rx7800 = discordOpt.recommendDiscordHwAccel({ name: 'AMD Radeon RX 7800 XT', vramMb: 16384 });
+  assert.equal(rx7800.recommendedValue, true);
+  assert.equal(rx7800.openH264RecommendedValue, false);
+  assert.equal(rx7800.encoder, 'AMF');
+  assert.equal(rx7800.supportsAv1, true);
+
+  const arc = discordOpt.recommendDiscordHwAccel({ name: 'Intel Arc A770 Graphics', vramMb: 16384 });
+  assert.equal(arc.recommendedValue, true);
+  assert.equal(arc.openH264RecommendedValue, false);
+  assert.equal(arc.encoder, 'QuickSync');
+  assert.equal(arc.supportsAv1, true);
+
   assert.equal(discordOpt.recommendDiscordHwAccel({ name: 'Intel UHD Graphics 770', vramMb: 0 }).recommendedValue, false);
   assert.equal(discordOpt.recommendDiscordHwAccel({ name: 'NVIDIA GeForce GT 1030', vramMb: 2048 }).recommendedValue, false);
   assert.equal(discordOpt.recommendDiscordHwAccel(null).recommendedValue, null);
 });
 
-test('universal voice companion guidance works across RTX, GTX, AMD, Intel, and unknown rigs', () => {
-  const rtx = voiceAudio.buildVoiceCompanionGuidance({ name: 'NVIDIA GeForce RTX 4070' }, {});
+test('Discord scan emits krispGuard when a GPU vendor mic driver is detected and manages openh264_enabled atomically', async () => {
+  const { root, env, userDataPath } = makeTempEnv();
+  try {
+    const { dataDir } = createFakeDiscordInstall(env, 'discord', 'Discord', 'Discord.exe', {
+      HARDWARE_ACCELERATION: true,
+      OPENH264_ENABLED: true
+    });
+
+    const scan = await discordOpt.scanDiscordInstalls({
+      env,
+      userDataPath,
+      queryRunningProcesses: async () => [],
+      gpuInfo: { name: 'NVIDIA GeForce RTX 4070', vramMb: 12288 },
+      audioCompanions: { nvidiaBroadcast: true, amdNoiseSuppression: false, intelAiAudio: false }
+    });
+    assert.equal(scan.krispGuard.active, true);
+    assert.equal(scan.krispGuard.driverName, 'NVIDIA Broadcast');
+    assert.equal(scan.krispGuard.editable, false);
+    const h264 = scan.channels[0].settings.find((s) => s.key === 'openh264_enabled');
+    assert.ok(h264, 'openh264_enabled must be included in Discord settings');
+    assert.equal(h264.recommendedValue, false);
+
+    const applied = await discordOpt.setDiscordSetting(
+      { channel: 'stable', settingKey: 'openh264_enabled', value: false },
+      { env, userDataPath, queryRunningProcesses: async () => [] }
+    );
+    assert.equal(applied.ok, true);
+    const updated = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
+    assert.equal(updated.OPENH264_ENABLED, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('voice companion guidance is strictly GPU-vendor-driver-only with zero external links or third-party CPU tools', () => {
+  const rtx = voiceAudio.buildVoiceCompanionGuidance({ name: 'NVIDIA GeForce RTX 4070' }, { nvidiaBroadcast: true });
   assert.equal(rtx.hasTensorCoreGpu, true);
-  assert.ok(rtx.options.some((o) => o.id === 'inapp_rnnoise_studio'));
-  assert.ok(rtx.options.some((o) => o.id === 'nvidia_broadcast'));
+  assert.equal(rtx.hasVendorDriver, true);
+  assert.ok(rtx.options.some((o) => o.id === 'nvidia_broadcast' && o.installed === true));
+  assert.ok(!rtx.options.some((o) => o.id === 'equalizer_apo_rnnoise'));
+  assert.ok(!rtx.options.some((o) => o.id === 'steelseries_sonar'));
+  assert.ok(!rtx.options.some((o) => o.id === 'inapp_rnnoise_studio'));
+  assert.ok(!rtx.options.some((o) => o.id === 'discord_krisp'));
 
   const gtx = voiceAudio.buildVoiceCompanionGuidance({ name: 'NVIDIA GeForce GTX 1060 6GB' }, {});
   assert.equal(gtx.hasTensorCoreGpu, false);
   assert.ok(!gtx.options.some((o) => o.id === 'nvidia_broadcast'));
-  assert.ok(gtx.options.some((o) => o.id === 'equalizer_apo_rnnoise'));
-  assert.ok(gtx.options.some((o) => o.id === 'steelseries_sonar'));
+  assert.ok(!gtx.options.some((o) => o.id === 'equalizer_apo_rnnoise'));
+  assert.ok(!gtx.options.some((o) => o.id === 'steelseries_sonar'));
 
   const amd = voiceAudio.buildVoiceCompanionGuidance({ name: 'AMD Radeon RX 6700 XT' }, {});
   assert.equal(amd.hasAmdRx, true);
@@ -170,8 +229,14 @@ test('universal voice companion guidance works across RTX, GTX, AMD, Intel, and 
   const intel = voiceAudio.buildVoiceCompanionGuidance({ name: 'Intel Iris Xe Graphics' }, {});
   assert.equal(intel.hasTensorCoreGpu, false);
   assert.equal(intel.hasAmdRx, false);
-  assert.ok(intel.options.some((o) => o.id === 'inapp_rnnoise_studio'));
-  assert.ok(intel.options.some((o) => o.id === 'discord_krisp'));
+  assert.equal(intel.hasIntelGpu, true);
+  assert.ok(intel.options.some((o) => o.id === 'intel_ai_audio'));
+
+  for (const res of [rtx, gtx, amd, intel]) {
+    for (const opt of res.options) {
+      assert.equal(opt.officialUrl, '', `External URL must be removed for ${opt.id}`);
+    }
+  }
 
   const rec = voiceAudio.recommendDiscordSensitivityDb(-58, -16);
   assert.ok(rec.recommendedDb > -58 && rec.recommendedDb < -16);
@@ -209,8 +274,10 @@ test('Windows Communications Ducking updates and reverts independently through C
 test('IPC validators enforce strict payloads for all discord:* and audio:* channels', () => {
   assert.equal(CHANNEL_VALIDATORS['discord:scan']([]).valid, true);
   assert.equal(CHANNEL_VALIDATORS['discord:setSetting']([{ channel: 'stable', settingKey: 'startup', value: false }]).valid, true);
+  assert.equal(CHANNEL_VALIDATORS['discord:setSetting']([{ channel: 'stable', settingKey: 'openh264_enabled', value: false }]).valid, true);
   assert.equal(CHANNEL_VALIDATORS['discord:setSetting'](['bad']).valid, false);
   assert.equal(CHANNEL_VALIDATORS['discord:revertSetting']([{ channel: 'ptb', settingKey: 'minimize_to_tray' }]).valid, true);
+  assert.equal(CHANNEL_VALIDATORS['discord:revertSetting']([{ channel: 'stable', settingKey: 'openh264_enabled' }]).valid, true);
   assert.equal(CHANNEL_VALIDATORS['discord:revertAll'](['canary']).valid, true);
   assert.equal(CHANNEL_VALIDATORS['discord:cleanCache'](['stable']).valid, true);
   assert.equal(CHANNEL_VALIDATORS['discord:closeGracefully'](['stable']).valid, true);
@@ -221,7 +288,7 @@ test('IPC validators enforce strict payloads for all discord:* and audio:* chann
   assert.equal(CHANNEL_VALIDATORS['audio:revertDucking']([]).valid, true);
 });
 
-test('Audio Hygiene includes mic privacy check, default ducking value, troubleshooting checklist, and HTTPS companion URLs', async () => {
+test('Audio Hygiene includes mic privacy check, default ducking value, troubleshooting checklist, and zero external URLs', async () => {
   const { root, userDataPath } = makeTempEnv();
   try {
     const status = await voiceAudio.getAudioStatus({
@@ -244,12 +311,34 @@ test('Audio Hygiene includes mic privacy check, default ducking value, troublesh
     assert.equal(status.micPrivacy.status, 'deny');
     assert.equal(status.defaultMic.name, 'Test USB Mic');
     assert.ok(status.micChecks.some((c) => c.id === 'mic_privacy' && c.status === 'needs_attention'));
-    assert.ok(status.guidance.options.some((o) => o.id === 'vb_cable_bridge' && o.officialUrl === 'https://vb-audio.com/Cable/'));
+    assert.ok(status.guidance.options.some((o) => o.id === 'local_virtual_bridge' && o.officialUrl === ''));
     assert.ok(Array.isArray(status.troubleshooting) && status.troubleshooting.length >= 4);
     for (const opt of status.guidance.options) {
-      if (opt.officialUrl) {
-        assert.match(opt.officialUrl, /^https:\/\//i, `Companion URL must use HTTPS: ${opt.officialUrl}`);
+      assert.equal(opt.officialUrl, '', `No external URLs allowed in Audio Hygiene: ${opt.id}`);
+    }
+
+    // Static guard: Discord & Audio UI components must never contain CPU Fallback badges or unauthorized external URLs.
+    // Only the official standalone VB-CABLE fallback link (https://vb-audio.com/Cable/) is permitted.
+    const uiFiles = [
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'DiscordBridgeWizardModal.jsx'),
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'WindowsAudioHygienePanel.jsx'),
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'),
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'VirtualBridgeInstallerCard.jsx'),
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'RawVsCleanedPlayer.jsx'),
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'DiscordReadinessValidatorCard.jsx'),
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'SpectrogramTestBench.jsx'),
+      path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceStudioFloatingPill.jsx'),
+      path.join(__dirname, '..', 'src', 'context', 'VoiceStudioContext.jsx'),
+      path.join(__dirname, '..', 'src', 'utils', 'webGpuVoiceEngine.mjs')
+    ];
+    for (const file of uiFiles) {
+      const src = fs.readFileSync(file, 'utf8');
+      const urls = src.match(/https?:\/\/[^\s'"`)]+/gi) || [];
+      for (const u of urls) {
+        assert.equal(u, 'https://vb-audio.com/Cable/', `Unexpected external URL "${u}" in ${path.basename(file)}`);
       }
+      assert.equal(/CPU Fallback/i.test(src), false, `Found CPU Fallback badge text in ${path.basename(file)}`);
+      assert.equal(/equalizer\s*apo|steelseries\s*sonar/i.test(src), false, `Found banned CPU tool reference in ${path.basename(file)}`);
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

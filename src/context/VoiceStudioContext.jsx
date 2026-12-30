@@ -23,6 +23,27 @@ import {
   evaluateRingBufferHealth,
   buildSuppressorFallbackChain
 } from '../utils/suppressorEngine.mjs';
+import {
+  resolveAutoVoiceRoute,
+  sortInputDevicesByPriority,
+  computeAutoStudioStages,
+  createWebGpuVoiceProcessor,
+  validateDiscordVoiceReadiness,
+  computeGpuComputeTelemetry,
+  VOICEMEETER_CATALOG_ID,
+  VOICEMEETER_WINGET_ID,
+  VB_CABLE_OFFICIAL_URL
+} from '../utils/webGpuVoiceEngine.mjs';
+
+const DISCORD_CONFIRMED_MIC_KEY = 'sn_discord_confirmed_mic_v1';
+
+function loadConfirmedDiscordMic() {
+  try {
+    return String(window.localStorage?.getItem(DISCORD_CONFIRMED_MIC_KEY) || '').slice(0, 160);
+  } catch {
+    return '';
+  }
+}
 
 const VoiceStudioContext = createContext(null);
 
@@ -76,7 +97,20 @@ export function VoiceStudioProvider({ children, onLog }) {
   const [rnnoiseReady, setRnnoiseReady] = useState(false);
   const [rnnoiseLoadNote, setRnnoiseLoadNote] = useState('');
   const [gpuProbe, setGpuProbe] = useState(null);
+  const [webGpuActive, setWebGpuActive] = useState(false);
+  const [webGpuLabel, setWebGpuLabel] = useState('');
+  const [webGpuReason, setWebGpuReason] = useState('');
+  const [bridgeInstallState, setBridgeInstallState] = useState('idle'); // 'idle' | 'installing' | 'rescanning' | 'ready' | 'error'
+  const [bridgeInstallPct, setBridgeInstallPct] = useState(0);
+  const [bridgeInstallNote, setBridgeInstallNote] = useState('');
+  const [discordScan, setDiscordScan] = useState(null);
+  const [validatingDiscord, setValidatingDiscord] = useState(false);
+  const [discordValidatedAt, setDiscordValidatedAt] = useState(null);
+  const [confirmedDiscordMic, setConfirmedDiscordMic] = useState(loadConfirmedDiscordMic);
+  const [systemGpuUsage, setSystemGpuUsage] = useState(null);
+  const [webGpuDispatchMs, setWebGpuDispatchMs] = useState(null);
   const [workletStats, setWorkletStats] = useState(null);
+  const webGpuProcRef = useRef(null);
 
   // Throttled live meters (~12 Hz)
   const [inputDb, setInputDb] = useState(-90);
@@ -102,6 +136,7 @@ export function VoiceStudioProvider({ children, onLog }) {
 
   // Side-by-side 5s raw vs cleaned recording
   const [recording, setRecording] = useState(false);
+  const [recordSecondsLeft, setRecordSecondsLeft] = useState(0);
   const [rawSampleUrl, setRawSampleUrl] = useState('');
   const [cleanSampleUrl, setCleanSampleUrl] = useState('');
 
@@ -135,6 +170,7 @@ export function VoiceStudioProvider({ children, onLog }) {
   const calibTimerRef = useRef(0);
   const calibDataRef = useRef({ phase: 'idle', quiet: [], speech: [] });
   const recTimerRef = useRef(0);
+  const recCountdownRef = useRef(0);
   const onLogRef = useRef(onLog);
   const wasmBytesRef = useRef(null);
   const manualStopRef = useRef(false);
@@ -261,50 +297,100 @@ export function VoiceStudioProvider({ children, onLog }) {
     refreshAudioStatus();
   }, [refreshAudioStatus]);
 
-  // Non-blocking WebGPU high-performance adapter probe (D3D12 / Vulkan discrete GPU check)
+  // Subscribe cleanly to real GPU utilization telemetry while tab is visible (zero fake values)
   useEffect(() => {
-    let cancelled = false;
-    async function probeWebGpu() {
-      if (typeof navigator === 'undefined' || !navigator.gpu?.requestAdapter) {
-        if (!cancelled) setGpuProbe({ available: false, isFallback: true, label: '' });
-        return;
+    let active = true;
+    const applyStats = (stats) => {
+      if (!active || document.visibilityState !== 'visible') return;
+      const val = Number(stats?.gpuUsage);
+      if (Number.isFinite(val) && val >= 0 && val <= 100) {
+        setSystemGpuUsage(Math.round(val));
       }
-      try {
-        const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-        if (!adapter || cancelled) return;
-        const info = adapter.info || {};
-        const desc = [info.vendor, info.architecture, info.description].filter(Boolean).join(' ').trim();
-        const isFallback = Boolean(adapter.isFallbackAdapter || /swiftshader|warp|software/i.test(desc));
-        if (!cancelled) {
-          setGpuProbe({
-            available: true,
-            isFallback,
-            label: desc || (isFallback ? 'Software Adapter' : 'Hardware Compute Adapter')
-          });
-        }
-      } catch {
-        if (!cancelled) setGpuProbe({ available: false, isFallback: true, label: '' });
-      }
-    }
-    probeWebGpu();
-    return () => { cancelled = true; };
+    };
+    window.electronAPI?.getHardwareStats?.()?.then?.(applyStats)?.catch?.(() => {});
+    const unsub = window.electronAPI?.onHardwareStats?.(applyStats);
+    return () => {
+      active = false;
+      if (typeof unsub === 'function') unsub();
+    };
   }, []);
 
-  // Enumerate input/output audio devices, auto-pick VB-CABLE, and auto-reconnect unplugged USB mic
+  // Poll real WebGPU shader dispatch timing lazily while active & visible
+  useEffect(() => {
+    if (!isActive || !webGpuActive) {
+      setWebGpuDispatchMs(null);
+      return undefined;
+    }
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const ms = webGpuProcRef.current?.getLastDispatchMs?.();
+      if (Number.isFinite(ms)) setWebGpuDispatchMs(ms);
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [isActive, webGpuActive]);
+
+  // Non-blocking WebGPU hardware compute adapter & WGSL shader init
+  useEffect(() => {
+    let cancelled = false;
+    async function initWebGpu() {
+      const proc = await createWebGpuVoiceProcessor({ maxSamples: 512 });
+      if (cancelled) {
+        proc.destroy?.();
+        return;
+      }
+      webGpuProcRef.current?.destroy?.();
+      webGpuProcRef.current = proc.available ? proc : null;
+      setWebGpuActive(Boolean(proc.available));
+      setWebGpuLabel(proc.label || '');
+      setWebGpuReason(proc.reason || '');
+      setGpuProbe({
+        available: Boolean(proc.available),
+        isFallback: Boolean(proc.isFallback),
+        label: proc.label || ''
+      });
+    }
+    initWebGpu();
+    return () => {
+      cancelled = true;
+      webGpuProcRef.current?.destroy?.();
+      webGpuProcRef.current = null;
+    };
+  }, []);
+
+  // Enumerate input/output audio devices, auto-select NVIDIA Broadcast -> AMD Noise Suppression,
+  // auto-pick virtual audio bridge output, and auto-reconnect unplugged USB mic
   const refreshDevices = useCallback(async () => {
     if (!navigator?.mediaDevices?.enumerateDevices) return;
     try {
       const list = await navigator.mediaDevices.enumerateDevices();
       const mics = list.filter((d) => d.kind === 'audioinput');
       const outs = list.filter((d) => d.kind === 'audiooutput');
+      const prioritized = sortInputDevicesByPriority(mics);
       setInputDevices(mics);
       setOutputDevices(outs);
       setPrefs((prev) => {
-        if (prev.selectedOutputId && outs.some((o) => o.deviceId === prev.selectedOutputId)) {
-          return prev;
+        let next = prev;
+        // Priority auto-pick: NVIDIA Broadcast -> AMD Noise Suppression unless manually overridden
+        if (!prev.manualMicOverride) {
+          const bestVendorMic = prioritized.find(
+            (d) => d.vendorPriority === 'nvidia_broadcast' || d.vendorPriority === 'amd_noise_suppression'
+          );
+          if (bestVendorMic && prev.selectedDeviceId !== bestVendorMic.deviceId) {
+            next = {
+              ...next,
+              selectedDeviceId: bestVendorMic.deviceId,
+              selectedDeviceLabel: bestVendorMic.label || ''
+            };
+          }
         }
-        const cable = outs.find((o) => isVirtualCableLabel(o.label));
-        return cable ? { ...prev, selectedOutputId: cable.deviceId } : prev;
+        // Auto-pick virtual audio bridge output if available and none selected
+        if (!next.selectedOutputId || !outs.some((o) => o.deviceId === next.selectedOutputId)) {
+          const cable = outs.find((o) => isVirtualCableLabel(o.label));
+          if (cable) {
+            next = { ...next, selectedOutputId: cable.deviceId };
+          }
+        }
+        return next;
       });
 
       const target = reconnectTargetRef.current;
@@ -342,7 +428,12 @@ export function VoiceStudioProvider({ children, onLog }) {
     [outputDevices]
   );
 
-  // GPU-first, CPU-fallback resolver (CUDA/Tensor, AMD Compute, DirectML/Vulkan WebGPU -> CPU RNNoise)
+  const prioritizedInputDevices = useMemo(
+    () => sortInputDevicesByPriority(inputDevices),
+    [inputDevices]
+  );
+
+  // GPU-vendor-driver-only resolver (NVIDIA CUDA/Tensor, AMD GPU Compute, Intel GPU/OpenVINO)
   const engine = useMemo(() => {
     const guidance = audioStatus?.guidance || {};
     return resolveProcessingEngine({
@@ -350,6 +441,7 @@ export function VoiceStudioProvider({ children, onLog }) {
       gpuName: audioStatus?.gpuName || guidance?.gpuName || '',
       hasTensorCoreGpu: Boolean(guidance?.hasTensorCoreGpu),
       hasAmdRx: Boolean(guidance?.hasAmdRx),
+      hasIntelGpu: Boolean(guidance?.hasIntelGpu),
       gpuHardware: guidance?.gpuHardware || null,
       webGpuAdapter: gpuProbe,
       installedOptions: Array.isArray(guidance?.options) ? guidance.options : [],
@@ -357,6 +449,129 @@ export function VoiceStudioProvider({ children, onLog }) {
       selectedDeviceId: prefs.selectedDeviceId
     });
   }, [audioStatus, gpuProbe, prefs.enginePref, prefs.selectedDeviceId, inputDevices]);
+
+  // Strict vendor-first Auto Voice Studio route resolver
+  const autoVoiceRoute = useMemo(() => {
+    const guidance = audioStatus?.guidance || {};
+    return resolveAutoVoiceRoute({
+      inputDevices,
+      outputDevices,
+      selectedDeviceId: prefs.selectedDeviceId,
+      manualMicOverride: Boolean(prefs.manualMicOverride),
+      webGpuAvailable: webGpuActive,
+      webGpuIsFallback: Boolean(gpuProbe?.isFallback),
+      webGpuLabel,
+      installedOptions: Array.isArray(guidance?.options) ? guidance.options : []
+    });
+  }, [audioStatus, inputDevices, outputDevices, prefs.selectedDeviceId, prefs.manualMicOverride, webGpuActive, gpuProbe, webGpuLabel]);
+
+  // Honest output voice-leak protection mode ('aec' built-in in Chromium/preview; OS loopback ready on Windows)
+  const leakCancelMode = useMemo(() => (prefs.echoCancel ? 'aec' : 'off'), [prefs.echoCancel]);
+
+  const autoStages = useMemo(
+    () => computeAutoStudioStages({
+      isActive,
+      bypassAll,
+      route: autoVoiceRoute,
+      webGpuActive,
+      leakCancelMode,
+      autoLevelOn: prefs.autoLevelOn,
+      toneGuardOn: prefs.toneGuardOn,
+      bridgeActive: bridgeStatus === 'active'
+    }),
+    [isActive, bypassAll, autoVoiceRoute, webGpuActive, leakCancelMode, prefs.autoLevelOn, prefs.toneGuardOn, bridgeStatus]
+  );
+
+  // Explicit microphone selection (respects manual override vs automatic vendor GPU priority)
+  const selectMicrophone = useCallback((deviceId, manual = true) => {
+    const found = inputDevices.find((d) => d.deviceId === deviceId);
+    updatePrefs({
+      selectedDeviceId: deviceId,
+      selectedDeviceLabel: found?.label || '',
+      manualMicOverride: Boolean(manual)
+    });
+    if (isActive) {
+      setStatusNote('Microphone changed — stop & start the studio to switch live input.');
+    }
+  }, [inputDevices, updatePrefs, isActive]);
+
+  // Safe 1-click official Winget install for VB-Audio Voicemeeter (WHQL-signed, anti-cheat safe)
+  const installVoicemeeterBridge = useCallback(async () => {
+    if (bridgeInstallState === 'installing' || bridgeInstallState === 'rescanning') return;
+    if (!window.electronAPI?.installAppStoreApp) {
+      setBridgeInstallState('error');
+      setBridgeInstallNote('Winget 1-click install runs in the Windows Desktop app. Use Get VB-CABLE or Re-Scan after installing.');
+      return;
+    }
+    setBridgeInstallState('installing');
+    setBridgeInstallPct(12);
+    setBridgeInstallNote('Starting official Winget install for VB-Audio Voicemeeter (WHQL-signed)...');
+    const unsub = window.electronAPI?.onWingetProgress?.((ev) => {
+      if (!ev) return;
+      if (ev.id && ev.id !== VOICEMEETER_WINGET_ID && ev.id !== VOICEMEETER_CATALOG_ID) return;
+      if (Number.isFinite(ev.percent)) setBridgeInstallPct(Math.max(5, Math.min(100, Math.round(ev.percent))));
+      if (ev.line || ev.message) setBridgeInstallNote(String(ev.line || ev.message));
+    });
+    try {
+      const res = await window.electronAPI.installAppStoreApp({
+        appId: VOICEMEETER_CATALOG_ID,
+        wingetId: VOICEMEETER_WINGET_ID,
+        name: 'VB-Audio Voicemeeter'
+      });
+      if (!res || !res.success) {
+        setBridgeInstallState('error');
+        setBridgeInstallNote(res?.error || 'Could not install VB-Audio Voicemeeter via Winget.');
+        return;
+      }
+      setBridgeInstallState('rescanning');
+      setBridgeInstallPct(96);
+      setBridgeInstallNote('Installed cleanly — re-scanning audio devices...');
+      await refreshDevices();
+      await refreshAudioStatus();
+      setBridgeInstallState('ready');
+      setBridgeInstallPct(100);
+      setBridgeInstallNote('VB-Audio Voicemeeter installed. Re-scan or reboot if Windows has not listed Voicemeeter Out yet.');
+      setStatusNote('VB-Audio Voicemeeter bridge installed safely via Winget.');
+    } catch (err) {
+      setBridgeInstallState('error');
+      setBridgeInstallNote(err?.message || 'Winget install failed.');
+    } finally {
+      if (typeof unsub === 'function') unsub();
+    }
+  }, [bridgeInstallState, refreshDevices, refreshAudioStatus]);
+
+  // Opens ONLY the official standalone VB-CABLE download page when no vendor GPU mic or bridge is present
+  const openVbCableUrl = useCallback(() => {
+    window.electronAPI?.openExternalUrl?.(VB_CABLE_OFFICIAL_URL)?.catch?.(() => {});
+  }, []);
+
+  // Persist user's explicit confirmation that the expected virtual/GPU mic is selected in Discord
+  const confirmDiscordMicBound = useCallback((deviceName) => {
+    const clean = String(deviceName || '').trim().slice(0, 160);
+    setConfirmedDiscordMic(clean);
+    try {
+      if (clean) window.localStorage?.setItem(DISCORD_CONFIRMED_MIC_KEY, clean);
+      else window.localStorage?.removeItem(DISCORD_CONFIRMED_MIC_KEY);
+    } catch {}
+  }, []);
+
+  // One-click live Discord voice readiness check (settings.json GPU flags + devices + audio hygiene)
+  const validateDiscordVoice = useCallback(async () => {
+    if (validatingDiscord) return null;
+    setValidatingDiscord(true);
+    try {
+      const [scanRes] = await Promise.all([
+        window.electronAPI?.scanDiscord ? window.electronAPI.scanDiscord().catch(() => null) : Promise.resolve(null),
+        refreshAudioStatus(),
+        refreshDevices()
+      ]);
+      if (scanRes) setDiscordScan(scanRes);
+      setDiscordValidatedAt(Date.now());
+      return scanRes;
+    } finally {
+      setValidatingDiscord(false);
+    }
+  }, [validatingDiscord, refreshAudioStatus, refreshDevices]);
 
   const rawSampleRateCheck = useMemo(() => checkSampleRateMismatch({
     contextRateHz: liveRateHz,
@@ -374,6 +589,28 @@ export function VoiceStudioProvider({ children, onLog }) {
   const dismissSampleRateWarning = useCallback(() => {
     if (sampleRateWarning?.key) setSampleRateDismissedKey(sampleRateWarning.key);
   }, [sampleRateWarning]);
+
+  const discordReadiness = useMemo(() => validateDiscordVoiceReadiness({
+    discordScan,
+    audioStatus,
+    autoVoiceRoute,
+    inputDevices,
+    outputDevices,
+    prefs,
+    bridgeStatus,
+    sampleRateWarning,
+    confirmedDiscordMic
+  }), [discordScan, audioStatus, autoVoiceRoute, inputDevices, outputDevices, prefs, bridgeStatus, sampleRateWarning, confirmedDiscordMic]);
+
+  const gpuComputeTelemetry = useMemo(() => computeGpuComputeTelemetry({
+    isActive,
+    bypassAll,
+    route: autoVoiceRoute,
+    webGpuActive,
+    shaderDispatchMs: webGpuDispatchMs,
+    frameBudgetMs: 10.67,
+    systemGpuUsage
+  }), [isActive, bypassAll, autoVoiceRoute, webGpuActive, webGpuDispatchMs, systemGpuUsage]);
 
   const activeLatencyProfile = useMemo(
     () => RING_BUFFER_PROFILES.find((p) => p.id === prefs.latencyProfile) || RING_BUFFER_PROFILES[1],
@@ -396,9 +633,9 @@ export function VoiceStudioProvider({ children, onLog }) {
       isDiscreteGpu: engine.isDiscreteGpu,
       hasTensorCoreGpu: Boolean(guidance?.hasTensorCoreGpu),
       hasAmdRx: Boolean(guidance?.hasAmdRx),
-      rnnoiseReady
+      hasIntelGpu: Boolean(guidance?.hasIntelGpu)
     });
-  }, [audioStatus, engine, rnnoiseReady]);
+  }, [audioStatus, engine]);
 
   const liveSettingsRef = useRef({ prefs, listenMode, muted, bypassAll, engine });
   useEffect(() => {
@@ -500,10 +737,10 @@ export function VoiceStudioProvider({ children, onLog }) {
       try {
         rnnoiseNodeRef.current.port.postMessage({
           type: 'config',
-          enabled: Boolean(!activeBypass && engine.useCpuRnnoise && prefs.rnnoiseOn && !muted),
+          enabled: false,
           bypassAll: activeBypass,
           autoLevelOn: prefs.autoLevelOn,
-          strength: prefs.rnnoiseStrength,
+          strength: 0,
           toneGuardOn: prefs.toneGuardOn,
           tonePreserve: prefs.tonePreserve,
           outputGain: dbToGain(prefs.inputGainDb),
@@ -511,7 +748,7 @@ export function VoiceStudioProvider({ children, onLog }) {
         });
       } catch {}
     }
-  }, [prefs, muted, bypassAll, listenMode, engine.useCpuRnnoise]);
+  }, [prefs, muted, bypassAll, listenMode]);
 
   // Keep Electron tray alive & unthrottled only while studio is live
   useEffect(() => {
@@ -550,6 +787,10 @@ export function VoiceStudioProvider({ children, onLog }) {
     if (recTimerRef.current) {
       clearTimeout(recTimerRef.current);
       recTimerRef.current = 0;
+    }
+    if (recCountdownRef.current) {
+      clearInterval(recCountdownRef.current);
+      recCountdownRef.current = 0;
     }
     cancelCalibration();
     if (bridgeAudioRef.current) {
@@ -607,6 +848,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     setTrackRateHz(null);
     setLiveLatencyMs(null);
     setRecording(false);
+    setRecordSecondsLeft(0);
     setInputDb(-90);
     setOutputDb(-90);
     setGateOpen(false);
@@ -709,7 +951,8 @@ export function VoiceStudioProvider({ children, onLog }) {
 
       // Raw signal tap (for Raw meter, Headphone A/B monitor, and dual sample recorder)
       const rawAnalyser = ctx.createAnalyser();
-      rawAnalyser.fftSize = 512;
+      rawAnalyser.fftSize = 1024;
+      rawAnalyser.smoothingTimeConstant = 0.65;
       rawAnalyserRef.current = rawAnalyser;
       const rawMonitor = ctx.createGain();
       rawMonitor.gain.value = curListen === 'raw' ? 0.85 : 0;
@@ -722,7 +965,7 @@ export function VoiceStudioProvider({ children, onLog }) {
       rawMonitor.connect(ctx.destination);
       source.connect(rawRecDest);
 
-      // Processed chain: Input Gain -> High-Pass -> RNNoise WASM (when CPU fallback) -> 3-Band EQ -> De-Esser -> Gate -> Soft Limiter -> Mute
+      // Processed chain: Input Gain -> High-Pass -> Tone/Leveler Worklet -> 3-Band EQ -> De-Esser -> Gate -> Soft Limiter -> Mute
       const inputGain = ctx.createGain();
       inputGain.gain.value = dbToGain(curPrefs.inputGainDb);
       inputGainRef.current = inputGain;
@@ -748,10 +991,10 @@ export function VoiceStudioProvider({ children, onLog }) {
               numberOfOutputs: 1,
               outputChannelCount: [1],
                 processorOptions: {
-                  enabled: Boolean(!liveSettingsRef.current.bypassAll && curEngine.useCpuRnnoise && curPrefs.rnnoiseOn),
+                  enabled: false,
                   bypassAll: Boolean(liveSettingsRef.current.bypassAll),
                   autoLevelOn: curPrefs.autoLevelOn,
-                  strength: curPrefs.rnnoiseStrength,
+                  strength: 0,
                   toneGuardOn: curPrefs.toneGuardOn,
                   tonePreserve: curPrefs.tonePreserve,
                   outputGain: dbToGain(curPrefs.inputGainDb),
@@ -793,10 +1036,10 @@ export function VoiceStudioProvider({ children, onLog }) {
               rnnoiseNode.port.postMessage({ type: 'init', wasmBytes: copy }, [copy]);
               rnnoiseNode.port.postMessage({
                 type: 'config',
-                enabled: Boolean(!liveSettingsRef.current.bypassAll && curEngine.useCpuRnnoise && curPrefs.rnnoiseOn),
+                enabled: false,
                 bypassAll: Boolean(liveSettingsRef.current.bypassAll),
                 autoLevelOn: curPrefs.autoLevelOn,
-                strength: curPrefs.rnnoiseStrength,
+                strength: 0,
                 toneGuardOn: curPrefs.toneGuardOn,
                 tonePreserve: curPrefs.tonePreserve,
                 outputGain: dbToGain(curPrefs.inputGainDb),
@@ -854,7 +1097,8 @@ export function VoiceStudioProvider({ children, onLog }) {
       muteGainRef.current = muteGain;
 
       const cleanAnalyser = ctx.createAnalyser();
-      cleanAnalyser.fftSize = 512;
+      cleanAnalyser.fftSize = 1024;
+      cleanAnalyser.smoothingTimeConstant = 0.65;
       cleanAnalyserRef.current = cleanAnalyser;
 
       const cleanMonitor = ctx.createGain();
@@ -936,8 +1180,8 @@ export function VoiceStudioProvider({ children, onLog }) {
       }
       setStatusNote(
         curEngine.gpuOffloadActive
-          ? `Running in GPU Priority mode (${curEngine.shortLabel}) at ${(ctx.sampleRate / 1000).toFixed(0)} kHz — CPU RNNoise bypassed.`
-          : `Running lightweight CPU RNNoise WASM fallback at ${(ctx.sampleRate / 1000).toFixed(0)} kHz${totalLatMs !== null ? ` (~${totalLatMs} ms)` : ''} — stays live in tray.`
+          ? `${curEngine.shortLabel} active at ${(ctx.sampleRate / 1000).toFixed(0)} kHz — GPU driver handling denoising.`
+          : `${curEngine.shortLabel} at ${(ctx.sampleRate / 1000).toFixed(0)} kHz${totalLatMs !== null ? ` (~${totalLatMs} ms)` : ''} — lightweight voice shaping live (no CPU neural suppressor).`
       );
       onLogRef.current?.({
         title: 'Voice Studio started',
@@ -1030,6 +1274,32 @@ export function VoiceStudioProvider({ children, onLog }) {
     setStatusNote(`Applied calibrated gate (${calibration.recommendedGateDb} dB) and input gain (${calibration.recommendedGainDb >= 0 ? '+' : ''}${calibration.recommendedGainDb} dB).`);
   }, [calibration, updatePrefs]);
 
+  const stopSampleRecording = useCallback(() => {
+    if (recTimerRef.current) {
+      clearTimeout(recTimerRef.current);
+      recTimerRef.current = 0;
+    }
+    if (recCountdownRef.current) {
+      clearInterval(recCountdownRef.current);
+      recCountdownRef.current = 0;
+    }
+    setRecordSecondsLeft(0);
+    if (rawRecRef.current && rawRecRef.current.state !== 'inactive') {
+      try { rawRecRef.current.stop(); } catch {}
+    }
+    if (cleanRecRef.current && cleanRecRef.current.state !== 'inactive') {
+      try { cleanRecRef.current.stop(); } catch {}
+    }
+  }, []);
+
+  const clearComparisonSamples = useCallback(() => {
+    if (rawSampleUrlRef.current) URL.revokeObjectURL(rawSampleUrlRef.current);
+    if (cleanSampleUrlRef.current) URL.revokeObjectURL(cleanSampleUrlRef.current);
+    setRawSampleUrl('');
+    setCleanSampleUrl('');
+    setStatusNote('Cleared comparison samples.');
+  }, []);
+
   // Dual synchronized 5-second Raw vs Cleaned recording
   const recordSideBySideSample = useCallback(() => {
     const rawStream = rawRecDestRef.current?.stream;
@@ -1047,6 +1317,11 @@ export function VoiceStudioProvider({ children, onLog }) {
       const finishCheck = () => {
         doneCount += 1;
         if (doneCount < 2) return;
+        if (recCountdownRef.current) {
+          clearInterval(recCountdownRef.current);
+          recCountdownRef.current = 0;
+        }
+        setRecordSecondsLeft(0);
         if (rawSampleUrlRef.current) URL.revokeObjectURL(rawSampleUrlRef.current);
         if (cleanSampleUrlRef.current) URL.revokeObjectURL(cleanSampleUrlRef.current);
         setRawSampleUrl(URL.createObjectURL(new Blob(rawChunks, { type: mrRaw.mimeType || 'audio/webm' })));
@@ -1061,14 +1336,25 @@ export function VoiceStudioProvider({ children, onLog }) {
       mrClean.onstop = finishCheck;
 
       setRecording(true);
+      setRecordSecondsLeft(5);
       setStatusNote('Recording simultaneous 5s Raw & Cleaned samples — speak normally...');
       mrRaw.start();
       mrClean.start();
+      let left = 5;
+      recCountdownRef.current = window.setInterval(() => {
+        left -= 1;
+        setRecordSecondsLeft(Math.max(0, left));
+      }, 1000);
       recTimerRef.current = window.setTimeout(() => {
         if (mrRaw.state !== 'inactive') mrRaw.stop();
         if (mrClean.state !== 'inactive') mrClean.stop();
       }, 5000);
     } catch {
+      if (recCountdownRef.current) {
+        clearInterval(recCountdownRef.current);
+        recCountdownRef.current = 0;
+      }
+      setRecordSecondsLeft(0);
       setRecording(false);
       setErrorNote('Side-by-side recording is unavailable in this browser.');
     }
@@ -1099,10 +1385,6 @@ export function VoiceStudioProvider({ children, onLog }) {
     window.electronAPI?.openWindowsSettings?.('ms-settings:sound').catch(() => {});
   }, []);
 
-  const openVbCableUrl = useCallback(() => {
-    window.electronAPI?.openExternalUrl?.('https://vb-audio.com/Cable/').catch(() => {});
-  }, []);
-
   const value = useMemo(() => ({
     prefs,
     updatePrefs,
@@ -1116,10 +1398,32 @@ export function VoiceStudioProvider({ children, onLog }) {
     audioStatus,
     refreshAudioStatus,
     inputDevices,
+    prioritizedInputDevices,
     outputDevices,
     virtualCableOutputs,
     refreshDevices,
+    selectMicrophone,
     engine,
+    autoVoiceRoute,
+    autoStages,
+    webGpuActive,
+    webGpuLabel,
+    webGpuReason,
+    leakCancelMode,
+    bridgeInstallState,
+    bridgeInstallPct,
+    bridgeInstallNote,
+    installVoicemeeterBridge,
+    openVbCableUrl,
+    discordScan,
+    validatingDiscord,
+    discordValidatedAt,
+    confirmedDiscordMic,
+    confirmDiscordMicBound,
+    validateDiscordVoice,
+    discordReadiness,
+    systemGpuUsage,
+    gpuComputeTelemetry,
     fallbackChain,
     gpuProbe,
     workletStats,
@@ -1163,14 +1467,16 @@ export function VoiceStudioProvider({ children, onLog }) {
     cancelCalibration,
     applyCalibration,
     recording,
+    recordSecondsLeft,
     rawSampleUrl,
     cleanSampleUrl,
     recordSideBySideSample,
+    stopSampleRecording,
+    clearComparisonSamples,
     startSession,
     stopSession,
     openMicPrivacy,
     openSoundSettings,
-    openVbCableUrl,
     rawAnalyserRef,
     cleanAnalyserRef
   }), [
@@ -1186,10 +1492,32 @@ export function VoiceStudioProvider({ children, onLog }) {
     audioStatus,
     refreshAudioStatus,
     inputDevices,
+    prioritizedInputDevices,
     outputDevices,
     virtualCableOutputs,
     refreshDevices,
+    selectMicrophone,
     engine,
+    autoVoiceRoute,
+    autoStages,
+    webGpuActive,
+    webGpuLabel,
+    webGpuReason,
+    leakCancelMode,
+    bridgeInstallState,
+    bridgeInstallPct,
+    bridgeInstallNote,
+    installVoicemeeterBridge,
+    openVbCableUrl,
+    discordScan,
+    validatingDiscord,
+    discordValidatedAt,
+    confirmedDiscordMic,
+    confirmDiscordMicBound,
+    validateDiscordVoice,
+    discordReadiness,
+    systemGpuUsage,
+    gpuComputeTelemetry,
     fallbackChain,
     gpuProbe,
     workletStats,
@@ -1228,14 +1556,16 @@ export function VoiceStudioProvider({ children, onLog }) {
     cancelCalibration,
     applyCalibration,
     recording,
+    recordSecondsLeft,
     rawSampleUrl,
     cleanSampleUrl,
     recordSideBySideSample,
+    stopSampleRecording,
+    clearComparisonSamples,
     startSession,
     stopSession,
     openMicPrivacy,
-    openSoundSettings,
-    openVbCableUrl
+    openSoundSettings
   ]);
 
   return (

@@ -24,13 +24,19 @@ const SEGMENT_COLORS = [
 ];
 const FREE_SPACE_COLOR = '#22f3c4';
 
+const TIB = 1024 ** 4;
+const GIB = 1024 ** 3;
+const MIB = 1024 ** 2;
+const KIB = 1024;
+
 function formatBytes(bytes) {
-  const num = Number(bytes) || 0;
-  if (num >= 1e12) return `${(num / 1e12).toFixed(2)} TB`;
-  if (num >= 1e9) return `${(num / 1e9).toFixed(2)} GB`;
-  if (num >= 1e6) return `${(num / 1e6).toFixed(1)} MB`;
-  if (num >= 1e3) return `${(num / 1e3).toFixed(1)} KB`;
-  return `${num} B`;
+  const num = Number(bytes);
+  if (!Number.isFinite(num) || num <= 0) return '0 B';
+  if (num >= TIB) return `${(num / TIB).toFixed(2)} TB`;
+  if (num >= GIB) return `${(num / GIB).toFixed(2)} GB`;
+  if (num >= MIB) return `${(num / MIB).toFixed(1)} MB`;
+  if (num >= KIB) return `${(num / KIB).toFixed(1)} KB`;
+  return `${Math.round(num)} B`;
 }
 
 export default function DiskVisualizerPanel({ onLog }) {
@@ -104,9 +110,9 @@ export default function DiskVisualizerPanel({ onLog }) {
       return raw.startsWith(matchLetter);
     });
     if (matchedDrive) {
-      const totalBytes = Number(matchedDrive.totalBytes) || ((Number(matchedDrive.totalGB) || 0) * (1024 ** 3));
-      const freeBytes = Number(matchedDrive.freeBytes) || ((Number(matchedDrive.freeGB) || 0) * (1024 ** 3));
-      const usedBytes = Number(matchedDrive.usedBytes) || Math.max(0, totalBytes - freeBytes);
+      const totalBytes = Number(matchedDrive.totalBytes ?? matchedDrive.total) || ((Number(matchedDrive.totalGB) || 0) * GIB);
+      const freeBytes = Number(matchedDrive.freeBytes ?? matchedDrive.free) || ((Number(matchedDrive.freeGB) || 0) * GIB);
+      const usedBytes = Number(matchedDrive.usedBytes ?? matchedDrive.used) || Math.max(0, totalBytes - freeBytes);
       if (totalBytes > 0) {
         return {
           root: `${matchLetter}\\`,
@@ -202,8 +208,14 @@ export default function DiskVisualizerPanel({ onLog }) {
         const key = root.toUpperCase();
         if (seen.has(key)) continue;
         seen.add(key);
-        const freeText = d?.freeFormatted || (d?.freeGB !== undefined ? `${d.freeGB} GB` : '');
-        const totalText = d?.totalFormatted || (d?.totalGB !== undefined ? `${d.totalGB} GB` : '');
+        const freeRaw = Number(d?.freeBytes ?? d?.free);
+        const totalRaw = Number(d?.totalBytes ?? d?.total);
+        const freeText = Number.isFinite(freeRaw) && freeRaw >= 0
+          ? formatBytes(freeRaw)
+          : (d?.freeFormatted || (d?.freeGB !== undefined ? `${d.freeGB} GB` : ''));
+        const totalText = Number.isFinite(totalRaw) && totalRaw > 0
+          ? formatBytes(totalRaw)
+          : (d?.totalFormatted || (d?.totalGB !== undefined ? `${d.totalGB} GB` : ''));
         opts.push({
           value: root,
           label: freeText && totalText ? `Drive ${root} (${freeText} free / ${totalText})` : `Drive ${root}`

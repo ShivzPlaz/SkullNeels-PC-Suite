@@ -83,16 +83,16 @@ test('evaluateRingBufferHealth and buildSuppressorFallbackChain report accurate 
   assert.equal(crit.grade, 'critical');
 
   const chain = buildSuppressorFallbackChain({
-    computeBackend: 'cpu_wasm',
-    gpuOffloadActive: false,
+    computeBackend: 'cuda_tensor',
+    gpuOffloadActive: true,
     isDiscreteGpu: true,
     hasTensorCoreGpu: true,
     hasAmdRx: false,
-    rnnoiseReady: true
+    hasIntelGpu: false
   });
-  assert.deepEqual(chain.map((c) => c.id), ['cuda_tensor', 'amd_compute', 'directml_vulkan', 'cpu_wasm']);
-  assert.equal(chain[0].status, 'ready');
-  assert.equal(chain[3].status, 'active');
+  assert.deepEqual(chain.map((c) => c.id), ['cuda_tensor', 'amd_compute', 'intel_gpu', 'directml_vulkan']);
+  assert.equal(chain[0].status, 'active');
+  assert.equal(chain[3].status, 'standby');
 });
 
 test('RNNoise worklet runs tone-preserving +12 dB soft-knee gain with 0 glitches, valid toneMatchPct, and peak <= -0.5 dBFS', () => {

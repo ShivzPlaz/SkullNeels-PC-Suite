@@ -4,37 +4,63 @@ import {
   MicOff,
   Volume2,
   VolumeX,
-  Play,
   Square,
-  Copy,
-  Check,
   Activity,
   ExternalLink,
   Radio,
   AlertTriangle,
-  SlidersHorizontal,
-  Cpu,
   Zap,
-  Sparkles,
   ChevronDown,
   ChevronRight,
-  Plus,
-  Pencil,
-  Trash2,
   RefreshCw,
   X,
-  Download,
-  Upload,
-  ArrowRight,
   AudioWaveform,
-  Keyboard
+  Keyboard,
+  Sparkles,
+  SlidersHorizontal
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useVoiceStudio } from '../../context/VoiceStudioContext';
-import { VOICE_PRESETS, RING_BUFFER_PROFILES, isVirtualCableLabel, isGpuMicLabel } from '../../utils/voiceDspMath.mjs';
+import { isVirtualCableLabel } from '../../utils/voiceDspMath.mjs';
+import { MIN_GAIN_DB, MAX_GAIN_DB } from '../../utils/webGpuVoiceEngine.mjs';
 import SafetyTierBadge from '../SafetyTierBadge';
 import DiscordBridgeWizardModal from './DiscordBridgeWizardModal';
-import EqCurveGraph from './EqCurveGraph';
+import VirtualBridgeInstallerCard from './VirtualBridgeInstallerCard';
+import RawVsCleanedPlayer from './RawVsCleanedPlayer';
+import DiscordReadinessValidatorCard from './DiscordReadinessValidatorCard';
+import SpectrogramTestBench from './SpectrogramTestBench';
+
+function getRouteBadgeClass(tone, isLight) {
+  if (tone === 'emerald') return 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300';
+  if (tone === 'accent') return 'border-[var(--th-accent)]/45 text-[var(--th-accent)]';
+  if (tone === 'amber') return 'bg-amber-500/15 border-amber-400/35 text-amber-300';
+  return isLight
+    ? 'bg-slate-100 border-slate-300 text-slate-700'
+    : 'bg-white/[0.06] border-white/15 text-slate-300';
+}
+
+function getStagePillClass(state, isLight) {
+  if (state === 'active') return 'bg-emerald-500/14 border-emerald-400/35 text-emerald-300';
+  if (state === 'ready') return 'border-[var(--th-accent)]/35 text-[var(--th-accent)]';
+  if (state === 'needs_bridge' || state === 'bypassed') return 'bg-amber-500/12 border-amber-400/35 text-amber-300';
+  return isLight
+    ? 'bg-slate-100 border-slate-200 text-slate-500'
+    : 'bg-white/[0.04] border-white/[0.08] text-slate-400';
+}
+
+function getStageDotClass(state) {
+  if (state === 'active') return 'bg-emerald-400';
+  if (state === 'ready') return 'bg-[var(--th-accent)]';
+  if (state === 'needs_bridge' || state === 'bypassed') return 'bg-amber-400';
+  return 'bg-slate-500';
+}
+
+function vendorBadgeSuffix(vendorPriority) {
+  if (vendorPriority === 'nvidia_broadcast') return ' (Priority 1 · NVIDIA GPU)';
+  if (vendorPriority === 'amd_noise_suppression') return ' (Priority 2 · AMD GPU)';
+  if (vendorPriority === 'intel_ai_audio') return ' (Intel GPU)';
+  return '';
+}
 
 export default function VoiceInputStudioPanel() {
   const { theme } = useTheme();
@@ -49,22 +75,19 @@ export default function VoiceInputStudioPanel() {
   const {
     prefs,
     updatePrefs,
-    applyPreset,
-    customPresets,
-    saveCustomPreset,
-    renameCustomPreset,
-    deleteCustomPreset,
-    exportCustomPresetsJson,
-    importCustomPresetsJson,
-    inputDevices,
+    prioritizedInputDevices,
     outputDevices,
-    virtualCableOutputs,
-    engine,
-    fallbackChain,
+    refreshDevices,
+    selectMicrophone,
+    autoVoiceRoute,
+    autoStages,
+    gpuComputeTelemetry,
+    webGpuActive,
+    webGpuLabel,
+    webGpuReason,
+    leakCancelMode,
     workletStats,
     ringHealth,
-    rnnoiseReady,
-    rnnoiseLoadNote,
     isActive,
     muted,
     bypassAll,
@@ -90,47 +113,19 @@ export default function VoiceInputStudioPanel() {
     setMicPermissionDenied,
     wizardOpen,
     setWizardOpen,
-    calibStep,
-    calibSecondsLeft,
-    calibration,
-    recalibrateHint,
-    dismissRecalibrateHint,
-    runTwoStepCalibration,
-    applyCalibration,
-    recording,
-    rawSampleUrl,
-    cleanSampleUrl,
-    recordSideBySideSample,
     startSession,
     stopSession,
     openMicPrivacy,
     openSoundSettings,
-    openVbCableUrl,
     rawAnalyserRef,
     cleanAnalyserRef
   } = useVoiceStudio();
 
-  // Collapsible card states for tighter above-the-fold layout
-  const [routingOpen, setRoutingOpen] = useState(false);
-  const [calibOpen, setCalibOpen] = useState(false);
-
-  // Inline custom preset creation & renaming (zero window.prompt)
-  const [creatingPreset, setCreatingPreset] = useState(false);
-  const [newPresetName, setNewPresetName] = useState('');
-  const [editingPresetId, setEditingPresetId] = useState('');
-  const [editingName, setEditingName] = useState('');
-  const [copiedDb, setCopiedDb] = useState(false);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [showBridgeHelperInDiag, setShowBridgeHelperInDiag] = useState(false);
   const canvasRef = useRef(null);
-  const importInputRef = useRef(null);
 
-  // Auto-open Calibration card when actively measuring or recording
-  useEffect(() => {
-    if (calibStep === 'quiet' || calibStep === 'speech' || recording) {
-      setCalibOpen(true);
-    }
-  }, [calibStep, recording]);
-
-  // Throttled ~30 FPS visualizer that pauses automatically when window is hidden/in tray
+  // Throttled ~30 FPS minimal visualizer paused automatically when hidden/in tray
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
@@ -138,7 +133,7 @@ export default function VoiceInputStudioPanel() {
     const drawIdle = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const width = canvas.clientWidth || 320;
-      const height = canvas.clientHeight || 68;
+      const height = canvas.clientHeight || 56;
       if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
@@ -147,7 +142,7 @@ export default function VoiceInputStudioPanel() {
       if (!g) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, width, height);
-      g.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(226, 232, 240, 0.18)';
+      g.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(226, 232, 240, 0.16)';
       g.lineWidth = 1.5;
       g.beginPath();
       g.moveTo(0, height / 2);
@@ -182,7 +177,7 @@ export default function VoiceInputStudioPanel() {
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const width = canvas.clientWidth || 320;
-      const height = canvas.clientHeight || 68;
+      const height = canvas.clientHeight || 56;
       if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
@@ -201,7 +196,7 @@ export default function VoiceInputStudioPanel() {
         for (let i = 0; i < bars; i += 1) {
           const idx = Math.floor((i / bars) * (freqBuf.length * 0.65));
           const v = freqBuf[idx] / 255;
-          const bh = Math.max(3, v * (height - 8));
+          const bh = Math.max(2, v * (height - 8));
           g.fillStyle = accent;
           g.globalAlpha = 0.25 + v * 0.75;
           g.fillRect(i * (barW + gap), height - bh - 4, barW, bh);
@@ -210,7 +205,7 @@ export default function VoiceInputStudioPanel() {
       } else {
         rawAn.getFloatTimeDomainData(rawBuf);
         cleanAn.getFloatTimeDomainData(cleanBuf);
-        g.strokeStyle = isLight ? 'rgba(100,116,139,0.42)' : 'rgba(148,163,184,0.34)';
+        g.strokeStyle = isLight ? 'rgba(100,116,139,0.38)' : 'rgba(148,163,184,0.3)';
         g.lineWidth = 1.25;
         g.beginPath();
         for (let i = 0; i < rawBuf.length; i += 4) {
@@ -221,7 +216,7 @@ export default function VoiceInputStudioPanel() {
         }
         g.stroke();
 
-        g.strokeStyle = accent;
+        g.strokeStyle = bypassAll ? '#f59e0b' : accent;
         g.lineWidth = 2;
         g.beginPath();
         for (let i = 0; i < cleanBuf.length; i += 4) {
@@ -236,195 +231,55 @@ export default function VoiceInputStudioPanel() {
 
     rafId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [isActive, isLight, prefs.vizMode, rawAnalyserRef, cleanAnalyserRef]);
+  }, [isActive, isLight, prefs.vizMode, bypassAll, rawAnalyserRef, cleanAnalyserRef]);
 
-  const handleSaveNewPreset = (e) => {
-    e.preventDefault();
-    const trimmed = newPresetName.trim();
-    if (!trimmed) return;
-    saveCustomPreset(trimmed);
-    setNewPresetName('');
-    setCreatingPreset(false);
-  };
-
-  const handleCommitRename = (e) => {
-    e.preventDefault();
-    if (editingPresetId && editingName.trim()) {
-      renameCustomPreset(editingPresetId, editingName.trim());
-    }
-    setEditingPresetId('');
-    setEditingName('');
-  };
-
-  const handleCopyDb = () => {
-    const val = calibration?.discordSensitivityDb ?? prefs.gateThresholdDb;
-    navigator.clipboard?.writeText(`${val} dB`).catch(() => {});
-    setCopiedDb(true);
-    setTimeout(() => setCopiedDb(false), 1800);
-  };
-
-  const handleExportPresets = () => {
-    if (customPresets.length === 0) {
-      setStatusNote('Save a custom preset first before exporting.');
-      return;
-    }
-    const json = exportCustomPresetsJson();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'skullneel-voice-presets.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    setStatusNote(`Exported ${customPresets.length} custom preset${customPresets.length === 1 ? '' : 's'}.`);
-  };
-
-  const handleImportFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const text = await file.text();
-      importCustomPresetsJson(text);
-    } catch {
-      setErrorNote('Could not read the selected preset JSON file.');
-    }
-  };
-
-  const selectedMicObj = inputDevices.find((d) => d.deviceId === prefs.selectedDeviceId);
+  const meterPct = (db) => Math.max(0, Math.min(100, Math.round(((db + 90) / 90) * 100)));
   const selectedOutObj = outputDevices.find((o) => o.deviceId === prefs.selectedOutputId);
   const outputIsVirtualCable = selectedOutObj ? isVirtualCableLabel(selectedOutObj.label) : false;
-  const activeLatency = RING_BUFFER_PROFILES.find((p) => p.id === prefs.latencyProfile) || RING_BUFFER_PROFILES[1];
-  const meterPct = (db) => Math.max(0, Math.min(100, Math.round(((db + 90) / 90) * 100)));
-  const isCalibrating = calibStep === 'quiet' || calibStep === 'speech';
+  const hasVendorGpuMic = prioritizedInputDevices.some(
+    (d) => d.vendorPriority === 'nvidia_broadcast' || d.vendorPriority === 'amd_noise_suppression'
+  );
   const glitchCount = workletStats ? workletStats.underruns + workletStats.overruns : 0;
-
-  const readinessItems = [
-    {
-      id: 'bridge',
-      label: bridgeStatus === 'active' ? 'Bridge Live' : prefs.bridgeAutoOn ? 'Bridge Armed' : virtualCableOutputs.length > 0 ? 'Bridge Ready' : 'No Bridge',
-      ok: bridgeStatus === 'active' || (virtualCableOutputs.length > 0 && prefs.bridgeAutoOn),
-      warn: virtualCableOutputs.length === 0,
-      onClick: () => setWizardOpen(true)
-    },
-    {
-      id: 'rate',
-      label: sampleRateWarning ? `${(sampleRateWarning.actualHz / 1000).toFixed(1)} kHz` : `${liveRateHz ? Math.round(liveRateHz / 1000) : 48} kHz`,
-      ok: !sampleRateWarning,
-      warn: Boolean(sampleRateWarning),
-      onClick: openSoundSettings
-    },
-    {
-      id: 'tone',
-      label: prefs.toneGuardOn ? (isActive && workletStats ? `Tone ${workletStats.toneMatchPct}%` : 'Tone Guard') : 'Tone Off',
-      ok: prefs.toneGuardOn && !bypassAll,
-      warn: bypassAll,
-      onClick: () => updatePrefs({ proMode: true })
-    },
-    {
-      id: 'mic',
-      label: micPermissionDenied ? 'Mic Blocked' : 'Mic Access',
-      ok: !micPermissionDenied,
-      warn: micPermissionDenied,
-      onClick: micPermissionDenied ? openMicPrivacy : undefined
-    }
-  ];
-
-  const signalChainNodes = [
-    { id: 'mic', label: 'Mic', active: isActive },
-    { id: 'sup', label: engine.gpuOffloadActive ? 'GPU Denoise' : 'RNNoise', active: isActive && !bypassAll && (engine.gpuOffloadActive || prefs.rnnoiseOn) },
-    { id: 'gain', label: prefs.autoLevelOn ? 'Gain & Leveler' : 'Tone Gain', active: isActive && !bypassAll },
-    { id: 'eq', label: 'EQ & De-Ess', active: isActive && !bypassAll && (prefs.eqOn || prefs.deEsserOn || prefs.highPassOn) },
-    { id: 'out', label: 'Discord Bridge', active: isActive && bridgeStatus === 'active' }
-  ];
-
-  const routingSummary = [
-    engine.shortLabel,
-    `${activeLatency.delayMs} ms`,
-    selectedMicObj?.label ? selectedMicObj.label.slice(0, 26) : 'Default Mic',
-    selectedOutObj?.label ? `→ ${selectedOutObj.label.slice(0, 24)}` : '→ No Bridge'
-  ].join(' · ');
 
   return (
     <div className="space-y-3">
       <DiscordBridgeWizardModal isOpen={wizardOpen} onClose={() => setWizardOpen(false)} />
 
-      {/* Compact Above-the-Fold Hero: Transport + Presets */}
-      <section className={`rounded-2xl border p-4 space-y-3 ${cardCls}`}>
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
-          <div className="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+      {/* Primary Header Bar: Title + Honest GPU Status + Mic Selector + Raw/Auto + Mute + Start/Stop */}
+      <section className={`rounded-2xl border p-4 space-y-3.5 ${cardCls}`}>
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <div className="min-w-0 flex flex-wrap items-center gap-2">
             <h2 className="text-[15.5px] font-bold tracking-tight">Voice Input Studio</h2>
             <SafetyTierBadge
               entryId="voice_audio_hygiene"
               tier="safe_recommended"
-              plainSummary="GPU-first noise suppression with ultra-light off-thread CPU RNNoise WASM fallback. 100% driver-free and anti-cheat safe."
+              plainSummary="Auto-selects NVIDIA Broadcast or AMD Noise Suppression first, or runs WebGPU compute auto-shaping with a WHQL-signed virtual bridge. 100% anti-cheat safe."
               compact
             />
             <span
-              title={engine.reason}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${
-                engine.gpuOffloadActive
-                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
-                  : isLight
-                    ? 'bg-slate-100 border-slate-300 text-slate-700'
-                    : 'bg-white/[0.06] border-white/15 text-slate-200'
-              }`}
+              title={autoVoiceRoute.summary}
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap ${getRouteBadgeClass(autoVoiceRoute.badgeTone, isLight)}`}
             >
-              {engine.gpuOffloadActive ? <Zap className="w-3 h-3" aria-hidden="true" /> : <Cpu className="w-3 h-3" aria-hidden="true" />}
-              {engine.shortLabel}
+              <Zap className="w-3 h-3" aria-hidden="true" />
+              {autoVoiceRoute.shortLabel}
             </span>
-            {engine.suggestedDeviceId && prefs.selectedDeviceId !== engine.suggestedDeviceId && (
-              <button
-                type="button"
-                onClick={() => updatePrefs({ selectedDeviceId: engine.suggestedDeviceId })}
-                className="text-[11px] font-semibold underline text-[var(--th-accent)] cursor-pointer"
-              >
-                Switch to GPU Mic
-              </button>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className={`inline-flex p-0.5 rounded-lg border text-[11.5px] font-medium ${wellCls}`} role="group" aria-label="Studio layout mode">
-              <button
-                type="button"
-                onClick={() => updatePrefs({ proMode: false })}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${!prefs.proMode ? 'bg-[var(--th-accent)] text-slate-950 font-semibold' : ''}`}
-              >
-                Simple
-              </button>
-              <button
-                type="button"
-                onClick={() => updatePrefs({ proMode: true })}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md cursor-pointer transition-colors ${prefs.proMode ? 'bg-[var(--th-accent)] text-slate-950 font-semibold' : ''}`}
-              >
-                <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
-                Pro
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setWizardOpen(true)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-semibold whitespace-nowrap cursor-pointer ${btnCls}`}
-            >
-              <Radio className="w-3.5 h-3.5 text-[var(--th-accent)]" aria-hidden="true" />
-              Wizard
-            </button>
-
             <button
               type="button"
               onClick={toggleBypassAll}
               aria-pressed={bypassAll}
-              title="One-tap Raw vs Studio live comparison (Ctrl+Shift+B)"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                bypassAll ? 'bg-amber-500/20 border-amber-400/45 text-amber-300' : btnCls
+              title="One-tap Raw vs Auto Studio comparison (Ctrl+Shift+B)"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                bypassAll
+                  ? 'bg-amber-500/20 border-amber-400/45 text-amber-300'
+                  : 'border-[var(--th-accent)]/45 text-[var(--th-accent)]'
               }`}
+              style={!bypassAll ? { backgroundColor: 'color-mix(in srgb, var(--th-accent) 12%, transparent)' } : undefined}
             >
               <AudioWaveform className="w-3.5 h-3.5" aria-hidden="true" />
-              {bypassAll ? 'Bypassed' : 'Bypass All'}
+              {bypassAll ? 'Raw Mic' : 'Auto Studio'}
             </button>
 
             {isActive && (
@@ -452,261 +307,271 @@ export default function VoiceInputStudioPanel() {
               }`}
             >
               {isActive || reconnectState !== 'idle' ? <Square className="w-3 h-3 fill-current" /> : <Mic className="w-3.5 h-3.5" />}
-              {isActive ? 'Stop Studio' : reconnectState !== 'idle' ? 'Cancel Wait' : 'Start Live Engine'}
+              {isActive ? 'Stop Studio' : reconnectState !== 'idle' ? 'Cancel Wait' : 'Start Auto Studio'}
             </button>
           </div>
         </div>
 
-        {/* Single-Glance Discord Voice Readiness Bar + Compact Signal Chain */}
-        <div className={`rounded-xl border px-3 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-[11px] ${wellCls}`}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {readinessItems.map((item) => {
-              const dotCls = item.warn ? 'bg-amber-400' : item.ok ? 'bg-emerald-400' : 'bg-slate-400';
-              const inner = (
-                <span className="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap">
-                  <span className={`w-1.5 h-1.5 rounded-full ${dotCls}`} aria-hidden="true" />
-                  <span className={item.warn ? 'text-amber-300' : ''}>{item.label}</span>
-                </span>
-              );
-              return item.onClick ? (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.onClick}
-                  className="cursor-pointer hover:text-[var(--th-accent)] transition-colors"
-                >
-                  {inner}
-                </button>
-              ) : (
-                <span key={item.id}>{inner}</span>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1 font-mono text-[10.5px]" aria-label="Voice signal chain">
-            {signalChainNodes.map((node, idx) => (
-              <span key={node.id} className="inline-flex items-center gap-1">
-                <span
-                  className={`px-1.5 py-0.5 rounded border transition-colors ${
-                    node.active
-                      ? 'border-[var(--th-accent)]/45 text-[var(--th-accent)]'
-                      : bypassAll && isActive
-                        ? 'border-amber-400/25 opacity-55'
-                        : isLight
-                          ? 'border-slate-200 text-slate-500'
-                          : 'border-white/[0.08] text-slate-400'
-                  }`}
-                >
-                  {node.label}
-                </span>
-                {idx < signalChainNodes.length - 1 && (
-                  <ArrowRight className="w-2.5 h-2.5 opacity-45 shrink-0" aria-hidden="true" />
-                )}
-              </span>
+        {/* Priority Mic Selector (NVIDIA / AMD grouped first) */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <label htmlFor="auto-voice-mic-select" className="text-[12px] font-semibold shrink-0" style={{ color: 'var(--text-muted)' }}>
+            Input Mic
+          </label>
+          <select
+            id="auto-voice-mic-select"
+            value={prefs.selectedDeviceId}
+            onChange={(e) => selectMicrophone(e.target.value, true)}
+            className={`flex-1 min-w-0 px-3 py-2 rounded-xl border text-[12.5px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
+            style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}
+          >
+            <option value="">Auto-Select Best GPU Mic (or System Default)</option>
+            {prioritizedInputDevices.map((d, idx) => (
+              <option key={d.deviceId || idx} value={d.deviceId}>
+                {d.label || `Microphone ${idx + 1}`}{vendorBadgeSuffix(d.vendorPriority)}
+              </option>
             ))}
+          </select>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {prefs.manualMicOverride && hasVendorGpuMic && (
+              <button
+                type="button"
+                onClick={() => {
+                  updatePrefs({ manualMicOverride: false });
+                  refreshDevices();
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-[var(--th-accent)]/40 text-[11.5px] font-semibold text-[var(--th-accent)] cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                Auto-Pick GPU
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={refreshDevices}
+              title="Re-scan microphones & virtual audio bridges"
+              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-[11.5px] font-medium cursor-pointer whitespace-nowrap ${btnCls}`}
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              Re-Scan
+            </button>
           </div>
         </div>
 
-        {/* Presets Row: Built-in + Custom (Save / Rename / Delete) */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {VOICE_PRESETS.map((p) => {
-              const active = prefs.presetId === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  title={p.desc}
-                  onClick={() => applyPreset(p)}
-                  className={`px-3 py-1.5 rounded-lg border text-[12px] font-semibold cursor-pointer transition-colors ${
-                    active ? 'border-[var(--th-accent)]' : `${wellCls} hover:border-white/20`
-                  }`}
-                  style={active ? { backgroundColor: 'color-mix(in srgb, var(--th-accent) 16%, transparent)' } : undefined}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
-
-            {customPresets.map((cp) => {
-              const active = prefs.presetId === cp.id;
-              if (editingPresetId === cp.id) {
-                return (
-                  <form key={cp.id} onSubmit={handleCommitRename} className="inline-flex items-center gap-1">
-                    <input
-                      type="text"
-                      value={editingName}
-                      onChange={(e) => setEditingName(e.target.value)}
-                      maxLength={28}
-                      aria-label="Rename custom preset"
-                      autoFocus
-                      className={`w-32 px-2 py-1 rounded-md border text-[12px] focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
-                    />
-                    <button
-                      type="submit"
-                      aria-label="Save preset name"
-                      className="p-1 rounded-md bg-[var(--th-accent)] text-slate-950 cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setEditingPresetId(''); setEditingName(''); }}
-                      aria-label="Cancel rename"
-                      className={`p-1 rounded-md border cursor-pointer ${btnCls}`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </form>
-                );
-              }
-              return (
-                <div
-                  key={cp.id}
-                  className={`inline-flex items-center rounded-lg border overflow-hidden transition-colors ${
-                    active ? 'border-[var(--th-accent)]' : wellCls
-                  }`}
-                  style={active ? { backgroundColor: 'color-mix(in srgb, var(--th-accent) 16%, transparent)' } : undefined}
-                >
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(cp)}
-                    className="px-2.5 py-1.5 text-[12px] font-semibold cursor-pointer"
-                  >
-                    {cp.label}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setEditingPresetId(cp.id); setEditingName(cp.label); }}
-                    aria-label={`Rename preset ${cp.label}`}
-                    title="Rename preset"
-                    className="px-1.5 py-1.5 opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteCustomPreset(cp.id)}
-                    aria-label={`Delete preset ${cp.label}`}
-                    title="Delete preset"
-                    className="pr-2 pl-0.5 py-1.5 opacity-70 hover:text-red-400 hover:opacity-100 cursor-pointer"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
-              );
-            })}
-
-            {creatingPreset ? (
-              <form onSubmit={handleSaveNewPreset} className="inline-flex items-center gap-1 ml-auto">
-                <input
-                  type="text"
-                  value={newPresetName}
-                  onChange={(e) => setNewPresetName(e.target.value)}
-                  placeholder="Preset name..."
-                  maxLength={28}
-                  aria-label="New custom preset name"
-                  autoFocus
-                  className={`w-36 px-2.5 py-1 rounded-lg border text-[12px] focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
-                />
-                <button
-                  type="submit"
-                  className="px-2.5 py-1 rounded-lg bg-[var(--th-accent)] text-slate-950 text-[12px] font-semibold cursor-pointer"
-                >
-                  Save
-                </button>
+        {/* Hero Single-Control Gain Mixer + Minimal Raw vs Enhanced Meters & Waveform */}
+        <div className={`rounded-xl border p-4 space-y-3.5 ${wellCls}`}>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-[var(--th-accent)]" aria-hidden="true" />
+              <label htmlFor="single-gain-slider" className="text-[13.5px] font-bold">
+                Gain
+              </label>
+              <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                Soft-knee −0.5 dBFS ceiling · everything else auto-managed
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 font-mono tabular-nums">
+              <span className="text-[18px] font-bold text-[var(--th-accent)]">
+                {prefs.inputGainDb >= 0 ? '+' : ''}{prefs.inputGainDb.toFixed(1)} dB
+              </span>
+              {prefs.inputGainDb !== 0 && (
                 <button
                   type="button"
-                  onClick={() => { setCreatingPreset(false); setNewPresetName(''); }}
-                  aria-label="Cancel save preset"
-                  className={`p-1 rounded-lg border cursor-pointer ${btnCls}`}
+                  onClick={() => updatePrefs({ inputGainDb: 0 })}
+                  className={`px-2 py-0.5 rounded-md border text-[11px] font-sans font-medium cursor-pointer ${btnCls}`}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  Reset
                 </button>
-              </form>
-            ) : (
-              <div className="ml-auto inline-flex items-center gap-1.5">
-                <input
-                  ref={importInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleImportFile}
-                  className="hidden"
-                  aria-label="Import custom voice presets JSON file"
-                />
-                <button
-                  type="button"
-                  onClick={handleExportPresets}
-                  title="Export custom presets to JSON"
-                  aria-label="Export presets JSON"
-                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer ${btnCls}`}
-                >
-                  <Download className="w-3 h-3" />
-                  Export
-                </button>
-                <button
-                  type="button"
-                  onClick={() => importInputRef.current?.click()}
-                  title="Import custom presets from JSON"
-                  aria-label="Import presets JSON"
-                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer ${btnCls}`}
-                >
-                  <Upload className="w-3 h-3" />
-                  Import
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreatingPreset(true)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-semibold cursor-pointer ${btnCls}`}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Save Preset
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
+
+          <input
+            id="single-gain-slider"
+            type="range"
+            min={MIN_GAIN_DB}
+            max={MAX_GAIN_DB}
+            step={0.5}
+            value={prefs.inputGainDb}
+            onChange={(e) => updatePrefs({ inputGainDb: Number(e.target.value) })}
+            aria-label="Microphone Gain in decibels"
+            className="w-full h-2 accent-[var(--th-accent)] cursor-pointer"
+          />
+          <div className="flex justify-between text-[10.5px] font-mono tabular-nums -mt-2" style={{ color: 'var(--text-muted)' }}>
+            <span>−12 dB</span>
+            <span>0 dB</span>
+            <span>+18 dB</span>
+          </div>
+
+          {/* Minimal Waveform / Spectrum Canvas */}
+          <div className={`rounded-lg border px-2 py-1 overflow-hidden ${isLight ? 'bg-white border-slate-200' : 'bg-black/25 border-white/[0.06]'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5">
+              <span className={`inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums ${isActive && !muted && gateOpen ? 'text-emerald-400' : ''}`} style={!(isActive && !muted && gateOpen) ? { color: 'var(--text-muted)' } : undefined}>
+                <Activity className="w-3 h-3" aria-hidden="true" />
+                {isActive ? (muted ? 'Muted' : bypassAll ? 'Raw Monitor' : gateOpen ? 'Voice Active' : 'Noise Floor') : 'Ready'}
+                {isActive && workletStats && !bypassAll && (
+                  <span style={{ color: 'var(--text-muted)' }}>
+                    {' · '}Tone {workletStats.toneMatchPct}%{' · '}{glitchCount === 0 ? '0 glitches' : `${glitchCount} glitches`}
+                  </span>
+                )}
+              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Real-time GPU Compute Load Meter (WebGPU shader dispatch % or system GPU %) */}
+                <div
+                  role="meter"
+                  aria-label={`${gpuComputeTelemetry.engineLabel} compute load`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={gpuComputeTelemetry.meterPct}
+                  title={gpuComputeTelemetry.detail}
+                  className={`inline-flex items-center gap-2 px-2 py-0.5 rounded-md border text-[10.5px] font-mono tabular-nums ${
+                    isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-white/[0.04] border-white/[0.08] text-slate-200'
+                  }`}
+                >
+                  <Zap
+                    className={`w-3 h-3 shrink-0 ${
+                      gpuComputeTelemetry.tone === 'emerald'
+                        ? 'text-emerald-400'
+                        : gpuComputeTelemetry.tone === 'amber'
+                          ? 'text-amber-400'
+                          : gpuComputeTelemetry.tone === 'red'
+                            ? 'text-red-400'
+                            : gpuComputeTelemetry.tone === 'accent'
+                              ? 'text-[var(--th-accent)]'
+                              : 'text-slate-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="whitespace-nowrap font-semibold">{gpuComputeTelemetry.engineLabel}</span>
+                  <div className={`w-14 h-1.5 rounded-full overflow-hidden shrink-0 ${isLight ? 'bg-slate-300' : 'bg-white/10'}`}>
+                    <div
+                      className={`h-full transition-transform duration-150 origin-left ${
+                        gpuComputeTelemetry.tone === 'red'
+                          ? 'bg-red-400'
+                          : gpuComputeTelemetry.tone === 'amber'
+                            ? 'bg-amber-400'
+                            : gpuComputeTelemetry.tone === 'emerald'
+                              ? 'bg-emerald-400'
+                              : gpuComputeTelemetry.tone === 'accent'
+                                ? 'bg-[var(--th-accent)]'
+                                : 'bg-slate-400/60'
+                      }`}
+                      style={{ transform: `scaleX(${Math.max(0, Math.min(1, gpuComputeTelemetry.meterPct / 100))})` }}
+                    />
+                  </div>
+                  <span className="whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>
+                    {gpuComputeTelemetry.readout}
+                  </span>
+                </div>
+
+                <div className={`inline-flex p-0.5 rounded-md border text-[10.5px] font-medium ${isLight ? 'bg-slate-100 border-slate-200' : 'bg-white/[0.04] border-white/[0.08]'}`}>
+                  {['waveform', 'spectrum'].map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => updatePrefs({ vizMode: mode })}
+                      className={`px-2 py-0.5 rounded capitalize cursor-pointer ${
+                        prefs.vizMode === mode ? 'bg-[var(--th-accent)] text-slate-950 font-semibold' : ''
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <canvas
+              ref={canvasRef}
+              className="w-full h-[56px] block"
+              aria-label={`Live microphone ${prefs.vizMode} visualizer`}
+            />
+          </div>
+
+          {/* Raw vs Enhanced Meters + Headphone A/B Monitor */}
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-center pt-0.5">
+            <div className="grid grid-cols-2 gap-3 text-[11px] font-mono tabular-nums">
+              <div>
+                <div className="flex justify-between mb-1">
+                  <span style={{ color: 'var(--text-muted)' }}>Raw</span>
+                  <span>{Math.round(inputDb)} dB</span>
+                </div>
+                <div className={`h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
+                  <div
+                    className="h-full bg-slate-400 transition-transform duration-75 origin-left"
+                    style={{ transform: `scaleX(${meterPct(inputDb) / 100})` }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between mb-1">
+                  <span style={{ color: 'var(--text-muted)' }}>{bypassAll ? 'Bypassed' : 'Enhanced'}</span>
+                  <span>{Math.round(outputDb)} dB</span>
+                </div>
+                <div className={`h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
+                  <div
+                    className={`h-full transition-transform duration-75 origin-left ${bypassAll ? 'bg-amber-400' : 'bg-[var(--th-accent)]'}`}
+                    style={{ transform: `scaleX(${meterPct(outputDb) / 100})` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className={`inline-flex p-0.5 rounded-lg border gap-0.5 shrink-0 ${isLight ? 'bg-white border-slate-200' : 'bg-black/25 border-white/[0.08]'}`} role="group" aria-label="Headphone monitor">
+              {[
+                { id: 'off', label: 'Off', icon: VolumeX },
+                { id: 'raw', label: 'Raw', icon: Volume2 },
+                { id: 'clean', label: 'Enhanced', icon: Volume2 }
+              ].map((m) => {
+                const Icon = m.icon;
+                const active = listenMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setListenMode(m.id)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer ${
+                      active ? 'bg-[var(--th-accent)] text-slate-950 font-semibold' : ''
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" aria-hidden="true" />
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Read-Only Auto-Managed Status Strip */}
+        <div className="flex flex-wrap items-center gap-2" aria-label="Automatic voice processing stages">
+          {autoStages.map((stage) => (
+            <span
+              key={stage.id}
+              title={stage.detail}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11.5px] font-semibold whitespace-nowrap ${getStagePillClass(stage.state, isLight)}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${getStageDotClass(stage.state)}`} aria-hidden="true" />
+              {stage.label}
+            </span>
+          ))}
         </div>
       </section>
 
-      {/* Gentle Re-Calibrate Prompt when Input Microphone Changes */}
-      {recalibrateHint && (
-        <div
-          role="status"
-          className={`px-3.5 py-2 rounded-xl border text-[12px] flex flex-wrap items-center justify-between gap-2 ${
-            isLight ? 'bg-sky-50 border-sky-200 text-sky-900' : 'chrono-plate bg-sky-500/10 border-sky-400/35 text-sky-200'
-          }`}
-        >
-          <span className="flex items-center gap-2 min-w-0 flex-1">
-            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            Microphone changed — re-run quick 6s calibration for best gate &amp; gain trim.
-          </span>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setCalibOpen(true);
-                dismissRecalibrateHint();
-                if (isActive) runTwoStepCalibration();
-              }}
-              className={`px-2.5 py-1 rounded-md border text-[11.5px] font-semibold cursor-pointer ${
-                isLight ? 'bg-white border-sky-300 text-sky-900' : 'bg-sky-400/15 border-sky-300/40 text-sky-100'
-              }`}
-            >
-              Calibrate
-            </button>
-            <button
-              type="button"
-              onClick={dismissRecalibrateHint}
-              aria-label="Dismiss recalibrate prompt"
-              className="p-1 rounded-md hover:bg-sky-400/20 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+      {/* Live Audio Spectrogram Test Bench (GPU noise suppression & band isolation) */}
+      <SpectrogramTestBench />
+
+      {/* Live Side-by-Side Raw vs Cleaned Audio Comparison Player */}
+      <RawVsCleanedPlayer />
+
+      {/* 1-Click VB-CABLE / Voicemeeter Virtual Bridge Installer Helper Card (fallback section) */}
+      {autoVoiceRoute.needsVirtualBridge && (
+        <VirtualBridgeInstallerCard />
       )}
 
-      {/* USB Mic Auto-Reconnect Banner */}
+      {/* One-Click Discord Voice Readiness Validator Card */}
+      <DiscordReadinessValidatorCard />
+
+      {/* Dismissible Alerts */}
       {reconnectState !== 'idle' && (
         <div
           role="status"
@@ -718,7 +583,7 @@ export default function VoiceInputStudioPanel() {
             <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${reconnectState === 'reconnecting' ? 'animate-spin' : ''}`} />
             {reconnectState === 'reconnecting'
               ? 'Microphone detected — reconnecting live stream...'
-              : 'USB microphone disconnected — auto-reconnect will resume the instant you plug it back in.'}
+              : 'USB microphone disconnected — auto-reconnect resumes when plugged back in.'}
           </span>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -742,45 +607,6 @@ export default function VoiceInputStudioPanel() {
         </div>
       )}
 
-      {/* 48 kHz Sample-Rate Mismatch Warning */}
-      {sampleRateWarning && (
-        <div
-          role="alert"
-          className={`px-3.5 py-2.5 rounded-xl border text-[12px] flex flex-wrap items-center justify-between gap-2 ${
-            isLight ? 'bg-amber-50 border-amber-300 text-amber-900' : 'chrono-plate bg-amber-500/10 border-amber-400/35 text-amber-200'
-          }`}
-        >
-          <div className="flex items-start gap-2 min-w-0 flex-1">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <strong>{sampleRateWarning.title}</strong>
-              <span className="ml-1.5 opacity-85">{sampleRateWarning.fix}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={openSoundSettings}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11.5px] font-semibold cursor-pointer ${
-                isLight ? 'bg-white border-amber-300 text-amber-900' : 'bg-amber-400/15 border-amber-300/40 text-amber-100'
-              }`}
-            >
-              Sound Settings
-              <ExternalLink className="w-3 h-3" />
-            </button>
-            <button
-              type="button"
-              onClick={dismissSampleRateWarning}
-              aria-label="Dismiss sample rate warning"
-              className="p-1 rounded-md hover:bg-amber-400/20 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Dismissible error / status alerts */}
       {errorNote && (
         <div
           role="alert"
@@ -813,13 +639,14 @@ export default function VoiceInputStudioPanel() {
           </div>
         </div>
       )}
-      {(statusNote || bridgeNote || rnnoiseLoadNote) && !errorNote && reconnectState === 'idle' && (
+
+      {(statusNote || bridgeNote) && !errorNote && reconnectState === 'idle' && (
         <div
           role="status"
           className={`px-3.5 py-2 rounded-xl border text-[12px] flex items-center justify-between gap-2 ${cardCls}`}
           style={{ color: 'var(--text-muted)' }}
         >
-          <span className="min-w-0 flex-1">{statusNote || bridgeNote || rnnoiseLoadNote}</span>
+          <span className="min-w-0 flex-1">{statusNote || bridgeNote}</span>
           <button
             type="button"
             onClick={() => setStatusNote('')}
@@ -831,222 +658,70 @@ export default function VoiceInputStudioPanel() {
         </div>
       )}
 
-      {/* Minimal Gamer-Clean Live Signal Monitor (Above the Fold) */}
-      <section className={`rounded-2xl border p-4 space-y-3 ${cardCls}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Activity className="w-4 h-4 text-[var(--th-accent)]" aria-hidden="true" />
-            <h3 className="text-[13.5px] font-bold">Live Signal</h3>
-            <span
-              className={`text-[11px] font-mono tabular-nums ${
-                isActive && !muted && gateOpen ? 'text-emerald-400' : ''
-              }`}
-              style={!(isActive && !muted && gateOpen) ? { color: 'var(--text-muted)' } : undefined}
-            >
-              ● {isActive ? (muted ? 'Muted' : gateOpen ? 'Open' : 'Gated') : 'Idle'}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className="text-[11px] font-mono tabular-nums"
-              style={{ color: 'var(--text-muted)' }}
-              title={
-                workletStats
-                  ? `DSP avg ${(workletStats.processUsAvg / 1000).toFixed(2)} ms / 2.67 ms (${workletStats.budgetPct}% budget) · Ring ${workletStats.ringFillPct}% full · Peak ${workletStats.peakDbfs} dBFS · ${ringHealth?.summary || ''}`
-                  : engine.backendLabel
-              }
-            >
-              {liveRateHz ? `${(liveRateHz / 1000).toFixed(0)} kHz` : '48 kHz'}
-              {' · '}
-              {workletStats ? `${workletStats.queueDelayMs} ms` : `${activeLatency.delayMs} ms`}
-              {isActive && workletStats && (
-                <>
-                  {prefs.toneGuardOn && !bypassAll && (
-                    <span className="text-emerald-400">{` · Tone ${workletStats.toneMatchPct}%`}</span>
-                  )}
-                  {prefs.autoLevelOn && !bypassAll && Number.isFinite(workletStats.levelerDb) && (
-                    <span>{` · Lvl ${workletStats.levelerDb >= 0 ? '+' : ''}${workletStats.levelerDb.toFixed(1)} dB`}</span>
-                  )}
-                  <span className={glitchCount === 0 ? 'text-emerald-400' : 'text-amber-400'}>
-                    {` · ${glitchCount === 0 ? '0 glitches' : `${glitchCount} glitches`}`}
-                  </span>
-                </>
-              )}
-            </span>
-
-            <div className={`inline-flex p-0.5 rounded-lg border text-[11px] font-medium ${wellCls}`}>
-              {['waveform', 'spectrum'].map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => updatePrefs({ vizMode: mode })}
-                  className={`px-2 py-0.5 rounded-md capitalize cursor-pointer ${
-                    prefs.vizMode === mode ? 'bg-[var(--th-accent)] text-slate-950 font-semibold' : ''
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className={`rounded-xl border px-2 py-1.5 overflow-hidden ${wellCls}`}>
-          <canvas
-            ref={canvasRef}
-            className="w-full h-[68px] block"
-            aria-label={`Live microphone ${prefs.vizMode} visualizer`}
-          />
-        </div>
-
-        {/* Clean Minimal 2-Bar Raw vs Cleaned + Headphone Monitor */}
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-center">
-          <div className="grid grid-cols-2 gap-3 text-[11px] font-mono tabular-nums">
-            <div>
-              <div className="flex justify-between mb-1">
-                <span style={{ color: 'var(--text-muted)' }}>Raw</span>
-                <span>{Math.round(inputDb)} dB</span>
-              </div>
-              <div className={`h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
-                <div
-                  className="h-full bg-slate-400 transition-transform duration-75 origin-left"
-                  style={{ transform: `scaleX(${meterPct(inputDb) / 100})` }}
-                />
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between mb-1">
-                <span style={{ color: 'var(--text-muted)' }}>Cleaned</span>
-                <span>{Math.round(outputDb)} dB</span>
-              </div>
-              <div className={`h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
-                <div
-                  className="h-full bg-[var(--th-accent)] transition-transform duration-75 origin-left"
-                  style={{ transform: `scaleX(${meterPct(outputDb) / 100})` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className={`inline-flex p-0.5 rounded-lg border gap-0.5 shrink-0 ${wellCls}`} role="group" aria-label="Headphone monitor">
-            {[
-              { id: 'off', label: 'Mute', icon: VolumeX },
-              { id: 'raw', label: 'Raw', icon: Volume2 },
-              { id: 'clean', label: 'Clean', icon: Volume2 }
-            ].map((m) => {
-              const Icon = m.icon;
-              const active = listenMode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setListenMode(m.id)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11.5px] font-medium cursor-pointer ${
-                    active ? 'bg-[var(--th-accent)] text-slate-950 font-semibold' : ''
-                  }`}
-                >
-                  <Icon className="w-3 h-3" aria-hidden="true" />
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Collapsible Card 1: Routing & Acceleration */}
+      {/* Single Collapsed Diagnostics & Discord Checklist Card */}
       <section className={`rounded-2xl border overflow-hidden ${cardCls}`}>
         <button
           type="button"
-          aria-expanded={routingOpen}
-          onClick={() => setRoutingOpen((v) => !v)}
+          aria-expanded={diagOpen}
+          onClick={() => setDiagOpen((v) => !v)}
           className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
         >
           <div className="flex items-center gap-2 min-w-0">
-            {routingOpen ? <ChevronDown className="w-4 h-4 shrink-0 text-[var(--th-accent)]" /> : <ChevronRight className="w-4 h-4 shrink-0 opacity-70" />}
-            <span className="text-[13.5px] font-bold">Routing &amp; Diagnostics</span>
-            {!routingOpen && (
+            {diagOpen ? <ChevronDown className="w-4 h-4 shrink-0 text-[var(--th-accent)]" /> : <ChevronRight className="w-4 h-4 shrink-0 opacity-70" />}
+            <span className="text-[13px] font-bold">Diagnostics &amp; Discord Checklist</span>
+            {!diagOpen && (
               <span className="text-[11.5px] truncate hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
-                {routingSummary}
+                {liveRateHz ? `${Math.round(liveRateHz / 1000)} kHz` : '48 kHz'} · {webGpuActive ? 'WebGPU Ready' : 'WebGPU Unavailable'} · Leak Fix: {leakCancelMode === 'aec' ? 'Built-in AEC' : 'Off'}
               </span>
             )}
           </div>
-          <span className={`text-[11px] font-semibold shrink-0 ${prefs.bridgeAutoOn && bridgeStatus === 'active' ? 'text-emerald-400' : ''}`} style={!(prefs.bridgeAutoOn && bridgeStatus === 'active') ? { color: 'var(--text-muted)' } : undefined}>
-            {prefs.bridgeAutoOn ? (bridgeStatus === 'active' ? 'Bridge Live' : 'Bridge Armed') : 'Bridge Off'}
+          <span className="text-[11px] font-semibold shrink-0" style={{ color: sampleRateWarning ? '#f59e0b' : 'var(--text-muted)' }}>
+            {sampleRateWarning ? `${(sampleRateWarning.actualHz / 1000).toFixed(1)} kHz check` : '48 kHz OK'}
           </span>
         </button>
 
-        {routingOpen && (
+        {diagOpen && (
           <div className={`px-4 pb-4 pt-3 border-t space-y-3 ${borderCls}`}>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="voice-engine-pref" className="block text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  Acceleration Priority
-                </label>
-                <select
-                  id="voice-engine-pref"
-                  value={prefs.enginePref}
-                  onChange={(e) => updatePrefs({ enginePref: e.target.value })}
-                  className={`w-full px-3 py-1.5 rounded-lg border text-[12px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
-                  style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}
-                >
-                  <option value="auto">Auto (GPU First → CPU Fallback)</option>
-                  <option value="gpu_only">GPU Priority Only (CUDA / AMD / DirectML)</option>
-                  <option value="cpu_rnnoise">Local CPU RNNoise WASM</option>
-                </select>
+            {sampleRateWarning && (
+              <div className="px-3 py-2 rounded-xl border border-amber-400/35 bg-amber-500/10 text-[12px] flex flex-wrap items-center justify-between gap-2 text-amber-200">
+                <span className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span><strong>{sampleRateWarning.title}</strong> — {sampleRateWarning.fix}</span>
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={openSoundSettings}
+                    className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${btnCls}`}
+                  >
+                    Sound Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissSampleRateWarning}
+                    aria-label="Dismiss sample rate warning"
+                    className="p-1 rounded-md hover:bg-amber-400/20 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[12px]">
+              <div className={`rounded-xl border p-3 space-y-2 ${wellCls}`}>
+                <div className="font-semibold">Engine &amp; Leak Cancellation</div>
+                <div className="text-[11.5px] space-y-1" style={{ color: 'var(--text-muted)' }}>
+                  <div>Route: <strong>{autoVoiceRoute.label}</strong></div>
+                  <div>WebGPU: <strong>{webGpuActive ? `Active (${webGpuLabel || 'Hardware GPU'})` : `Unavailable`}</strong>{!webGpuActive && webGpuReason ? ` — ${webGpuReason}` : ''}</div>
+                  <div>Output Leak Fix: <strong>{leakCancelMode === 'aec' ? 'Built-in Adaptive Echo Cancellation' : 'Off'}</strong> (read-only WASAPI loopback reserved for native Windows bridge)</div>
+                  {ringHealth && <div>Buffer: <strong>{ringHealth.summary}</strong></div>}
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="voice-latency-profile" className="block text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  Ring Buffer / Gaming Latency
-                </label>
-                <select
-                  id="voice-latency-profile"
-                  value={prefs.latencyProfile}
-                  onChange={(e) => updatePrefs({ latencyProfile: e.target.value })}
-                  className={`w-full px-3 py-1.5 rounded-lg border text-[12px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
-                  style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}
-                >
-                  {RING_BUFFER_PROFILES.map((rp) => (
-                    <option key={rp.id} value={rp.id}>
-                      {rp.label} ({rp.delayMs} ms queue)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="voice-mic-select" className="block text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  Input Microphone
-                </label>
-                <select
-                  id="voice-mic-select"
-                  value={prefs.selectedDeviceId}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
-                    const found = inputDevices.find((d) => d.deviceId === nextId);
-                    updatePrefs({ selectedDeviceId: nextId, selectedDeviceLabel: found?.label || '' });
-                    if (isActive) setStatusNote('Microphone changed — stop & start the engine to switch inputs.');
-                  }}
-                  className={`w-full px-3 py-1.5 rounded-lg border text-[12px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
-                  style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}
-                >
-                  <option value="">System Default Microphone</option>
-                  {inputDevices.map((d, idx) => (
-                    <option key={d.deviceId || idx} value={d.deviceId}>
-                      {d.label || `Microphone ${idx + 1}`}
-                      {isGpuMicLabel(d.label) ? ' (GPU Denoise)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
+              <div className={`rounded-xl border p-3 space-y-2 ${wellCls}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="voice-bridge-output" className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    Discord Output Bridge
-                  </label>
+                  <label htmlFor="diag-bridge-output" className="font-semibold">Virtual Bridge Output</label>
                   <button
                     type="button"
                     onClick={() => updatePrefs({ bridgeAutoOn: !prefs.bridgeAutoOn })}
@@ -1056,49 +731,32 @@ export default function VoiceInputStudioPanel() {
                   </button>
                 </div>
                 <select
-                  id="voice-bridge-output"
+                  id="diag-bridge-output"
                   value={prefs.selectedOutputId}
                   onChange={(e) => updatePrefs({ selectedOutputId: e.target.value })}
-                  className={`w-full px-3 py-1.5 rounded-lg border text-[12px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
+                  className={`w-full px-2.5 py-1.5 rounded-lg border text-[12px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${isLight ? 'bg-white border-slate-200' : 'bg-black/25 border-white/[0.1]'}`}
                   style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}
                 >
-                  <option value="">Select CABLE Input (Virtual Cable)...</option>
+                  <option value="">Select Voicemeeter / CABLE Input...</option>
                   {outputDevices.map((d, idx) => (
                     <option key={d.deviceId || idx} value={d.deviceId}>
-                      {d.label || `Audio Output ${idx + 1}`}
-                      {isVirtualCableLabel(d.label) ? ' (Virtual Cable)' : ''}
+                      {d.label || `Audio Output ${idx + 1}`}{isVirtualCableLabel(d.label) ? ' (Virtual Bridge)' : ''}
                     </option>
                   ))}
                 </select>
+                {prefs.selectedOutputId && !outputIsVirtualCable && (
+                  <p className="text-[11px] text-amber-400">
+                    Tip: pick a virtual cable input (not speakers) to avoid feedback.
+                  </p>
+                )}
               </div>
             </div>
 
-            {prefs.selectedOutputId && !outputIsVirtualCable && (
-              <div className="flex items-center gap-2 text-[11.5px] text-amber-400">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Selected output does not look like a virtual cable — routing to speakers can cause feedback.</span>
-              </div>
-            )}
-            {virtualCableOutputs.length === 0 && (
-              <div className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] ${wellCls}`}>
-                <span style={{ color: 'var(--text-muted)' }}>
-                  No virtual cable detected yet. Install free signed <strong>VB-CABLE</strong> once so Discord can pick your cleaned mic.
-                </span>
-                <button
-                  type="button"
-                  onClick={openVbCableUrl}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11.5px] font-medium cursor-pointer ${btnCls}`}
-                >
-                  Get VB-CABLE
-                  <ExternalLink className="w-3 h-3" />
-                </button>
-              </div>
-            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
               <label className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border cursor-pointer ${wellCls}`}>
                 <span className="min-w-0">
                   <span className="block font-semibold">Auto-start when bridge armed</span>
-                  <span className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>Launch live processing automatically on app start</span>
+                  <span className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>Launch Auto Studio automatically on app start</span>
                 </span>
                 <input
                   type="checkbox"
@@ -1114,7 +772,7 @@ export default function VoiceInputStudioPanel() {
                     <Keyboard className="w-3.5 h-3.5 text-[var(--th-accent)]" aria-hidden="true" />
                     Global shortcuts while live
                   </span>
-                  <span className="block text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>Ctrl+Shift+M Mute · Ctrl+Shift+B Bypass</span>
+                  <span className="block text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>Ctrl+Shift+M Mute · Ctrl+Shift+B Raw/Auto</span>
                 </span>
                 <input
                   type="checkbox"
@@ -1125,338 +783,49 @@ export default function VoiceInputStudioPanel() {
               </label>
             </div>
 
-            <div className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
-              {engine.reason}
-              {rnnoiseReady && !engine.gpuOffloadActive && ` · Backend: ${engine.backendLabel}`}
-            </div>
-
-            {/* GPU-First Fallback Chain & Ring Buffer Telemetry */}
-            <div className={`rounded-xl border p-3 space-y-2 ${wellCls}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                <span className="font-semibold">Suppressor Fallback Pipeline</span>
-                {ringHealth && (
-                  <span className={`font-mono tabular-nums ${
-                    ringHealth.grade === 'optimal' ? 'text-emerald-400' : ringHealth.grade === 'warn' ? 'text-amber-400' : 'text-red-400'
-                  }`}>
-                    {ringHealth.summary} · Ring {workletStats?.ringFillPct ?? 0}% · Peak {workletStats?.peakDbfs ?? -90} dBFS
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
-                {fallbackChain.map((tier, idx) => (
-                  <div
-                    key={tier.id}
-                    className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-1.5 ${
-                      tier.status === 'active'
-                        ? 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'
-                        : tier.status === 'ready'
-                          ? 'border-[var(--th-accent)]/40 text-[var(--th-accent)]'
-                          : isLight
-                            ? 'border-slate-200 text-slate-500'
-                            : 'border-white/[0.08] text-slate-400'
-                    }`}
-                  >
-                    <span className="truncate">{idx + 1}. {tier.label}</span>
-                    <span className="uppercase font-mono text-[10px] shrink-0">{tier.status}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Collapsible Card 2: Calibration & A/B Sample Test */}
-      <section className={`rounded-2xl border overflow-hidden ${cardCls}`}>
-        <button
-          type="button"
-          aria-expanded={calibOpen}
-          onClick={() => setCalibOpen((v) => !v)}
-          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.03] transition-colors"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            {calibOpen ? <ChevronDown className="w-4 h-4 shrink-0 text-[var(--th-accent)]" /> : <ChevronRight className="w-4 h-4 shrink-0 opacity-70" />}
-            <Sparkles className="w-3.5 h-3.5 text-[var(--th-accent)] shrink-0" aria-hidden="true" />
-            <span className="text-[13.5px] font-bold">Auto-Calibration &amp; A/B Sample Test</span>
-          </div>
-          <span className="text-[11px] shrink-0" style={{ color: 'var(--text-muted)' }}>
-            {calibration ? `Discord ${calibration.discordSensitivityDb} dB` : (rawSampleUrl ? 'Samples ready' : '6s calibrate · 5s test')}
-          </span>
-        </button>
-
-        {calibOpen && (
-          <div className={`px-4 pb-4 pt-3 border-t space-y-3 ${borderCls}`}>
+            {/* Windows Quick Actions + On-Demand Bridge Installer */}
             <div className="flex flex-wrap items-center gap-2">
+              {!autoVoiceRoute.needsVirtualBridge && (
+                <button
+                  type="button"
+                  onClick={() => setShowBridgeHelperInDiag((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium cursor-pointer ${btnCls}`}
+                >
+                  <Radio className="w-3.5 h-3.5 text-[var(--th-accent)]" aria-hidden="true" />
+                  {showBridgeHelperInDiag ? 'Hide Bridge Installer' : 'Bridge Installer (Voicemeeter / VB-CABLE)'}
+                </button>
+              )}
               <button
                 type="button"
-                disabled={!isActive || isCalibrating}
-                onClick={runTwoStepCalibration}
-                className={`px-3.5 py-1.5 rounded-lg border text-[12px] font-semibold whitespace-nowrap cursor-pointer disabled:opacity-45 ${btnCls}`}
+                onClick={openSoundSettings}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium cursor-pointer ${btnCls}`}
               >
-                {calibStep === 'quiet'
-                  ? `Step 1/2: Quiet (${calibSecondsLeft}s)...`
-                  : calibStep === 'speech'
-                    ? `Step 2/2: Talk (${calibSecondsLeft}s)...`
-                    : '2-Step Auto-Calibrate (6s)'}
+                Windows Sound Settings
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </button>
               <button
                 type="button"
-                disabled={!isActive || recording}
-                onClick={recordSideBySideSample}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border text-[12px] font-semibold whitespace-nowrap cursor-pointer disabled:opacity-45 ${btnCls}`}
+                onClick={openMicPrivacy}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium cursor-pointer ${btnCls}`}
               >
-                {recording ? <Square className="w-3 h-3 text-red-500" /> : <Play className="w-3.5 h-3.5" />}
-                {recording ? 'Recording Dual (5s)...' : 'Record Raw vs Cleaned (5s)'}
+                Mic Privacy
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </button>
             </div>
 
-            {calibration && (
-              <div className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-[12px] ${wellCls}`}>
-                <div className="font-mono tabular-nums text-[11.5px]">
-                  Floor <strong>{calibration.noiseFloorDb} dB</strong> · Peak <strong>{calibration.speechPeakDb} dB</strong> · Gain <strong>{calibration.recommendedGainDb >= 0 ? '+' : ''}{calibration.recommendedGainDb} dB</strong> · Discord <strong>{calibration.discordSensitivityDb} dB</strong>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={applyCalibration}
-                    className="px-3 py-1 rounded-md bg-[var(--th-accent)] text-slate-950 text-[11.5px] font-semibold cursor-pointer"
-                  >
-                    Apply
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopyDb}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11.5px] font-medium cursor-pointer ${btnCls}`}
-                  >
-                    {copiedDb ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedDb ? 'Copied' : 'Copy dB'}
-                  </button>
-                </div>
-              </div>
+            {!autoVoiceRoute.needsVirtualBridge && showBridgeHelperInDiag && (
+              <VirtualBridgeInstallerCard compact />
             )}
 
-            {(rawSampleUrl || cleanSampleUrl) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className={`p-2.5 rounded-xl border space-y-1 ${wellCls}`}>
-                  <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>Raw Microphone</div>
-                  <audio controls src={rawSampleUrl} className="w-full h-8" aria-label="Raw microphone 5 second recording" />
-                </div>
-                <div className={`p-2.5 rounded-xl border space-y-1 ${wellCls}`}>
-                  <div className="text-[11px] font-semibold text-[var(--th-accent)]">Cleaned Output</div>
-                  <audio controls src={cleanSampleUrl} className="w-full h-8" aria-label="Cleaned microphone 5 second recording" />
-                </div>
-              </div>
-            )}
+            <div className={`rounded-xl border p-3 text-[11.5px] space-y-1 ${wellCls}`} style={{ color: 'var(--text-muted)' }}>
+              <div className="font-semibold" style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}>Discord Voice Checklist</div>
+              <div>1. Set <strong>Input Device</strong> to <strong>{autoVoiceRoute.discordInputDevice}</strong>.</div>
+              <div>2. Keep Discord <strong>Krisp / Noise Suppression</strong> set to <strong>None</strong> to avoid double processing.</div>
+              <div>3. Keep <strong>Automatic Gain Control</strong> Off and Windows mic format at <strong>48000 Hz</strong>.</div>
+            </div>
           </div>
         )}
       </section>
-
-      {/* Pro Audio Shaping Controls (toggled via Simple | Pro) */}
-      {prefs.proMode && (
-        <section className={`rounded-2xl border p-4 space-y-3.5 ${cardCls}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[14px] font-bold flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-[var(--th-accent)]" aria-hidden="true" />
-              Pro Audio Shaping &amp; Neural Controls
-            </h3>
-            <span className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
-              Live 48 kHz adjustments
-            </span>
-          </div>
-
-          <EqCurveGraph
-            highPassOn={prefs.highPassOn}
-            highPassHz={prefs.highPassHz}
-            eqOn={prefs.eqOn}
-            eqLowDb={prefs.eqLowDb}
-            eqMidDb={prefs.eqMidDb}
-            eqHighDb={prefs.eqHighDb}
-            deEsserOn={prefs.deEsserOn}
-            deEsserDb={prefs.deEsserDb}
-            bypassed={bypassAll}
-            isLight={isLight}
-            sampleRate={liveRateHz || 48000}
-          />
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            <div className={`rounded-xl border p-3.5 space-y-3 text-[12px] ${wellCls}`}>
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>Input Gain Trim (Soft-Knee −0.5 dBFS)</span>
-                  <span>{prefs.inputGainDb >= 0 ? '+' : ''}{prefs.inputGainDb.toFixed(1)} dB</span>
-                </div>
-                <input
-                  type="range"
-                  min={-12}
-                  max={18}
-                  step={0.5}
-                  value={prefs.inputGainDb}
-                  onChange={(e) => updatePrefs({ inputGainDb: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>Original Tone Preservation {prefs.toneGuardOn ? '' : '(Off)'}</span>
-                  <span>{Math.round(prefs.tonePreserve * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  disabled={!prefs.toneGuardOn || engine.gpuOffloadActive}
-                  value={prefs.tonePreserve}
-                  onChange={(e) => updatePrefs({ tonePreserve: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer disabled:opacity-40"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>RNNoise Strength {engine.gpuOffloadActive ? '(GPU Active)' : ''}</span>
-                  <span>{Math.round(prefs.rnnoiseStrength * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  disabled={engine.gpuOffloadActive}
-                  value={prefs.rnnoiseStrength}
-                  onChange={(e) => updatePrefs({ rnnoiseStrength: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer disabled:opacity-40"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>Noise Gate Threshold</span>
-                  <span>{prefs.gateThresholdDb} dB</span>
-                </div>
-                <input
-                  type="range"
-                  min={-75}
-                  max={-18}
-                  step={1}
-                  value={prefs.gateThresholdDb}
-                  onChange={(e) => updatePrefs({ gateThresholdDb: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>High-Pass Rumble Filter</span>
-                  <span>{prefs.highPassHz} Hz</span>
-                </div>
-                <input
-                  type="range"
-                  min={40}
-                  max={180}
-                  step={5}
-                  value={prefs.highPassHz}
-                  onChange={(e) => updatePrefs({ highPassHz: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer"
-                />
-              </label>
-            </div>
-
-            <div className={`rounded-xl border p-3.5 space-y-3 text-[12px] ${wellCls}`}>
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>Low Warmth (180 Hz)</span>
-                  <span>{prefs.eqLowDb >= 0 ? '+' : ''}{prefs.eqLowDb.toFixed(1)} dB</span>
-                </div>
-                <input
-                  type="range"
-                  min={-12}
-                  max={12}
-                  step={0.5}
-                  value={prefs.eqLowDb}
-                  onChange={(e) => updatePrefs({ eqLowDb: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>Mid Clarity (1.8 kHz)</span>
-                  <span>{prefs.eqMidDb >= 0 ? '+' : ''}{prefs.eqMidDb.toFixed(1)} dB</span>
-                </div>
-                <input
-                  type="range"
-                  min={-12}
-                  max={12}
-                  step={0.5}
-                  value={prefs.eqMidDb}
-                  onChange={(e) => updatePrefs({ eqMidDb: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>High Air (5 kHz)</span>
-                  <span>{prefs.eqHighDb >= 0 ? '+' : ''}{prefs.eqHighDb.toFixed(1)} dB</span>
-                </div>
-                <input
-                  type="range"
-                  min={-12}
-                  max={12}
-                  step={0.5}
-                  value={prefs.eqHighDb}
-                  onChange={(e) => updatePrefs({ eqHighDb: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between mb-1 font-mono tabular-nums">
-                  <span>De-Esser (6.5 kHz S-cut)</span>
-                  <span>{prefs.deEsserDb.toFixed(1)} dB</span>
-                </div>
-                <input
-                  type="range"
-                  min={-12}
-                  max={0}
-                  step={0.5}
-                  value={prefs.deEsserDb}
-                  onChange={(e) => updatePrefs({ deEsserDb: Number(e.target.value) })}
-                  className="w-full accent-[var(--th-accent)] cursor-pointer"
-                />
-              </label>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
-            {[
-              { label: 'Smart Auto-Leveler', val: prefs.autoLevelOn, key: 'autoLevelOn' },
-              { label: 'Voice Tone Guard', val: prefs.toneGuardOn, key: 'toneGuardOn' },
-              { label: 'CPU RNNoise WASM', val: prefs.rnnoiseOn, key: 'rnnoiseOn' },
-              { label: 'Soft Limiter (−0.5 dB)', val: prefs.limiterOn, key: 'limiterOn' },
-              { label: '3-Band Voice EQ', val: prefs.eqOn, key: 'eqOn' },
-              { label: 'De-Esser', val: prefs.deEsserOn, key: 'deEsserOn' },
-              { label: 'High-Pass Filter', val: prefs.highPassOn, key: 'highPassOn' },
-              { label: 'Adaptive Noise Gate', val: prefs.noiseGateOn, key: 'noiseGateOn' }
-            ].map((item) => (
-              <label
-                key={item.key}
-                className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border cursor-pointer ${wellCls}`}
-              >
-                <span className="truncate">{item.label}</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(item.val)}
-                  onChange={(e) => updatePrefs({ [item.key]: e.target.checked })}
-                  className="accent-[var(--th-accent)] cursor-pointer shrink-0"
-                />
-              </label>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

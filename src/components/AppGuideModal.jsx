@@ -229,13 +229,13 @@ export const GUIDE_STEPS = [
     title: 'Discord & Audio Studio',
     kicker: 'Optimizer · Voice Studio · Mic Hygiene',
     summary:
-      'Keep Discord snappy without losing logins, test local noise-gate and voice EQ filters on any CPU/GPU rig, and fix Windows mic ducking in one click.',
+      'Optimize Discord with GPU hardware acceleration (NVENC/AMF/QuickSync/AV1), run the single-Gain Auto Voice Studio (NVIDIA Broadcast / AMD priority first, then WebGPU), and bridge voice safely via Voicemeeter or VB-CABLE.',
     proDetails:
-      'Auto-detects only actively installed Discord Stable, PTB, and Canary channels, backs up settings.json atomically before edits, runs a 100% local Web Audio DSP chain (high-pass, EQ, gate, limiter), and advises on Krisp, Equalizer APO + RNNoise, Sonar, NVIDIA Broadcast, and AMD Noise Suppression.',
+      'Auto-detects Discord Stable, PTB, and Canary channels, backs up settings.json atomically (Hardware Acceleration, software OpenH264 off, tray/startup), auto-selects NVIDIA Broadcast or AMD Noise Suppression first, and otherwise runs WebGPU compute auto-shaping with a single Gain control, live spectrogram test bench, plus safe 1-click VB-Audio Voicemeeter (Winget) or official VB-CABLE fallback.',
     safetyLevel: 'reversible',
-    safetyNote: 'Safe cache purges keep logins intact. Running Discord builds prompt gracefully before restart.',
-    tip: 'Use Calibrate Room Noise (3s) inside Voice Input Studio to get your exact Discord Input Sensitivity dB.',
-    keywords: 'discord ptb canary optimizer cache hardware acceleration settings voice mic microphone studio noise suppression gate rnnoise krisp broadcast amd intel gtx rtx 48khz ducking audio hygiene',
+    safetyNote: '100% user-mode & anti-cheat safe. Zero custom kernel drivers bundled; safe cache purges keep Discord logins intact.',
+    tip: 'Keep Discord Krisp Off whenever your GPU vendor mic or Auto Studio bridge is active to prevent double suppression.',
+    keywords: 'discord ptb canary optimizer cache hardware acceleration openh264 nvenc amf quicksync av1 voice mic microphone auto studio gain webgpu noise suppression enc anc tone guard leak fix broadcast amd nvidia rtx voicemeeter vb-cable 48khz ducking audio hygiene spectrogram waterfall frequency band isolation',
     tools: [
       { label: 'Discord Optimizer', tab: 'discord_audio', subTab: 'discord' },
       { label: 'Voice Input Studio', tab: 'discord_audio', subTab: 'voice' },

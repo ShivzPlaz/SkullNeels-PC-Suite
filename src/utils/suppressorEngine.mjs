@@ -105,16 +105,16 @@ export function evaluateRingBufferHealth({
 }
 
 /**
- * Produces the ordered GPU-first -> CPU RNNoise fallback pipeline so users can
- * inspect which acceleration tier is active vs standby.
+ * Produces the ordered GPU vendor driver pipeline (NVIDIA / AMD / Intel) so users can
+ * honestly inspect which official driver tier is active, ready, or unavailable.
  */
 export function buildSuppressorFallbackChain({
-  computeBackend = 'cpu_wasm',
+  computeBackend = 'none',
   gpuOffloadActive = false,
   isDiscreteGpu = false,
   hasTensorCoreGpu = false,
   hasAmdRx = false,
-  rnnoiseReady = false
+  hasIntelGpu = false
 } = {}) {
   return [
     {
@@ -136,20 +136,22 @@ export function buildSuppressorFallbackChain({
           : 'unavailable'
     },
     {
+      id: 'intel_gpu',
+      label: 'Intel GPU / OpenVINO Driver',
+      status: gpuOffloadActive && computeBackend === 'intel_gpu'
+        ? 'active'
+        : hasIntelGpu
+          ? 'ready'
+          : 'unavailable'
+    },
+    {
       id: 'directml_vulkan',
-      label: 'DirectML / Vulkan Discrete GPU',
-      status: isDiscreteGpu && !hasTensorCoreGpu && !hasAmdRx && !gpuOffloadActive
+      label: 'Discrete GPU Hardware Path',
+      status: isDiscreteGpu && !hasTensorCoreGpu && !hasAmdRx && !hasIntelGpu && !gpuOffloadActive
         ? 'ready'
         : isDiscreteGpu
           ? 'standby'
           : 'unavailable'
-    },
-    {
-      id: 'cpu_wasm',
-      label: 'CPU RNNoise WASM AudioWorklet',
-      status: !gpuOffloadActive
-        ? (rnnoiseReady ? 'active' : 'standby')
-        : 'bypassed'
     }
   ];
 }

@@ -1,0 +1,328 @@
+import { useState, useRef, useEffect } from 'react';
+import {
+  Mic,
+  Play,
+  Square,
+  Volume2,
+  VolumeX,
+  ArrowLeftRight,
+  Trash2,
+  AudioWaveform
+} from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import { useVoiceStudio } from '../../context/VoiceStudioContext';
+
+/**
+ * Live side-by-side Raw vs Cleaned audio comparison player for Voice Input Studio.
+ * Lets users:
+ *  - Flip live headphone monitoring instantly between Off / Raw / Cleaned
+ *  - Capture a synchronized 5-second Raw & Cleaned take (auto-starting live mic if needed)
+ *  - Play either track side-by-side or instant A/B flip at the exact same timestamp
+ */
+export default function RawVsCleanedPlayer() {
+  const { theme } = useTheme();
+  const isLight = Boolean(theme?.isLight);
+  const cardCls = isLight ? 'chrono-plate bg-white border-slate-200' : 'chrono-plate border-white/[0.08]';
+  const wellCls = isLight ? 'bg-slate-50 border-slate-200' : 'chrono-well border-white/[0.08]';
+  const btnCls = isLight
+    ? 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+    : 'chrono-well border-white/[0.12] text-slate-100 hover:border-white/25 hover:bg-white/[0.08]';
+
+  const {
+    isActive,
+    startSession,
+    listenMode,
+    setListenMode,
+    inputDb,
+    outputDb,
+    recording,
+    recordSecondsLeft,
+    rawSampleUrl,
+    cleanSampleUrl,
+    recordSideBySideSample,
+    stopSampleRecording,
+    clearComparisonSamples
+  } = useVoiceStudio();
+
+  const rawAudioRef = useRef(null);
+  const cleanAudioRef = useRef(null);
+  const pendingAutoRecordRef = useRef(false);
+  const [activePlayback, setActivePlayback] = useState('none'); // 'none' | 'raw' | 'clean'
+
+  // Once user clicks "Start & Test (5s)" and stream becomes active, trigger capture cleanly
+  useEffect(() => {
+    if (isActive && pendingAutoRecordRef.current && !recording) {
+      pendingAutoRecordRef.current = false;
+      const id = window.setTimeout(() => recordSideBySideSample(), 120);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [isActive, recording, recordSideBySideSample]);
+
+  const handleStartOrRecord = async () => {
+    if (recording) {
+      stopSampleRecording?.();
+      return;
+    }
+    if (!isActive) {
+      pendingAutoRecordRef.current = true;
+      await startSession();
+      return;
+    }
+    recordSideBySideSample();
+  };
+
+  const playTrack = (which) => {
+    const rawEl = rawAudioRef.current;
+    const cleanEl = cleanAudioRef.current;
+    if (!rawEl || !cleanEl) return;
+    const target = which === 'raw' ? rawEl : cleanEl;
+    const other = which === 'raw' ? cleanEl : rawEl;
+    try {
+      other.pause();
+      if (target.ended) target.currentTime = 0;
+      target.play().catch(() => {});
+      setActivePlayback(which);
+    } catch {}
+  };
+
+  const handleInstantFlip = () => {
+    const rawEl = rawAudioRef.current;
+    const cleanEl = cleanAudioRef.current;
+    if (!rawEl || !cleanEl) return;
+    const switchToClean = activePlayback === 'raw' || (activePlayback === 'none' && !rawEl.paused);
+    const fromEl = switchToClean ? rawEl : cleanEl;
+    const toEl = switchToClean ? cleanEl : rawEl;
+    try {
+      const syncPos = Number.isFinite(fromEl.currentTime) ? fromEl.currentTime : 0;
+      fromEl.pause();
+      if (syncPos > 0 && (!Number.isFinite(toEl.duration) || syncPos < toEl.duration)) {
+        toEl.currentTime = syncPos;
+      } else {
+        toEl.currentTime = 0;
+      }
+      toEl.play().catch(() => {});
+      setActivePlayback(switchToClean ? 'clean' : 'raw');
+    } catch {}
+  };
+
+  const handleClear = () => {
+    try {
+      rawAudioRef.current?.pause();
+      cleanAudioRef.current?.pause();
+    } catch {}
+    setActivePlayback('none');
+    clearComparisonSamples?.();
+  };
+
+  const hasSamples = Boolean(rawSampleUrl && cleanSampleUrl);
+  const meterPct = (db) => Math.max(0, Math.min(100, Math.round(((db + 90) / 90) * 100)));
+
+  return (
+    <section
+      role="region"
+      aria-label="Live side-by-side Raw vs Cleaned audio comparison player"
+      className={`rounded-2xl border p-4 space-y-3 ${cardCls}`}
+    >
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="text-[13.5px] font-bold flex items-center gap-2">
+            <AudioWaveform className="w-4 h-4 text-[var(--th-accent)] shrink-0" aria-hidden="true" />
+            Live Raw vs Cleaned Comparison Player
+          </h3>
+          <p className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+            Record a quick 5-second voice check to compare your untouched mic directly against the enhanced studio output.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Instant Live Monitor Switch */}
+          <div
+            className={`inline-flex p-0.5 rounded-lg border gap-0.5 ${wellCls}`}
+            role="group"
+            aria-label="Live headphone A/B monitor"
+          >
+            {[
+              { id: 'off', label: 'Off', icon: VolumeX },
+              { id: 'raw', label: 'Hear Raw', icon: Volume2 },
+              { id: 'clean', label: 'Hear Cleaned', icon: Volume2 }
+            ].map((m) => {
+              const Icon = m.icon;
+              const active = listenMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setListenMode(m.id)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                    active ? 'bg-[var(--th-accent)] text-slate-950 font-semibold' : ''
+                  }`}
+                >
+                  <Icon className="w-3 h-3" aria-hidden="true" />
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartOrRecord}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+              recording
+                ? (isLight ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-red-500 text-white hover:bg-red-600')
+                : 'bg-[var(--th-accent)] text-slate-950 hover:opacity-95'
+            }`}
+          >
+            {recording ? <Square className="w-3 h-3 fill-current" aria-hidden="true" /> : <Mic className="w-3.5 h-3.5" aria-hidden="true" />}
+            {recording
+              ? `Stop (${recordSecondsLeft || 5}s)`
+              : isActive
+                ? 'Record 5s Test'
+                : 'Start & Test (5s)'}
+          </button>
+
+          {hasSamples && !recording && (
+            <>
+              <button
+                type="button"
+                onClick={handleInstantFlip}
+                title="Switch between Raw and Cleaned at the exact same timestamp"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-semibold whitespace-nowrap cursor-pointer ${btnCls}`}
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--th-accent)]" aria-hidden="true" />
+                Flip {activePlayback === 'raw' ? '→ Cleaned' : '→ Raw'}
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                aria-label="Clear recorded comparison samples"
+                title="Clear recorded samples"
+                className={`p-1.5 rounded-lg border cursor-pointer ${btnCls}`}
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Synchronized Recording Progress Strip */}
+      {recording && (
+        <div className={`rounded-xl border px-3 py-2 flex items-center gap-3 text-[11.5px] ${wellCls}`}>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-red-400 shrink-0">
+            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />
+            Recording synchronized take…
+          </span>
+          <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
+            <div
+              className="h-full bg-red-500 transition-all duration-300"
+              style={{ width: `${Math.max(8, Math.min(100, ((5 - (recordSecondsLeft || 0)) / 5) * 100))}%` }}
+            />
+          </div>
+          <span className="font-mono tabular-nums shrink-0">{recordSecondsLeft || 5}s left</span>
+        </div>
+      )}
+
+      {/* Side-by-Side Dual Decks */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Left Deck: Raw Microphone */}
+        <div className={`rounded-xl border p-3 space-y-2 transition-colors ${
+          activePlayback === 'raw' ? 'border-slate-400/70' : wellCls
+        } ${activePlayback === 'raw' ? (isLight ? 'bg-slate-100' : 'bg-white/[0.06]') : ''}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" aria-hidden="true" />
+              <span className="text-[12.5px] font-bold">Raw Microphone</span>
+              <span className="text-[10.5px] font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                {isActive ? `${Math.round(inputDb)} dB` : 'Unprocessed'}
+              </span>
+            </div>
+            {hasSamples && (
+              <button
+                type="button"
+                onClick={() => playTrack('raw')}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer ${btnCls}`}
+              >
+                <Play className="w-3 h-3" aria-hidden="true" />
+                Play Raw
+              </button>
+            )}
+          </div>
+          <div className={`h-1 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
+            <div
+              className="h-full bg-slate-400 transition-transform duration-75 origin-left"
+              style={{ transform: `scaleX(${isActive ? meterPct(inputDb) / 100 : 0})` }}
+            />
+          </div>
+          {rawSampleUrl ? (
+            <audio
+              ref={rawAudioRef}
+              controls
+              src={rawSampleUrl}
+              onPlay={() => setActivePlayback('raw')}
+              onEnded={() => setActivePlayback((cur) => (cur === 'raw' ? 'none' : cur))}
+              className="w-full h-8"
+              aria-label="Raw microphone 5 second recording"
+            />
+          ) : (
+            <div className={`h-8 rounded-lg border border-dashed flex items-center justify-center text-[11px] ${
+              isLight ? 'border-slate-300 text-slate-500' : 'border-white/12 text-slate-400'
+            }`}>
+              Press Record 5s Test to capture raw voice
+            </div>
+          )}
+        </div>
+
+        {/* Right Deck: Cleaned Output */}
+        <div className={`rounded-xl border p-3 space-y-2 transition-colors ${
+          activePlayback === 'clean' ? 'border-[var(--th-accent)]' : wellCls
+        }`} style={activePlayback === 'clean' ? { backgroundColor: 'color-mix(in srgb, var(--th-accent) 10%, transparent)' } : undefined}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[var(--th-accent)] shrink-0" aria-hidden="true" />
+              <span className="text-[12.5px] font-bold text-[var(--th-accent)]">Cleaned Output</span>
+              <span className="text-[10.5px] font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                {isActive ? `${Math.round(outputDb)} dB` : 'Auto Studio'}
+              </span>
+            </div>
+            {hasSamples && (
+              <button
+                type="button"
+                onClick={() => playTrack('clean')}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--th-accent)] text-slate-950 text-[11px] font-semibold cursor-pointer"
+              >
+                <Play className="w-3 h-3" aria-hidden="true" />
+                Play Cleaned
+              </button>
+            )}
+          </div>
+          <div className={`h-1 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
+            <div
+              className="h-full bg-[var(--th-accent)] transition-transform duration-75 origin-left"
+              style={{ transform: `scaleX(${isActive ? meterPct(outputDb) / 100 : 0})` }}
+            />
+          </div>
+          {cleanSampleUrl ? (
+            <audio
+              ref={cleanAudioRef}
+              controls
+              src={cleanSampleUrl}
+              onPlay={() => setActivePlayback('clean')}
+              onEnded={() => setActivePlayback((cur) => (cur === 'clean' ? 'none' : cur))}
+              className="w-full h-8"
+              aria-label="Cleaned studio output 5 second recording"
+            />
+          ) : (
+            <div className={`h-8 rounded-lg border border-dashed flex items-center justify-center text-[11px] ${
+              isLight ? 'border-slate-300 text-slate-500' : 'border-white/12 text-slate-400'
+            }`}>
+              Synchronized enhanced take will appear here
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

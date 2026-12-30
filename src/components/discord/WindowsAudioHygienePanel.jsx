@@ -70,11 +70,6 @@ export default function WindowsAudioHygienePanel({ onLog }) {
     window.electronAPI?.openWindowsSettings?.(uri).catch(() => {});
   };
 
-  const openOfficialUrl = (url) => {
-    if (!url || !/^https:\/\//i.test(url)) return;
-    window.electronAPI?.openExternalUrl?.(url).catch(() => {});
-  };
-
   const duck = status?.ducking;
   const defaultDuckVal = Number.isFinite(Number(status?.defaultDuckingValue)) ? Number(status.defaultDuckingValue) : 2;
   const checks = Array.isArray(status?.micChecks) ? status.micChecks : [];
@@ -229,15 +224,15 @@ export default function WindowsAudioHygienePanel({ onLog }) {
         </section>
       )}
 
-      {/* All-GPU Noise Suppression Companion Advisor */}
+      {/* Local GPU Audio Drivers & Endpoints (Zero External Links) */}
       <section className={`rounded-2xl border p-4 space-y-3 ${cardCls}`}>
         <div className={`px-1 pb-2 border-b ${borderCls}`}>
           <h3 className="text-[15px] font-bold flex items-center gap-2">
             <Info className="w-4 h-4 text-[var(--th-accent)]" aria-hidden="true" />
-            All-GPU Noise Suppression Options
+            Local GPU Audio Drivers &amp; Endpoints
           </h3>
           <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            Detected GPU: <strong>{status?.guidance?.gpuName || 'Scanning...'}</strong> · Showing universal & compatible vendor tools with trusted official links (zero forced installs).
+            Detected GPU: <strong>{status?.guidance?.gpuName || 'Scanning...'}</strong> · Local vendor hardware &amp; driver audit only (zero external downloads, zero third-party CPU tools).
           </p>
         </div>
 
@@ -247,7 +242,7 @@ export default function WindowsAudioHygienePanel({ onLog }) {
               <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                 <span className="font-semibold">{opt.title}</span>
                 <span className={`text-[11.5px] font-medium ${opt.installed ? 'text-emerald-400' : ''}`} style={!opt.installed ? { color: 'var(--text-muted)' } : undefined}>
-                  {opt.installed ? 'Available / Detected' : 'Optional'}
+                  {opt.installed ? 'Detected Locally' : 'Not Detected'}
                 </span>
               </div>
               <div className="text-[11.5px]" style={{ color: 'var(--th-accent)' }}>
@@ -256,18 +251,6 @@ export default function WindowsAudioHygienePanel({ onLog }) {
               <p className="text-[12px] leading-relaxed flex-1" style={{ color: 'var(--text-muted)' }}>
                 {opt.summary}
               </p>
-              {opt.officialUrl && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => openOfficialUrl(opt.officialUrl)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11.5px] font-medium whitespace-nowrap cursor-pointer ${btnCls}`}
-                  >
-                    Official Site
-                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
             </div>
           ))}
         </div>

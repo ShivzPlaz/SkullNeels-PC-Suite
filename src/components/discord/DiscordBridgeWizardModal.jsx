@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, CheckCircle2, ExternalLink, Radio, Mic, ShieldCheck, Copy, Check, RefreshCw } from 'lucide-react';
+import { X, CheckCircle2, Radio, Mic, ShieldCheck, Copy, Check, RefreshCw, SlidersHorizontal, Download, ExternalLink } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useVoiceStudio } from '../../context/VoiceStudioContext';
 import { isVirtualCableLabel } from '../../utils/voiceDspMath.mjs';
@@ -17,8 +17,13 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
     isActive,
     startSession,
     bridgeStatus,
+    autoVoiceRoute,
+    bridgeInstallState,
+    bridgeInstallNote,
+    installVoicemeeterBridge,
+    openVbCableUrl,
     calibration,
-    openVbCableUrl
+    openSoundSettings
   } = useVoiceStudio();
 
   const [step, setStep] = useState(0);
@@ -39,6 +44,7 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
   const selectedOut = outputDevices.find((o) => o.deviceId === prefs.selectedOutputId);
   const cableSelected = Boolean(selectedOut && isVirtualCableLabel(selectedOut.label));
   const recDb = calibration?.discordSensitivityDb ?? prefs.gateThresholdDb;
+  const isInstalling = bridgeInstallState === 'installing' || bridgeInstallState === 'rescanning';
 
   const cardCls = isLight ? 'bg-white border-slate-200 text-slate-900' : 'chrono-plate border-white/15 text-slate-100';
   const wellCls = isLight ? 'bg-slate-50 border-slate-200' : 'chrono-well border-white/[0.1]';
@@ -60,7 +66,7 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
   };
 
   const steps = [
-    { id: 'cable', label: '1. VB-CABLE' },
+    { id: 'cable', label: '1. Virtual Bridge' },
     { id: 'route', label: '2. Route 48 kHz' },
     { id: 'discord', label: '3. Discord Setup' }
   ];
@@ -83,7 +89,7 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
               Guided Discord Mic Bridge Wizard
             </h2>
             <p className="text-[12px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              100% driver-free & anti-cheat safe setup in 3 quick steps.
+              100% user-mode &amp; anti-cheat safe · vendor GPU mic priority first.
             </p>
           </div>
           <button
@@ -97,7 +103,7 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
         </div>
 
         {/* Step pills */}
-        <div className={`px-5 pt-4 flex items-center gap-2`}>
+        <div className="px-5 pt-4 flex items-center gap-2">
           {steps.map((s, idx) => (
             <button
               key={s.id}
@@ -118,32 +124,52 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
           {step === 0 && (
             <div className={`rounded-xl border p-4 space-y-3 ${wellCls}`}>
               <div className="flex items-start gap-2.5">
-                {hasCable ? (
+                {hasCable || !autoVoiceRoute.needsVirtualBridge ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 ) : (
                   <Radio className="w-5 h-5 text-[var(--th-accent)] shrink-0 mt-0.5" />
                 )}
                 <div className="space-y-1">
                   <div className="text-[13.5px] font-bold">
-                    {hasCable ? 'Virtual Audio Cable Detected' : 'Install Free Signed VB-CABLE'}
+                    {!autoVoiceRoute.needsVirtualBridge
+                      ? (hasCable ? 'Local Virtual Audio Bridge Detected' : `${autoVoiceRoute.shortLabel} (No Cable Needed)`)
+                      : 'Add a Safe Virtual Audio Bridge'}
                   </div>
                   <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                     {hasCable
-                      ? `Found ${virtualCableOutputs.map((c) => c.label).join(', ')}. You are ready to route your cleaned mic to Discord.`
-                      : 'Because SkullNeel’s PC Suite never installs custom kernel drivers, install free signed VB-CABLE once so Discord can pick your cleaned voice as a microphone.'}
+                      ? `Found ${virtualCableOutputs.map((c) => c.label).join(', ')}. You are ready to route your enhanced Auto Studio mic to Discord.`
+                      : !autoVoiceRoute.needsVirtualBridge
+                        ? autoVoiceRoute.summary
+                        : 'No NVIDIA Broadcast or AMD Noise Suppression virtual mic was detected. Install free, WHQL-signed VB-Audio Voicemeeter via official Winget, or get standalone VB-CABLE from VB-Audio.'}
                   </p>
                 </div>
               </div>
+              {bridgeInstallState !== 'idle' && (
+                <div className={`text-[11.5px] ${bridgeInstallState === 'error' ? 'text-red-400' : bridgeInstallState === 'ready' ? 'text-emerald-400' : ''}`}>
+                  {bridgeInstallNote}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2">
-                {!hasCable && (
-                  <button
-                    type="button"
-                    onClick={openVbCableUrl}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--th-accent)] text-slate-950 text-[12.5px] font-semibold cursor-pointer"
-                  >
-                    Download VB-CABLE
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
+                {autoVoiceRoute.needsVirtualBridge && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isInstalling}
+                      onClick={installVoicemeeterBridge}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--th-accent)] text-slate-950 text-[12.5px] font-semibold cursor-pointer disabled:opacity-55"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      {isInstalling ? 'Installing...' : '1-Click Install Voicemeeter'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openVbCableUrl}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] font-semibold cursor-pointer ${btnCls}`}
+                    >
+                      Get VB-CABLE
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
@@ -152,6 +178,14 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Re-scan Audio Devices
+                </button>
+                <button
+                  type="button"
+                  onClick={openSoundSettings}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] font-medium cursor-pointer ${btnCls}`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Windows Sound Settings
                 </button>
               </div>
             </div>
@@ -204,8 +238,8 @@ export default function DiscordBridgeWizardModal({ isOpen, onClose }) {
               </div>
               <ol className="list-decimal list-inside space-y-2 text-[12.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                 <li>Open <strong>Discord → User Settings → Voice &amp; Video</strong>.</li>
-                <li>Set <strong>Input Device</strong> to <strong>CABLE Output (VB-Audio Virtual Cable)</strong>.</li>
-                <li>Set <strong>Noise Suppression</strong> to <strong>None</strong> (prevents muffled double-filtering).</li>
+                <li>Set <strong>Input Device</strong> to your GPU vendor mic (or local virtual bridge output).</li>
+                <li>Set <strong>Noise Suppression</strong> to <strong>None</strong> when a GPU mic driver is active (prevents double suppression).</li>
                 <li>Turn <strong>Automatic Gain Control</strong> <strong>Off</strong> and keep Windows mic level at <strong>80–95%</strong>.</li>
               </ol>
               <div className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>

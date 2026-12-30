@@ -70,6 +70,13 @@ const DISCORD_SETTING_DEFS = Object.freeze({
     description: 'Uses your GPU for smoother UI rendering and video/stream decoding.',
     defaultValue: true
   },
+  openh264_enabled: {
+    key: 'openh264_enabled',
+    jsonField: 'OPENH264_ENABLED',
+    label: 'Software OpenH264 Codec (CPU)',
+    description: 'Turn off on discrete GPUs with NVENC/AMF/QuickSync so Discord uses GPU hardware encode instead of CPU.',
+    defaultValue: true
+  },
   minimize_to_tray: {
     key: 'minimize_to_tray',
     jsonField: 'MINIMIZE_TO_TRAY',
@@ -90,9 +97,9 @@ const DISCORD_VOICE_VIDEO_CHECKLIST = Object.freeze([
   {
     id: 'krisp-noise-suppression',
     category: 'Voice',
-    title: 'Noise Suppression (Krisp vs Standard vs Universal Studio)',
+    title: 'Krisp Double-Suppression Check (Account-Synced)',
     where: 'User Settings → Voice & Video → Noise Suppression',
-    recommendation: 'Use Krisp on modern CPUs, or switch to None when running your own external mic chain so filters never double-process voice.'
+    recommendation: 'Discord stores Krisp in its encrypted cloud-synced account store, so set Noise Suppression to None manually whenever a GPU vendor mic driver (NVIDIA Broadcast / AMD Noise Suppression) is active.'
   },
   {
     id: 'echo-cancellation',
@@ -175,12 +182,16 @@ function isIntegratedGpuName(name) {
 }
 
 /**
- * Pure GPU/VRAM-aware hardware acceleration recommendation for any GPU vendor.
+ * Pure GPU/VRAM-aware hardware acceleration & hardware video encoder recommendation.
  */
 function recommendDiscordHwAccel(gpuInfo) {
   if (!gpuInfo || typeof gpuInfo !== 'object' || !gpuInfo.name) {
     return {
       recommendedValue: null,
+      openH264RecommendedValue: null,
+      encoder: '',
+      encoderLabel: 'Unknown Encoder',
+      supportsAv1: false,
       tone: 'info',
       label: 'Check Manually',
       reason: 'Could not read GPU details on this rig. Keep Hardware Acceleration On unless Discord video/UI stutters while gaming.'
@@ -190,9 +201,42 @@ function recommendDiscordHwAccel(gpuInfo) {
   const vramMb = Number(gpuInfo.vramMb) || 0;
   const vramLabel = vramMb > 0 ? `${Math.round(vramMb / 1024)} GB VRAM` : 'shared/unknown VRAM';
 
+  const isNvidia = /\b(nvidia|geforce|rtx|gtx|quadro|titan)\b/i.test(name);
+  const isAmd = /\b(amd|radeon|rx\s*\d{3,4})\b/i.test(name);
+  const isIntelArc = /\bintel.*arc\s*[ab]\d{3}/i.test(name);
+  const isIntel = isIntelArc || /\bintel\b/i.test(name);
+
+  let encoder = '';
+  let encoderLabel = 'Software Encode';
+  if (isNvidia) {
+    encoder = 'NVENC';
+    encoderLabel = 'NVIDIA NVENC';
+  } else if (isAmd && /\brx\s*[56789]\d{3}/i.test(name)) {
+    encoder = 'AMF';
+    encoderLabel = 'AMD AMF';
+  } else if (isIntel) {
+    encoder = 'QuickSync';
+    encoderLabel = isIntelArc ? 'Intel Arc QuickSync' : 'Intel QuickSync';
+  }
+
+  const supportsAv1 =
+    /\brtx\s*(4\d{3}|5\d{3})\b/i.test(name) ||
+    /\brx\s*(7\d{3}|8\d{3}|9\d{3})\b/i.test(name) ||
+    isIntelArc;
+
+  const hasDiscreteEncode = Boolean(
+    (isNvidia && !/\bgt\s*1030\b/i.test(name) && vramMb !== 2048) ||
+    (isAmd && /\brx\s*[56789]\d{3}/i.test(name)) ||
+    isIntelArc
+  );
+
   if (isIntegratedGpuName(name)) {
     return {
       recommendedValue: false,
+      openH264RecommendedValue: encoder ? false : null,
+      encoder,
+      encoderLabel,
+      supportsAv1,
       tone: 'attention',
       label: 'Recommend Off (Integrated GPU)',
       reason: `${name} shares system memory with games and desktop apps. Turning Hardware Acceleration Off often prevents UI/stream stutters.`
@@ -201,21 +245,34 @@ function recommendDiscordHwAccel(gpuInfo) {
   if (vramMb > 0 && vramMb <= 2048) {
     return {
       recommendedValue: false,
+      openH264RecommendedValue: null,
+      encoder,
+      encoderLabel,
+      supportsAv1,
       tone: 'attention',
       label: 'Recommend Off (Low VRAM)',
-      reason: `${name} (${vramLabel}) has limited dedicated video memory. Keeping Discord on CPU rendering leaves more VRAM for games.`
+      reason: `${name} (${vramLabel}) has limited dedicated video memory. Keeping Discord on lightweight rendering leaves more VRAM for games.`
     };
   }
   if (vramMb >= 4096 || /\b(rtx|gtx\s*(?:16|10|9)\d{2}|rx\s*[56789]\d{3}|arc\s+[ab]\d{3})\b/i.test(name)) {
+    const encSuffix = supportsAv1 ? `${encoderLabel} + AV1` : encoderLabel;
     return {
       recommendedValue: true,
+      openH264RecommendedValue: hasDiscreteEncode ? false : null,
+      encoder,
+      encoderLabel,
+      supportsAv1,
       tone: 'optimal',
-      label: 'Recommend On (Discrete GPU)',
-      reason: `${name} (${vramLabel}) handles Discord UI and stream decode easily, keeping CPU overhead low.`
+      label: `Recommend On (${encSuffix})`,
+      reason: `${name} (${vramLabel}) supports ${encSuffix} hardware video encode — turn Software OpenH264 Off to keep streams and UI on your GPU.`
     };
   }
   return {
     recommendedValue: null,
+    openH264RecommendedValue: null,
+    encoder,
+    encoderLabel,
+    supportsAv1,
     tone: 'info',
     label: 'Neutral (Test Either)',
     reason: `${name} (${vramLabel}) — keep Hardware Acceleration On for smooth scrolling, or turn Off if you see frame dips during streams.`
@@ -429,6 +486,10 @@ async function scanDiscordInstalls(deps = {}) {
       const origValue = entry?.originalState && Object.prototype.hasOwnProperty.call(entry.originalState, 'value')
         ? entry.originalState.value
         : null;
+      let recommendedValue = null;
+      if (def.key === 'hardware_accel') recommendedValue = hwRecommendation.recommendedValue;
+      else if (def.key === 'openh264_enabled') recommendedValue = hwRecommendation.openH264RecommendedValue;
+      else if (def.key === 'startup') recommendedValue = false;
       return {
         key: def.key,
         jsonField: def.jsonField,
@@ -436,7 +497,7 @@ async function scanDiscordInstalls(deps = {}) {
         description: def.description,
         value: currentValue,
         isDefault: !hasExplicit,
-        recommendedValue: def.key === 'hardware_accel' ? hwRecommendation.recommendedValue : (def.key === 'startup' ? false : null),
+        recommendedValue,
         ledger: {
           id: ledgerId,
           hasBaseline: Boolean(entry),
@@ -466,11 +527,40 @@ async function scanDiscordInstalls(deps = {}) {
     });
   }
 
+  let krispGuard = { active: false, driverName: '', message: '', editable: false };
+  try {
+    const voiceAudio = require('./voice-audio-optimizer');
+    const companions = deps.audioCompanions || voiceAudio.detectInstalledAudioCompanions(env, fsMod);
+    if (companions.nvidiaBroadcast) {
+      krispGuard = {
+        active: true,
+        driverName: 'NVIDIA Broadcast',
+        editable: false,
+        message: 'NVIDIA Broadcast detected on this rig. Discord stores Krisp in its encrypted cloud-synced store — set Discord → Voice & Video → Noise Suppression to None so filters never double-process voice or waste CPU.'
+      };
+    } else if (companions.amdNoiseSuppression) {
+      krispGuard = {
+        active: true,
+        driverName: 'AMD Noise Suppression',
+        editable: false,
+        message: 'AMD Software detected on this rig. If AMD Noise Suppression is turned on in Adrenalin, set Discord → Voice & Video → Noise Suppression to None to prevent double suppression.'
+      };
+    } else if (companions.intelAiAudio) {
+      krispGuard = {
+        active: true,
+        driverName: 'Intel GPU Audio Driver',
+        editable: false,
+        message: 'Intel GPU audio driver detected. Keep only one noise suppressor active by setting Discord Krisp to None if vendor suppression is enabled.'
+      };
+    }
+  } catch {}
+
   return {
     ok: true,
     scannedAt: new Date().toISOString(),
     gpu: gpuInfo || null,
     hwRecommendation,
+    krispGuard,
     channels,
     leftoverChannels,
     checklist: DISCORD_VOICE_VIDEO_CHECKLIST,

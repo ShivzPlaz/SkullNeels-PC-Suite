@@ -1696,7 +1696,7 @@ const CHANNEL_VALIDATORS = {
     if (!isPlainObject(payload)) return fail('discord:setSetting payload must be a plain object.');
     const chRes = validateString(payload.channel, { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
     if (!chRes.valid) return chRes;
-    const keyRes = validateString(payload.settingKey, { maxLength: 32, pattern: /^(hardware_accel|minimize_to_tray|startup)$/, label: 'settingKey' });
+    const keyRes = validateString(payload.settingKey, { maxLength: 32, pattern: /^(hardware_accel|openh264_enabled|minimize_to_tray|startup)$/, label: 'settingKey' });
     if (!keyRes.valid) return keyRes;
     return ok([{ channel: chRes.value.toLowerCase(), settingKey: keyRes.value, value: Boolean(payload.value) }]);
   },
@@ -1705,7 +1705,7 @@ const CHANNEL_VALIDATORS = {
     if (!isPlainObject(payload)) return fail('discord:revertSetting payload must be a plain object.');
     const chRes = validateString(payload.channel, { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
     if (!chRes.valid) return chRes;
-    const keyRes = validateString(payload.settingKey, { maxLength: 32, pattern: /^(hardware_accel|minimize_to_tray|startup)$/, label: 'settingKey' });
+    const keyRes = validateString(payload.settingKey, { maxLength: 32, pattern: /^(hardware_accel|openh264_enabled|minimize_to_tray|startup)$/, label: 'settingKey' });
     if (!keyRes.valid) return keyRes;
     return ok([{ channel: chRes.value.toLowerCase(), settingKey: keyRes.value }]);
   },

@@ -536,8 +536,8 @@ export function createWebElectronAPI() {
   };
 
   const drives = [
-    { root: 'C:\\', label: 'System NVMe', totalBytes: 2000e9, usedBytes: 860e9, freeBytes: 1140e9, usedPercent: 43, totalFormatted: '1.86 TB', freeFormatted: '1.06 TB', usedFormatted: '800.9 GB', mediaType: 'NVMe' },
-    { root: 'D:\\', label: 'Games NVMe', totalBytes: 2000e9, usedBytes: 1240e9, freeBytes: 760e9, usedPercent: 62, totalFormatted: '1.86 TB', freeFormatted: '707.8 GB', usedFormatted: '1.15 TB', mediaType: 'NVMe' }
+    { root: 'C:\\', label: 'System NVMe', totalBytes: 2000e9, usedBytes: 860e9, freeBytes: 1140e9, usedPercent: 43, totalFormatted: '1.82 TB', freeFormatted: '1.04 TB', usedFormatted: '800.94 GB', mediaType: 'NVMe' },
+    { root: 'D:\\', label: 'Games NVMe', totalBytes: 2000e9, usedBytes: 1240e9, freeBytes: 760e9, usedPercent: 62, totalFormatted: '1.82 TB', freeFormatted: '707.81 GB', usedFormatted: '1.13 TB', mediaType: 'NVMe' }
   ];
 
   const adapters = [
@@ -3290,6 +3290,14 @@ export function createWebElectronAPI() {
                   ledger: { id: 'discord_setting:stable:hardware_accel', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
                 },
                 {
+                  key: 'openh264_enabled',
+                  label: 'Software OpenH264 Codec (CPU)',
+                  description: 'Turn off on discrete GPUs with NVENC/AMF/QuickSync so Discord uses GPU hardware encode instead of CPU.',
+                  value: true,
+                  recommendedValue: false,
+                  ledger: { id: 'discord_setting:stable:openh264_enabled', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
+                },
+                {
                   key: 'minimize_to_tray',
                   label: 'Minimize to System Tray on Close',
                   description: 'Keeps Discord running quietly in the background when you click the X button.',
@@ -3326,6 +3334,14 @@ export function createWebElectronAPI() {
                   ledger: { id: 'discord_setting:ptb:hardware_accel', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
                 },
                 {
+                  key: 'openh264_enabled',
+                  label: 'Software OpenH264 Codec (CPU)',
+                  description: 'Turn off on discrete GPUs with NVENC/AMF/QuickSync so Discord uses GPU hardware encode instead of CPU.',
+                  value: false,
+                  recommendedValue: false,
+                  ledger: { id: 'discord_setting:ptb:openh264_enabled', hasBaseline: true, status: 'modified', canRevert: true, originalValue: true }
+                },
+                {
                   key: 'minimize_to_tray',
                   label: 'Minimize to System Tray on Close',
                   description: 'Keeps Discord running quietly in the background when you click the X button.',
@@ -3351,9 +3367,19 @@ export function createWebElectronAPI() {
         ok: true,
         hwRecommendation: {
           recommendedValue: true,
+          openH264RecommendedValue: false,
+          encoder: 'NVENC',
+          encoderLabel: 'NVIDIA NVENC',
+          supportsAv1: true,
           tone: 'optimal',
-          label: 'Keep On',
-          reason: 'Detected NVIDIA GeForce RTX 4080 (16 GB VRAM) — discrete GPU handles Discord UI & video smoothly.'
+          label: 'Recommend On (NVIDIA NVENC + AV1)',
+          reason: 'NVIDIA GeForce RTX 4080 (16 GB VRAM) supports NVIDIA NVENC + AV1 hardware video encode — turn Software OpenH264 Off to keep streams and UI on your GPU.'
+        },
+        krispGuard: {
+          active: true,
+          driverName: 'NVIDIA Broadcast',
+          editable: false,
+          message: 'NVIDIA Broadcast detected on this rig. Discord stores Krisp in its encrypted cloud-synced store — set Discord → Voice & Video → Noise Suppression to None so filters never double-process voice or waste CPU.'
         },
         channels: st.channels.map((ch) => ({
           ...ch,
@@ -3365,9 +3391,9 @@ export function createWebElectronAPI() {
           {
             id: 'krisp-noise-suppression',
             category: 'Voice',
-            title: 'Noise Suppression (Krisp vs Standard vs Universal Studio)',
+            title: 'Krisp Double-Suppression Check (Account-Synced)',
             where: 'User Settings → Voice & Video → Noise Suppression',
-            recommendation: 'Use Krisp on modern CPUs, or switch to None when running your own external mic chain so filters never double-process voice.'
+            recommendation: 'Discord stores Krisp in its encrypted cloud-synced account store, so set Noise Suppression to None manually whenever a GPU vendor mic driver (NVIDIA Broadcast / AMD Noise Suppression) is active.'
           },
           {
             id: 'echo-cancellation',
@@ -3547,8 +3573,8 @@ export function createWebElectronAPI() {
           {
             id: 'double-suppression',
             symptom: 'Words cut off or underwater sound',
-            cause: 'Two noise suppressors stacked (e.g., Discord Krisp + Sonar / Equalizer APO / Broadcast).',
-            fix: 'Run only one noise suppressor at a time. Set Discord Noise Suppression to None when using an external mic filter.'
+            cause: 'Two noise suppressors stacked (e.g., Discord Krisp + NVIDIA Broadcast or AMD Noise Suppression).',
+            fix: 'Run only one GPU noise suppressor at a time. Set Discord Noise Suppression to None when a GPU vendor mic driver is active.'
           },
           {
             id: 'too-quiet-hiss',
@@ -3567,60 +3593,26 @@ export function createWebElectronAPI() {
           gpuName: 'NVIDIA GeForce RTX 4080',
           hasTensorCoreGpu: true,
           hasAmdRx: false,
+          hasIntelGpu: false,
+          hasVendorDriver: true,
           options: [
             {
-              id: 'inapp_rnnoise_studio',
-              title: 'In-App CPU Noise Suppression Studio',
-              tier: 'universal',
-              worksOn: 'All rigs (RTX, GTX, AMD, Intel, CPU-only)',
-              installed: true,
-              officialUrl: '',
-              summary: 'Real-time local microphone DSP (high-pass rumble filter, voice clarity EQ, adaptive soft gate, limiter, waveform/spectrum view, A/B live monitor & 5s sample test). Zero uploads, zero drivers.'
-            },
-            {
-              id: 'discord_krisp',
-              title: 'Discord Built-In Krisp Suppression',
-              tier: 'universal',
-              worksOn: 'All rigs (CPU-based inside Discord)',
-              installed: true,
-              officialUrl: 'https://support.discord.com/hc/en-us/articles/360040843952-Krisp-FAQ',
-              summary: 'Free built-in AI voice isolation under Discord → Voice & Video → Noise Suppression. Best zero-install baseline for any GPU.'
-            },
-            {
               id: 'nvidia_broadcast',
-              title: 'NVIDIA Broadcast',
+              title: 'NVIDIA Broadcast (CUDA / Tensor Cores)',
               tier: 'vendor',
               worksOn: 'NVIDIA GeForce RTX GPUs',
-              installed: false,
-              officialUrl: 'https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-app/',
-              summary: 'Optional vendor tool for RTX rigs if you want studio room-echo removal beyond CPU suppression.'
-            },
-            {
-              id: 'vb_cable_bridge',
-              title: 'VB-CABLE Virtual Mic Bridge (for Discord Input)',
-              tier: 'universal',
-              worksOn: 'All rigs (signed Windows driver, free)',
-              installed: false,
-              officialUrl: 'https://vb-audio.com/Cable/',
-              summary: 'Optional free signed virtual cable so Discord can select your customized Voice Input Studio mic directly while keeping this suite 100% driver-free and anti-cheat safe.'
-            },
-            {
-              id: 'equalizer_apo_rnnoise',
-              title: 'Equalizer APO + RNNoise VST',
-              tier: 'universal',
-              worksOn: 'All rigs (low-CPU open-source)',
-              installed: false,
-              officialUrl: 'https://sourceforge.net/projects/equalizerapo/',
-              summary: 'Open-source low-CPU option if you want system-wide RNNoise across every app (not just Discord).'
-            },
-            {
-              id: 'steelseries_sonar',
-              title: 'SteelSeries GG Sonar (ClearCast AI)',
-              tier: 'universal',
-              worksOn: 'All rigs (any headset/mic)',
               installed: true,
-              officialUrl: 'https://steelseries.com/gg/sonar',
-              summary: 'SteelSeries GG detected — ClearCast AI works on any microphone and any GPU.'
+              officialUrl: '',
+              summary: 'Detected locally — dedicated Tensor Core mic noise suppression ready. Select Microphone (NVIDIA Broadcast) in Voice Input Studio and turn Discord Krisp Off.'
+            },
+            {
+              id: 'local_virtual_bridge',
+              title: 'Local Virtual Audio Bridge',
+              tier: 'routing',
+              worksOn: 'Already-installed Windows virtual audio endpoints',
+              installed: false,
+              officialUrl: '',
+              summary: 'No local virtual audio bridge endpoint detected on this PC. You can route your GPU vendor microphone directly inside Discord without installing extra apps.'
             }
           ]
         }

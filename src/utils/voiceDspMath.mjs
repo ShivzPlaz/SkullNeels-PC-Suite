@@ -8,8 +8,8 @@ export const CUSTOM_PRESETS_STORAGE_KEY = 'sn_voice_studio_custom_presets_v1';
 const CUSTOM_PRESET_ID_RE = /^custom:[a-z0-9_-]{1,32}$/i;
 const MAX_CUSTOM_PRESETS = 12;
 
-export const VIRTUAL_CABLE_RE = /\b(cable input|vb-audio|vb cable|voicemeeter|virtual audio|aux input|sonar - microphone|hi-fi cable)\b/i;
-export const GPU_MIC_RE = /\b(nvidia broadcast|rtx voice|amd noise suppression|amd streaming audio)\b/i;
+export const VIRTUAL_CABLE_RE = /\b(cable input|vb-audio|vb cable|voicemeeter|virtual audio|aux input|hi-fi cable)\b/i;
+export const GPU_MIC_RE = /\b(nvidia broadcast|rtx voice|amd noise suppression|amd streaming audio|intel.*(?:audio|smart sound|openvino))\b/i;
 
 export const VOICE_PRESETS = Object.freeze([
   {
@@ -28,7 +28,7 @@ export const VOICE_PRESETS = Object.freeze([
   {
     id: 'balanced',
     label: 'Balanced',
-    desc: 'Daily Discord clarity with minimal CPU',
+    desc: 'Daily Discord clarity & tone balance',
     rnnoiseStrength: 0.85,
     inputGainDb: 1.5,
     hpHz: 85,
@@ -73,15 +73,15 @@ export const RING_BUFFER_PROFILES = Object.freeze([
 ]);
 
 const VALID_PRESETS = new Set(VOICE_PRESETS.map((p) => p.id));
-const VALID_ENGINE_PREFS = new Set(['auto', 'gpu_only', 'cpu_rnnoise']);
+const VALID_ENGINE_PREFS = new Set(['auto', 'gpu_only']);
 const VALID_LATENCY_PROFILES = new Set(RING_BUFFER_PROFILES.map((p) => p.id));
 
 export const DEFAULT_VOICE_PREFS = Object.freeze({
   presetId: 'balanced',
-  enginePref: 'auto', // 'auto' (GPU First -> CPU fallback) | 'gpu_only' | 'cpu_rnnoise'
+  enginePref: 'auto', // 'auto' (GPU Vendor Drivers) | 'gpu_only'
   latencyProfile: 'balanced', // 'ultra_low' (10ms) | 'balanced' (20ms) | 'safe_burst' (30ms)
   proMode: false,
-  rnnoiseOn: true,
+  rnnoiseOn: false,
   rnnoiseStrength: 0.85,
   toneGuardOn: true,
   tonePreserve: 0.7,
@@ -98,11 +98,12 @@ export const DEFAULT_VOICE_PREFS = Object.freeze({
   deEsserDb: -4,
   noiseGateOn: true,
   gateThresholdDb: -48,
-  webrtcNs: false, // Off by default so RNNoise / GPU never double-suppress
-  echoCancel: false,
+  webrtcNs: false, // Off by default so GPU driver / WebGPU never double-suppresses
+  echoCancel: true, // Auto output voice-leak protection when OS loopback ref is unavailable
   autoGain: false,
   selectedDeviceId: '',
   selectedDeviceLabel: '',
+  manualMicOverride: false,
   selectedOutputId: '',
   bridgeAutoOn: false,
   autoStartBridge: false,
@@ -133,7 +134,7 @@ export function sanitizeVoicePrefs(raw) {
     enginePref: VALID_ENGINE_PREFS.has(raw.enginePref) ? raw.enginePref : 'auto',
     latencyProfile: VALID_LATENCY_PROFILES.has(raw.latencyProfile) ? raw.latencyProfile : 'balanced',
     proMode: typeof raw.proMode === 'boolean' ? raw.proMode : false,
-    rnnoiseOn: typeof raw.rnnoiseOn === 'boolean' ? raw.rnnoiseOn : true,
+    rnnoiseOn: false,
     rnnoiseStrength: clampFloat(raw.rnnoiseStrength, 0, 1, DEFAULT_VOICE_PREFS.rnnoiseStrength),
     toneGuardOn: typeof raw.toneGuardOn === 'boolean' ? raw.toneGuardOn : true,
     tonePreserve: clampFloat(raw.tonePreserve, 0, 1, DEFAULT_VOICE_PREFS.tonePreserve),
@@ -151,10 +152,11 @@ export function sanitizeVoicePrefs(raw) {
     noiseGateOn: typeof raw.noiseGateOn === 'boolean' ? raw.noiseGateOn : true,
     gateThresholdDb: clampInt(raw.gateThresholdDb, -75, -18, DEFAULT_VOICE_PREFS.gateThresholdDb),
     webrtcNs: typeof raw.webrtcNs === 'boolean' ? raw.webrtcNs : false,
-    echoCancel: typeof raw.echoCancel === 'boolean' ? raw.echoCancel : false,
+    echoCancel: typeof raw.echoCancel === 'boolean' ? raw.echoCancel : true,
     autoGain: typeof raw.autoGain === 'boolean' ? raw.autoGain : false,
     selectedDeviceId: typeof raw.selectedDeviceId === 'string' ? raw.selectedDeviceId : '',
     selectedDeviceLabel: typeof raw.selectedDeviceLabel === 'string' ? raw.selectedDeviceLabel.slice(0, 120) : '',
+    manualMicOverride: typeof raw.manualMicOverride === 'boolean' ? raw.manualMicOverride : false,
     selectedOutputId: typeof raw.selectedOutputId === 'string' ? raw.selectedOutputId : '',
     bridgeAutoOn: typeof raw.bridgeAutoOn === 'boolean' ? raw.bridgeAutoOn : false,
     autoStartBridge: typeof raw.autoStartBridge === 'boolean' ? raw.autoStartBridge : false,
@@ -183,19 +185,18 @@ export function rmsToDb(rms) {
 }
 
 /**
- * GPU-first processing engine resolver.
- * Priority:
- *  1. Hardware GPU offload (NVIDIA Broadcast CUDA/Tensor Cores on RTX, AMD Noise Suppression GPU Compute on RX)
- *     when available — offloads neural denoising to GPU and bypasses CPU RNNoise (0% neural CPU).
- *  2. Discrete GPU compute capability reporting (CUDA / DirectML / Vulkan via backend classification or WebGPU adapter)
- *     so users see honest hardware acceleration status while running ultra-light zero-GC CPU RNNoise WASM fallback.
- *  3. Pure CPU RNNoise WASM AudioWorklet fallback when no compatible discrete GPU is detected.
+ * GPU-vendor-driver-only processing resolver.
+ * Delegates neural denoising strictly to official installed GPU vendor drivers:
+ *  - NVIDIA Broadcast (CUDA / Tensor Cores on RTX)
+ *  - AMD Noise Suppression (Adrenalin GPU Compute on RX)
+ *  - Intel GPU / OpenVINO audio driver (when detected)
+ * Zero CPU neural fallback badges and zero fake GPU claims when no vendor mic driver is present.
  */
 export function resolveProcessingEngine({
-  enginePref = 'auto',
   gpuName = '',
   hasTensorCoreGpu = false,
   hasAmdRx = false,
+  hasIntelGpu = false,
   gpuHardware = null,
   webGpuAdapter = null,
   installedOptions = [],
@@ -204,102 +205,106 @@ export function resolveProcessingEngine({
 } = {}) {
   const hasNvidiaInstalled = installedOptions.some((o) => o.id === 'nvidia_broadcast' && o.installed);
   const hasAmdInstalled = installedOptions.some((o) => o.id === 'amd_noise_suppression' && o.installed);
+  const hasIntelInstalled = installedOptions.some((o) => o.id === 'intel_ai_audio' && o.installed);
   const selectedMic = inputDevices.find((d) => d.deviceId === selectedDeviceId);
   const selectedIsGpuMic = Boolean(selectedMic && isGpuMicLabel(selectedMic.label));
   const anyGpuMic = inputDevices.find((d) => isGpuMicLabel(d.label));
 
+  const isIntel = Boolean(hasIntelGpu || hasIntelInstalled || gpuHardware?.vendor === 'intel' || /\bintel\b/i.test(gpuName));
   const isDiscreteGpu = Boolean(
     gpuHardware?.isDiscreteGpu ||
     hasTensorCoreGpu ||
     hasAmdRx ||
     (webGpuAdapter?.available && !webGpuAdapter.isFallback)
   );
-  const gpuAvailable = hasNvidiaInstalled || hasAmdInstalled || Boolean(anyGpuMic);
-  const vendorLabel = hasNvidiaInstalled || /nvidia broadcast|rtx voice/i.test(anyGpuMic?.label || '')
+  const gpuAvailable = hasNvidiaInstalled || hasAmdInstalled || hasIntelInstalled || Boolean(anyGpuMic);
+
+  const isNvidiaVendor = hasNvidiaInstalled || /nvidia broadcast|rtx voice/i.test(anyGpuMic?.label || '');
+  const isAmdVendor = !isNvidiaVendor && (hasAmdInstalled || /amd noise|amd streaming/i.test(anyGpuMic?.label || ''));
+  const isIntelVendor = !isNvidiaVendor && !isAmdVendor && (hasIntelInstalled || /intel.*(?:audio|smart sound|openvino)/i.test(anyGpuMic?.label || ''));
+
+  const vendorLabel = isNvidiaVendor
     ? 'NVIDIA Broadcast (CUDA / Tensor Cores)'
-    : hasAmdInstalled || /amd noise|amd streaming/i.test(anyGpuMic?.label || '')
+    : isAmdVendor
       ? 'AMD Noise Suppression (GPU Compute)'
-      : '';
-  const detectedBackend = hasNvidiaInstalled || hasTensorCoreGpu
+      : isIntelVendor
+        ? 'Intel GPU / OpenVINO Audio'
+        : '';
+
+  const shortActiveLabel = isNvidiaVendor
+    ? 'NVIDIA Tensor Active'
+    : isAmdVendor
+      ? 'AMD GPU Active'
+      : isIntelVendor
+        ? 'Intel GPU Active'
+        : 'GPU Mic Ready';
+
+  const detectedBackend = isNvidiaVendor || hasTensorCoreGpu
     ? 'cuda_tensor'
-    : hasAmdInstalled || hasAmdRx
+    : isAmdVendor || hasAmdRx
       ? 'amd_compute'
-      : isDiscreteGpu
-        ? 'directml_vulkan'
-        : 'cpu_wasm';
+      : isIntelVendor || isIntel
+        ? 'intel_gpu'
+        : isDiscreteGpu
+          ? 'directml_vulkan'
+          : 'none';
 
-  if (enginePref === 'cpu_rnnoise') {
-    return {
-      mode: 'cpu_rnnoise',
-      useCpuRnnoise: true,
-      gpuAvailable,
-      gpuOffloadActive: false,
-      isDiscreteGpu,
-      computeBackend: 'cpu_wasm',
-      backendLabel: 'CPU RNNoise WASM (Manual)',
-      label: 'CPU RNNoise WASM (Manual)',
-      shortLabel: 'CPU RNNoise',
-      reason: 'Manually locked to off-thread CPU RNNoise AudioWorklet with zero-GC bitmask ring buffers.',
-      suggestedDeviceId: ''
-    };
-  }
-
-  if ((enginePref === 'auto' || enginePref === 'gpu_only') && gpuAvailable) {
+  if (gpuAvailable) {
     return {
       mode: 'gpu_hardware',
       useCpuRnnoise: false,
       gpuAvailable: true,
       gpuOffloadActive: true,
-      isDiscreteGpu: true,
+      isDiscreteGpu: isDiscreteGpu || isNvidiaVendor || isAmdVendor,
       computeBackend: detectedBackend,
       backendLabel: vendorLabel,
-      label: `GPU Priority: ${vendorLabel}`,
-      shortLabel: 'GPU Active',
+      label: `GPU Driver Active: ${vendorLabel}`,
+      shortLabel: selectedIsGpuMic ? shortActiveLabel : 'GPU Mic Ready',
       reason: selectedIsGpuMic
-        ? `Running ${vendorLabel} — CPU RNNoise bypassed (0% neural CPU, zero double-processing, zero gaming stutter).`
-        : `Detected ${vendorLabel}. Switch input mic to its virtual device to offload denoising 100% to your GPU (CPU RNNoise bypassed).`,
+        ? `Running ${vendorLabel} — neural denoising executes strictly on your GPU driver with zero app CPU neural load.`
+        : `Detected ${vendorLabel}. Switch input mic to its GPU virtual device to enable full driver-level noise suppression.`,
       suggestedDeviceId: anyGpuMic?.deviceId || ''
     };
   }
 
   if (isDiscreteGpu) {
     const hwLabel = hasTensorCoreGpu
-      ? 'RTX CUDA / Tensor Cores detected'
+      ? 'NVIDIA RTX GPU Detected'
       : hasAmdRx
-        ? 'AMD RX GPU Compute detected'
+        ? 'AMD RX GPU Detected'
         : webGpuAdapter?.label
-          ? `WebGPU Discrete (${webGpuAdapter.label})`
-          : `${gpuName || 'Discrete GPU'} (DirectML / Vulkan)`;
+          ? `Discrete GPU (${webGpuAdapter.label})`
+          : `${gpuName || 'Discrete GPU'}`;
     return {
-      mode: 'cpu_rnnoise_fallback',
-      useCpuRnnoise: true,
+      mode: 'gpu_driver_ready',
+      useCpuRnnoise: false,
       gpuAvailable: false,
       gpuOffloadActive: false,
       isDiscreteGpu: true,
       computeBackend: detectedBackend,
       backendLabel: hwLabel,
-      label: 'Discrete GPU Ready · CPU RNNoise Active',
-      shortLabel: enginePref === 'gpu_only' ? 'GPU Pending' : 'CPU Fallback',
+      label: `${hwLabel} · No GPU Mic Driver`,
+      shortLabel: 'GPU Driver Ready',
       reason: hasTensorCoreGpu
-        ? 'RTX discrete GPU detected (CUDA/Tensor ready). Install NVIDIA Broadcast for 0% CPU offload; running zero-GC CPU RNNoise AudioWorklet until enabled.'
+        ? 'RTX hardware detected. Install or start NVIDIA Broadcast to enable Tensor Core denoising. Voice shaping (Gain, EQ, Leveler, Limiter) remains active with zero CPU neural denoiser.'
         : hasAmdRx
-          ? 'AMD RX discrete GPU detected (GPU Compute/DirectML ready). Enable AMD Noise Suppression in Adrenalin for 0% CPU offload; running zero-GC CPU RNNoise now.'
-          : `${hwLabel} detected — native browser audio graphs cannot bind raw CUDA/DirectML kernels without a driver. Running ultra-light off-thread CPU RNNoise fallback.`,
+          ? 'AMD Radeon RX hardware detected. Enable AMD Noise Suppression inside Adrenalin to activate GPU denoising. Voice shaping remains active cleanly.'
+          : `${hwLabel} detected without an installed vendor GPU mic driver. Lightweight voice shaping stays active cleanly without CPU neural suppression.`,
       suggestedDeviceId: ''
     };
   }
 
   return {
-    mode: 'cpu_rnnoise_fallback',
-    useCpuRnnoise: true,
+    mode: 'no_gpu_mic_driver',
+    useCpuRnnoise: false,
     gpuAvailable: false,
     gpuOffloadActive: false,
     isDiscreteGpu: false,
-    computeBackend: 'cpu_wasm',
-    backendLabel: 'CPU RNNoise WASM (AudioWorklet)',
-    label: 'CPU RNNoise WASM (No Discrete GPU)',
-    shortLabel: 'CPU Fallback',
-    reason: 'No compatible discrete GPU suppressor detected — running optimized off-thread CPU RNNoise WASM with power-of-2 ring buffers (~1% single core).',
+    computeBackend: isIntel ? 'intel_gpu' : 'none',
+    backendLabel: isIntel ? 'Intel GPU (No Mic Driver)' : 'No GPU Mic Driver',
+    label: 'No GPU Mic Driver Detected',
+    shortLabel: 'No GPU Mic Driver',
+    reason: 'No official NVIDIA, AMD, or Intel GPU noise-suppression mic driver detected on this PC. Lightweight studio shaping (Gain, Auto-Leveler, EQ, Limiter) stays available with zero CPU neural suppression.',
     suggestedDeviceId: ''
   };
 }

@@ -3,13 +3,14 @@ import { useVoiceStudio } from '../../context/VoiceStudioContext';
 import { useTheme } from '../../context/ThemeContext';
 
 export default function VoiceStudioFloatingPill({ activeTab, onOpenStudio }) {
-  const { isActive, muted, bypassAll, reconnectState, toggleMute, toggleBypassAll, stopSession, engine, bridgeStatus } = useVoiceStudio();
+  const { isActive, muted, bypassAll, reconnectState, toggleMute, toggleBypassAll, stopSession, autoVoiceRoute, bridgeStatus } = useVoiceStudio();
   const { theme } = useTheme();
   const isLight = Boolean(theme?.isLight);
 
   if ((!isActive && reconnectState === 'idle') || activeTab === 'discord_audio') return null;
 
   const isWaiting = reconnectState !== 'idle';
+  const badgeLabel = bypassAll ? 'RAW' : autoVoiceRoute?.gpuComputeActive ? 'GPU' : 'AUTO';
 
   return (
     <div
@@ -34,17 +35,19 @@ export default function VoiceStudioFloatingPill({ activeTab, onOpenStudio }) {
         title="Return to Voice Input Studio"
       >
         <Radio className="w-3.5 h-3.5 text-[var(--th-accent)]" aria-hidden="true" />
-        <span>{isWaiting ? 'Mic Reconnecting' : bypassAll ? 'Bypassed' : 'Voice Live'}</span>
+        <span>{isWaiting ? 'Mic Reconnecting' : bypassAll ? 'Raw Mic' : 'Voice Live'}</span>
         <span
           className={`px-1.5 py-0.5 rounded text-[10px] font-mono uppercase ${
-            engine.gpuOffloadActive
+            autoVoiceRoute?.gpuComputeActive && !bypassAll
               ? 'bg-emerald-500/20 text-emerald-300'
-              : isLight
-                ? 'bg-slate-200 text-slate-700'
-                : 'bg-white/10 text-slate-300'
+              : bypassAll
+                ? 'bg-amber-500/20 text-amber-300'
+                : isLight
+                  ? 'bg-slate-200 text-slate-700'
+                  : 'bg-white/10 text-slate-300'
           }`}
         >
-          {engine.gpuOffloadActive ? 'GPU' : 'CPU'}
+          {badgeLabel}
         </span>
       </button>
 

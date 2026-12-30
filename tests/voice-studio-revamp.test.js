@@ -11,12 +11,11 @@ async function loadDspMath() {
   return import(pathToFileURL(modPath).href);
 }
 
-test('resolveProcessingEngine prioritizes GPU hardware offload and falls back cleanly to CPU RNNoise', async () => {
+test('resolveProcessingEngine strictly reports official GPU vendor drivers with zero CPU fallback', async () => {
   const { resolveProcessingEngine } = await loadDspMath();
 
-  // RTX with NVIDIA Broadcast installed -> GPU offload active, CPU RNNoise bypassed
+  // RTX with NVIDIA Broadcast selected -> NVIDIA Tensor Active
   const rtxReady = resolveProcessingEngine({
-    enginePref: 'auto',
     hasTensorCoreGpu: true,
     installedOptions: [{ id: 'nvidia_broadcast', installed: true }],
     inputDevices: [{ deviceId: 'nv1', label: 'Microphone (NVIDIA Broadcast)' }],
@@ -25,10 +24,10 @@ test('resolveProcessingEngine prioritizes GPU hardware offload and falls back cl
   assert.equal(rtxReady.mode, 'gpu_hardware');
   assert.equal(rtxReady.gpuOffloadActive, true);
   assert.equal(rtxReady.useCpuRnnoise, false);
+  assert.equal(rtxReady.shortLabel, 'NVIDIA Tensor Active');
 
-  // AMD RX with AMD Noise Suppression installed -> GPU offload active
+  // AMD RX with AMD Noise Suppression detected -> GPU offload active + suggested device
   const amdReady = resolveProcessingEngine({
-    enginePref: 'auto',
     hasAmdRx: true,
     installedOptions: [{ id: 'amd_noise_suppression', installed: true }],
     inputDevices: [{ deviceId: 'amd1', label: 'AMD Streaming Audio Device' }],
@@ -37,35 +36,38 @@ test('resolveProcessingEngine prioritizes GPU hardware offload and falls back cl
   assert.equal(amdReady.mode, 'gpu_hardware');
   assert.equal(amdReady.gpuOffloadActive, true);
   assert.equal(amdReady.useCpuRnnoise, false);
+  assert.equal(amdReady.shortLabel, 'GPU Mic Ready');
   assert.equal(amdReady.suggestedDeviceId, 'amd1');
 
-  // RTX without Broadcast installed -> automatic CPU RNNoise fallback
+  // Intel GPU audio driver detected -> Intel GPU Active
+  const intelActive = resolveProcessingEngine({
+    hasIntelGpu: true,
+    installedOptions: [{ id: 'intel_ai_audio', installed: true }],
+    inputDevices: [{ deviceId: 'in1', label: 'Intel OpenVINO Audio Mic' }],
+    selectedDeviceId: 'in1'
+  });
+  assert.equal(intelActive.mode, 'gpu_hardware');
+  assert.equal(intelActive.shortLabel, 'Intel GPU Active');
+  assert.equal(intelActive.useCpuRnnoise, false);
+
+  // RTX without Broadcast installed -> honest GPU Driver Ready, zero CPU fallback
   const rtxMissing = resolveProcessingEngine({
-    enginePref: 'auto',
     hasTensorCoreGpu: true,
     installedOptions: [{ id: 'nvidia_broadcast', installed: false }]
   });
-  assert.equal(rtxMissing.mode, 'cpu_rnnoise_fallback');
-  assert.equal(rtxMissing.useCpuRnnoise, true);
+  assert.equal(rtxMissing.mode, 'gpu_driver_ready');
+  assert.equal(rtxMissing.shortLabel, 'GPU Driver Ready');
+  assert.equal(rtxMissing.useCpuRnnoise, false);
   assert.equal(rtxMissing.gpuOffloadActive, false);
 
-  // Intel / integrated / unknown GPU -> lightweight CPU RNNoise fallback
-  const intel = resolveProcessingEngine({
-    enginePref: 'auto',
+  // Integrated / unknown GPU with no vendor mic driver -> honest No GPU Mic Driver
+  const none = resolveProcessingEngine({
     gpuName: 'Intel Iris Xe Graphics'
   });
-  assert.equal(intel.mode, 'cpu_rnnoise_fallback');
-  assert.equal(intel.useCpuRnnoise, true);
-
-  // Manual override to CPU RNNoise even when Broadcast is installed
-  const manualCpu = resolveProcessingEngine({
-    enginePref: 'cpu_rnnoise',
-    hasTensorCoreGpu: true,
-    installedOptions: [{ id: 'nvidia_broadcast', installed: true }]
-  });
-  assert.equal(manualCpu.mode, 'cpu_rnnoise');
-  assert.equal(manualCpu.useCpuRnnoise, true);
-  assert.equal(manualCpu.gpuOffloadActive, false);
+  assert.equal(none.mode, 'no_gpu_mic_driver');
+  assert.equal(none.shortLabel, 'No GPU Mic Driver');
+  assert.equal(none.useCpuRnnoise, false);
+  assert.equal(none.gpuOffloadActive, false);
 });
 
 test('computeTwoStepCalibration calculates valid gate threshold, gain trim, and Discord sensitivity dB', async () => {
@@ -172,19 +174,19 @@ test('classifyGpuHardware and resolveProcessingEngine detect discrete GPUs (CUDA
 
   const arc = voiceAudio.classifyGpuHardware({ name: 'Intel Arc A770 Graphics' });
   assert.equal(arc.isDiscreteGpu, true);
-  assert.equal(arc.preferredBackend, 'directml_vulkan');
+  assert.equal(arc.preferredBackend, 'intel_gpu');
 
   const igpu = voiceAudio.classifyGpuHardware({ name: 'Intel UHD Graphics 770' });
   assert.equal(igpu.isDiscreteGpu, false);
-  assert.equal(igpu.preferredBackend, 'cpu_wasm');
+  assert.equal(igpu.preferredBackend, 'intel_gpu');
 
   const webGpuDiscrete = resolveProcessingEngine({
-    enginePref: 'auto',
     webGpuAdapter: { available: true, isFallback: false, label: 'vulkan discrete' }
   });
   assert.equal(webGpuDiscrete.isDiscreteGpu, true);
   assert.equal(webGpuDiscrete.computeBackend, 'directml_vulkan');
-  assert.equal(webGpuDiscrete.useCpuRnnoise, true);
+  assert.equal(webGpuDiscrete.useCpuRnnoise, false);
+  assert.equal(webGpuDiscrete.shortLabel, 'GPU Driver Ready');
 
   assert.equal(sanitizeVoicePrefs({ latencyProfile: 'ultra_low' }).latencyProfile, 'ultra_low');
   assert.equal(sanitizeVoicePrefs({ latencyProfile: 'safe_burst' }).latencyProfile, 'safe_burst');
@@ -284,6 +286,216 @@ test('audio:setHotkeys validator and main.js dynamic globalShortcut registration
   assert.match(mainSrc, /ipcMain\.handle\('audio:setHotkeys'/);
   assert.match(mainSrc, /if \(!voiceStudioActive \|\| !voiceHotkeysEnabled \|\| isQuitting\) return \[\];/);
 });
+
+test('resolveAutoVoiceRoute enforces NVIDIA Broadcast -> AMD Noise Suppression -> WebGPU + Bridge priority', async () => {
+  const modPath = path.join(__dirname, '..', 'src', 'utils', 'webGpuVoiceEngine.mjs');
+  const {
+    resolveAutoVoiceRoute,
+    sortInputDevicesByPriority,
+    computeAutoStudioStages,
+    clampManualGainDb,
+    applyManualGainSoftKnee,
+    VOICE_DSP_WGSL,
+    VOICEMEETER_WINGET_ID,
+    VB_CABLE_OFFICIAL_URL
+  } = await import(pathToFileURL(modPath).href);
+
+  const devices = [
+    { deviceId: 'hw1', label: 'HyperX QuadCast S' },
+    { deviceId: 'amd1', label: 'AMD Streaming Audio Device' },
+    { deviceId: 'nv1', label: 'Microphone (NVIDIA Broadcast)' }
+  ];
+  const sorted = sortInputDevicesByPriority(devices);
+  assert.deepEqual(sorted.map((d) => d.deviceId), ['nv1', 'amd1', 'hw1']);
+
+  // Priority 1: NVIDIA Broadcast wins over AMD and hardware mic
+  const r1 = resolveAutoVoiceRoute({ inputDevices: devices, webGpuAvailable: true });
+  assert.equal(r1.routeId, 'nvidia_broadcast');
+  assert.equal(r1.autoPickedDeviceId, 'nv1');
+  assert.equal(r1.needsVirtualBridge, false);
+  assert.equal(r1.gpuComputeActive, true);
+
+  // Priority 2: AMD Noise Suppression wins when NVIDIA Broadcast absent
+  const r2 = resolveAutoVoiceRoute({
+    inputDevices: [devices[0], devices[1]],
+    webGpuAvailable: true
+  });
+  assert.equal(r2.routeId, 'amd_noise_suppression');
+  assert.equal(r2.autoPickedDeviceId, 'amd1');
+  assert.equal(r2.needsVirtualBridge, false);
+
+  // Priority 3a: Hardware mic + WebGPU + missing bridge -> prompts for Voicemeeter / VB-CABLE
+  const r3a = resolveAutoVoiceRoute({
+    inputDevices: [devices[0]],
+    outputDevices: [{ deviceId: 'spk1', label: 'Speakers (Realtek Audio)' }],
+    selectedDeviceId: 'hw1',
+    webGpuAvailable: true,
+    webGpuLabel: 'vulkan'
+  });
+  assert.equal(r3a.routeId, 'webgpu_needs_bridge');
+  assert.equal(r3a.needsVirtualBridge, true);
+  assert.equal(r3a.gpuComputeActive, true);
+
+  // Priority 3b: Hardware mic + WebGPU + virtual cable -> bridge ready
+  const r3b = resolveAutoVoiceRoute({
+    inputDevices: [devices[0]],
+    outputDevices: [{ deviceId: 'cab1', label: 'CABLE Input (VB-Audio Virtual Cable)' }],
+    selectedDeviceId: 'hw1',
+    webGpuAvailable: true
+  });
+  assert.equal(r3b.routeId, 'webgpu_bridge_ready');
+  assert.equal(r3b.needsVirtualBridge, false);
+  assert.match(r3b.discordInputDevice, /CABLE Output/i);
+
+  // Priority 4: No vendor mic & no hardware WebGPU -> honest WebGPU Unavailable
+  const r4 = resolveAutoVoiceRoute({
+    inputDevices: [devices[0]],
+    selectedDeviceId: 'hw1',
+    webGpuAvailable: false
+  });
+  assert.equal(r4.routeId, 'webgpu_unavailable');
+  assert.equal(r4.shortLabel, 'WebGPU Unavailable');
+  assert.equal(r4.gpuComputeActive, false);
+
+  // Auto-stages reflect active GPU & leak cancel state cleanly
+  const stages = computeAutoStudioStages({
+    isActive: true,
+    bypassAll: false,
+    route: r3b,
+    webGpuActive: true,
+    leakCancelMode: 'aec',
+    autoLevelOn: true,
+    toneGuardOn: true,
+    bridgeActive: true
+  });
+  assert.equal(stages.length, 6);
+  assert.ok(stages.every((s) => s.state === 'active'));
+
+  // Single manual Gain clamps to [-12, +18] dB and soft-knee limits <= -0.5 dBFS
+  assert.equal(clampManualGainDb(-99), -12);
+  assert.equal(clampManualGainDb(99), 18);
+  assert.ok(Math.abs(applyManualGainSoftKnee(0.8, 18)) <= 0.945);
+
+  // Real WGSL compute shader + safe catalog entry
+  assert.match(VOICE_DSP_WGSL, /@compute/);
+  assert.match(VOICE_DSP_WGSL, /softKneeLimit/);
+  assert.match(VOICE_DSP_WGSL, /leakRef/);
+  assert.equal(VOICEMEETER_WINGET_ID, 'VB-Audio.Voicemeeter');
+  assert.equal(VB_CABLE_OFFICIAL_URL, 'https://vb-audio.com/Cable/');
+
+  const catalog = require('../electron/engines/appstore-catalog.json');
+  const vmEntry = catalog.apps.find((a) => a.id === 'voicemeeter');
+  assert.ok(vmEntry, 'voicemeeter must exist in appstore-catalog.json');
+  assert.equal(vmEntry.wingetId, 'VB-Audio.Voicemeeter');
+});
+
+test('VoiceInputStudioPanel integrates VirtualBridgeInstallerCard and RawVsCleanedPlayer cleanly', () => {
+  const root = path.join(__dirname, '..');
+  const panelSrc = fs.readFileSync(path.join(root, 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'), 'utf8');
+  const bridgeCardSrc = fs.readFileSync(path.join(root, 'src', 'components', 'discord', 'VirtualBridgeInstallerCard.jsx'), 'utf8');
+  const playerSrc = fs.readFileSync(path.join(root, 'src', 'components', 'discord', 'RawVsCleanedPlayer.jsx'), 'utf8');
+
+  assert.match(panelSrc, /<RawVsCleanedPlayer\s*\/>/);
+  assert.match(panelSrc, /<VirtualBridgeInstallerCard/);
+  assert.match(bridgeCardSrc, /installVoicemeeterBridge/);
+  assert.match(bridgeCardSrc, /openVbCableUrl/);
+  assert.match(bridgeCardSrc, /VB-Audio\.Voicemeeter/);
+  assert.match(playerSrc, /recordSideBySideSample/);
+  assert.match(playerSrc, /handleInstantFlip/);
+  assert.match(playerSrc, /clearComparisonSamples/);
+});
+
+test('validateDiscordVoiceReadiness and computeGpuComputeTelemetry produce honest accurate statuses with zero fake values', async () => {
+  const modPath = path.join(__dirname, '..', 'src', 'utils', 'webGpuVoiceEngine.mjs');
+  const { validateDiscordVoiceReadiness, computeGpuComputeTelemetry } = await import(pathToFileURL(modPath).href);
+
+  // Ready state with NVIDIA Broadcast + confirmed binding + HW accel on + OpenH264 off
+  const ready = validateDiscordVoiceReadiness({
+    discordScan: {
+      channels: [{
+        id: 'stable',
+        label: 'Discord Stable',
+        running: true,
+        settings: [
+          { key: 'hardware_acceleration', currentValue: true },
+          { key: 'openh264_enabled', currentValue: false }
+        ]
+      }]
+    },
+    audioStatus: { micPrivacy: { status: 'allow' } },
+    autoVoiceRoute: {
+      routeId: 'nvidia_broadcast',
+      discordInputDevice: 'Microphone (NVIDIA Broadcast)',
+      needsVirtualBridge: false
+    },
+    inputDevices: [{ deviceId: 'nv1', label: 'Microphone (NVIDIA Broadcast)' }],
+    outputDevices: [],
+    prefs: { webrtcNs: false },
+    bridgeStatus: 'idle',
+    sampleRateWarning: null,
+    confirmedDiscordMic: 'Microphone (NVIDIA Broadcast)'
+  });
+  assert.equal(ready.overall, 'ready');
+  assert.equal(ready.passedCount, 5);
+  assert.equal(ready.isConfirmed, true);
+
+  // Unconfirmed binding with missing bridge flags needs_fix honestly
+  const needsFix = validateDiscordVoiceReadiness({
+    discordScan: { channels: [{ id: 'stable', label: 'Discord Stable', running: false, settings: [{ key: 'openh264_enabled', currentValue: true }] }] },
+    audioStatus: { micPrivacy: { status: 'deny' } },
+    autoVoiceRoute: { routeId: 'webgpu_needs_bridge', discordInputDevice: 'Voicemeeter Out', needsVirtualBridge: true },
+    inputDevices: [{ deviceId: 'hw1', label: 'USB Mic' }],
+    outputDevices: [],
+    prefs: { webrtcNs: true },
+    confirmedDiscordMic: ''
+  });
+  assert.equal(needsFix.overall, 'needs_fix');
+  assert.equal(needsFix.checks.find((c) => c.id === 'discord_input_binding').status, 'verify');
+  assert.equal(needsFix.checks.find((c) => c.id === 'discord_gpu_settings').status, 'warn');
+  assert.equal(needsFix.checks.find((c) => c.id === 'audio_hygiene').status, 'warn');
+
+  // GPU compute telemetry uses real WebGPU dispatch ms or real system GPU % (never fabricates)
+  const webGpuLive = computeGpuComputeTelemetry({
+    isActive: true,
+    bypassAll: false,
+    route: { routeId: 'webgpu_bridge_ready' },
+    webGpuActive: true,
+    shaderDispatchMs: 1.07,
+    frameBudgetMs: 10.67,
+    systemGpuUsage: 22
+  });
+  assert.equal(webGpuLive.engineLabel, 'WebGPU Shader');
+  assert.equal(webGpuLive.meterPct, 10);
+  assert.equal(webGpuLive.tone, 'emerald');
+  assert.match(webGpuLive.readout, /1\.07 ms/);
+
+  const nvDriver = computeGpuComputeTelemetry({
+    isActive: true,
+    bypassAll: false,
+    route: { routeId: 'nvidia_broadcast' },
+    webGpuActive: false,
+    systemGpuUsage: 31
+  });
+  assert.equal(nvDriver.engineLabel, 'CUDA / Tensor');
+  assert.equal(nvDriver.meterPct, 31);
+  assert.equal(nvDriver.readout, '31% GPU');
+
+  const unavail = computeGpuComputeTelemetry({
+    isActive: true,
+    bypassAll: false,
+    route: { routeId: 'webgpu_unavailable' },
+    webGpuActive: false,
+    systemGpuUsage: null
+  });
+  assert.equal(unavail.meterPct, 0);
+  assert.equal(unavail.readout, 'Unavailable');
+
+  const panelSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'), 'utf8');
+  assert.match(panelSrc, /<DiscordReadinessValidatorCard\s*\/>/);
+  assert.match(panelSrc, /role="meter"/);
+  assert.match(panelSrc, /gpuComputeTelemetry\.engineLabel/);
+});
+
 
 
 

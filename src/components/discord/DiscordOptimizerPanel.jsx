@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, Trash2, RotateCcw, ChevronDown, ChevronUp, ShieldCheck, Info, Sparkles, X } from 'lucide-react';
+import { RefreshCw, Trash2, RotateCcw, ChevronDown, ChevronUp, ShieldCheck, Info, Sparkles, X, AlertTriangle } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import SafetyTierBadge from '../SafetyTierBadge';
 import DiscordGracefulRestartModal from './DiscordGracefulRestartModal';
@@ -28,6 +28,7 @@ export default function DiscordOptimizerPanel({ onLog }) {
   const [busyKey, setBusyKey] = useState('');
   const [message, setMessage] = useState(null);
   const [showChecklist, setShowChecklist] = useState(false);
+  const [krispDismissed, setKrispDismissed] = useState(false);
 
   // Graceful close & relaunch prompt state
   const [promptAction, setPromptAction] = useState(null);
@@ -233,6 +234,7 @@ export default function DiscordOptimizerPanel({ onLog }) {
   const channels = Array.isArray(scan?.channels) ? scan.channels : [];
   const leftover = Array.isArray(scan?.leftoverChannels) ? scan.leftoverChannels : [];
   const hwRec = scan?.hwRecommendation;
+  const krispGuard = scan?.krispGuard;
 
   const promptActionLabel =
     promptAction?.type === 'cache'
@@ -271,16 +273,54 @@ export default function DiscordOptimizerPanel({ onLog }) {
           </button>
         </div>
 
-        {/* GPU-aware HW Accel Recommendation */}
+        {/* GPU-aware HW Accel & Video Encoder Recommendation */}
         {hwRec && (
           <div className={`rounded-xl border px-4 py-3 flex flex-wrap items-start gap-2.5 text-[12.5px] ${wellCls}`}>
             <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-[var(--th-accent)]" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Hardware Acceleration ({hwRec.label}):
-              </span>{' '}
-              <span style={{ color: 'var(--text-muted)' }}>{hwRec.reason}</span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  GPU Encode &amp; Hardware Accel ({hwRec.label})
+                </span>
+                {hwRec.encoder && (
+                  <span className="px-1.5 py-0.5 rounded border border-emerald-400/35 bg-emerald-500/12 text-emerald-300 font-mono text-[10.5px] font-semibold">
+                    {hwRec.encoder}
+                  </span>
+                )}
+                {hwRec.supportsAv1 && (
+                  <span className="px-1.5 py-0.5 rounded border border-cyan-400/35 bg-cyan-500/12 text-cyan-300 font-mono text-[10.5px] font-semibold">
+                    AV1 Ready
+                  </span>
+                )}
+              </div>
+              <p className="leading-snug" style={{ color: 'var(--text-muted)' }}>{hwRec.reason}</p>
             </div>
+          </div>
+        )}
+
+        {/* Honest Read-Only Krisp Double-Suppression Guard */}
+        {krispGuard?.active && !krispDismissed && (
+          <div
+            role="status"
+            className={`rounded-xl border px-4 py-3 flex items-start justify-between gap-3 text-[12px] ${
+              isLight ? 'bg-amber-50 border-amber-300 text-amber-900' : 'chrono-well bg-amber-500/10 border-amber-400/35 text-amber-200'
+            }`}
+          >
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
+                <span className="font-semibold">Krisp Double-Suppression Guard ({krispGuard.driverName}): </span>
+                <span className="opacity-90">{krispGuard.message}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setKrispDismissed(true)}
+              aria-label="Dismiss Krisp guard notice"
+              className="p-1 rounded-md shrink-0 cursor-pointer hover:bg-amber-400/20"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
         )}
       </section>

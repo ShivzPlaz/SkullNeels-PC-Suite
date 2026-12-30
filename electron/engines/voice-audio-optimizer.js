@@ -1,15 +1,14 @@
 /**
- * Universal Windows Mic & Audio Hygiene Engine (100% User-Mode, All-GPU Safe).
+ * GPU-First Windows Mic & Audio Hygiene Engine (100% User-Mode, Zero External Links).
  *
- * Works identically on NVIDIA RTX, GTX, AMD Radeon, Intel Arc/iGPU, and CPU-only rigs.
  * - Reads & safely updates Windows Communications Ducking (`UserDuckingPreference`)
  *   under HKCU (no admin required, recorded in Config Ledger for independent revert).
  * - Checks Windows microphone privacy permission status under HKCU ConsentStore (read-only).
  * - Queries active audio input device name via read-only Windows CIM (`Win32_SoundDevice`) when available.
- * - Reports vendor-agnostic noise-suppression options with official HTTPS links
- *   (detects installed companions purely via filesystem existence — zero drivers, zero hooks, zero silent installs).
+ * - Reports official installed GPU vendor audio drivers (NVIDIA, AMD, Intel) and local virtual audio
+ *   endpoints purely via filesystem/hardware detection — zero external download links, zero third-party CPU tools.
  * - Provides pure helper logic to compute Discord Input Sensitivity (dB) from a
- *   measured noise-floor RMS reading inside the in-app CPU Voice Input Studio.
+ *   measured noise-floor RMS reading inside the Voice Input Studio.
  */
 
 const fs = require('fs');
@@ -48,8 +47,8 @@ const VOICE_TROUBLESHOOTING_CHECKLIST = Object.freeze([
   {
     id: 'double-suppression',
     symptom: 'Words cut off or underwater sound',
-    cause: 'Two noise suppressors stacked (e.g., Discord Krisp + Sonar / Equalizer APO / Broadcast).',
-    fix: 'Run only one noise suppressor at a time. Set Discord Noise Suppression to None when using an external mic filter.'
+    cause: 'Two noise suppressors stacked (e.g., Discord Krisp + NVIDIA Broadcast or AMD Noise Suppression).',
+    fix: 'Run only one GPU noise suppressor at a time. Set Discord Noise Suppression to None when a GPU vendor mic driver is active.'
   },
   {
     id: 'too-quiet-hiss',
@@ -89,17 +88,23 @@ function classifyGpuHardware(gpuInfo = null) {
   else if (isAmdDiscrete) vendor = 'amd';
   else if (isIntelArc || /\bintel\b/i.test(gpuName)) vendor = 'intel';
 
-  let preferredBackend = 'cpu_wasm';
-  let backendLabel = 'CPU RNNoise WASM';
+  let preferredBackend = 'none';
+  let backendLabel = 'No GPU Mic Driver';
   if (isRtx) {
     preferredBackend = 'cuda_tensor';
-    backendLabel = 'CUDA / Tensor Cores (NVIDIA Broadcast)';
+    backendLabel = 'NVIDIA CUDA / Tensor Cores';
   } else if (isAmdRx) {
     preferredBackend = 'amd_compute';
-    backendLabel = 'AMD GPU Compute (Adrenalin / DirectML)';
+    backendLabel = 'AMD GPU Compute (Adrenalin)';
+  } else if (isIntelArc) {
+    preferredBackend = 'intel_gpu';
+    backendLabel = 'Intel Arc / OpenVINO GPU';
   } else if (isDiscreteGpu) {
     preferredBackend = 'directml_vulkan';
     backendLabel = 'DirectML / Vulkan Discrete GPU';
+  } else if (vendor === 'intel') {
+    preferredBackend = 'intel_gpu';
+    backendLabel = 'Intel GPU Driver';
   }
 
   return {
@@ -111,109 +116,89 @@ function classifyGpuHardware(gpuInfo = null) {
     isIntelArc,
     preferredBackend,
     backendLabel,
-    supportsVendorOffload: isRtx || isAmdRx
+    supportsVendorOffload: isRtx || isAmdRx || isIntelArc
   };
 }
 
 /**
- * Pure helper: classify GPU vendor & return honest universal voice-cleanup options
- * with official trusted HTTPS links.
+ * Pure helper: classify GPU vendor & return local-only GPU vendor audio driver readiness.
+ * Zero external download links and zero third-party CPU-based suppression recommendations.
  */
 function buildVoiceCompanionGuidance(gpuInfo = null, installedTools = {}) {
   const hw = classifyGpuHardware(gpuInfo);
   const gpuName = hw.gpuName;
   const isRtx = hw.isRtx;
   const isAmdRx = hw.isAmdRx;
+  const isIntel = hw.vendor === 'intel';
 
-  const options = [
-    {
-      id: 'inapp_rnnoise_studio',
-      title: 'In-App CPU Noise Suppression Studio',
-      tier: 'universal',
-      worksOn: 'All rigs (RTX, GTX, AMD, Intel, CPU-only)',
-      installed: true,
-      officialUrl: '',
-      summary: 'Real-time local microphone DSP (high-pass rumble filter, voice clarity EQ, adaptive soft gate, limiter, waveform/spectrum view, A/B live monitor & 5s sample test). Zero uploads, zero drivers.'
-    },
-    {
-      id: 'discord_krisp',
-      title: 'Discord Built-In Krisp Suppression',
-      tier: 'universal',
-      worksOn: 'All rigs (CPU-based inside Discord)',
-      installed: true,
-      officialUrl: 'https://support.discord.com/hc/en-us/articles/360040843952-Krisp-FAQ',
-      summary: 'Free built-in AI voice isolation under Discord → Voice & Video → Noise Suppression. Best zero-install baseline for any GPU.'
-    }
-  ];
+  const options = [];
 
   if (isRtx || installedTools.nvidiaBroadcast) {
     options.push({
       id: 'nvidia_broadcast',
-      title: 'NVIDIA Broadcast',
+      title: 'NVIDIA Broadcast (CUDA / Tensor Cores)',
       tier: 'vendor',
       worksOn: 'NVIDIA GeForce RTX GPUs',
       installed: Boolean(installedTools.nvidiaBroadcast),
-      officialUrl: 'https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-app/',
+      officialUrl: '',
       summary: installedTools.nvidiaBroadcast
-        ? 'Detected on this rig — ideal Tensor-core mic cleanup when RTX is available.'
-        : 'Optional vendor tool for RTX rigs if you want studio room-echo removal beyond CPU suppression.'
+        ? 'Detected locally — dedicated Tensor Core mic noise suppression ready. Select Microphone (NVIDIA Broadcast) in Voice Input Studio and turn Discord Krisp Off.'
+        : 'RTX GPU detected, but NVIDIA Broadcast is not currently installed on this PC. Voice Studio will stay strictly lightweight without claiming GPU denoising.'
     });
   }
 
   if (isAmdRx || installedTools.amdNoiseSuppression) {
     options.push({
       id: 'amd_noise_suppression',
-      title: 'AMD Noise Suppression',
+      title: 'AMD Noise Suppression (Adrenalin GPU Compute)',
       tier: 'vendor',
-      worksOn: 'AMD Radeon RX 6000+ / Ryzen AI',
+      worksOn: 'AMD Radeon RX 6000+ / Adrenalin',
       installed: Boolean(installedTools.amdNoiseSuppression),
-      officialUrl: 'https://www.amd.com/en/technologies/software-noise-suppression',
+      officialUrl: '',
       summary: installedTools.amdNoiseSuppression
-        ? 'Detected inside AMD Software.'
-        : 'Included in AMD Software: Adrenalin Edition on supported RX GPUs.'
+        ? 'AMD Software detected locally — enable Noise Suppression inside Adrenalin Audio & Video and select AMD Streaming Audio Device as your mic.'
+        : 'AMD Radeon RX GPU detected, but AMD Software noise suppression driver is not currently detected on this PC.'
     });
   }
 
-  options.push(
-    {
-      id: 'vb_cable_bridge',
-      title: 'VB-CABLE Virtual Mic Bridge (for Discord Input)',
-      tier: 'universal',
-      worksOn: 'All rigs (signed Windows driver, free)',
-      installed: Boolean(installedTools.vbCable),
-      officialUrl: 'https://vb-audio.com/Cable/',
-      summary: installedTools.vbCable
-        ? 'Virtual audio cable detected — select "CABLE Input" in Voice Input Studio and pick "CABLE Output" as your Discord Input Device.'
-        : 'Optional free signed virtual cable so Discord can select your customized Voice Input Studio mic directly while keeping this suite 100% driver-free and anti-cheat safe.'
-    },
-    {
-      id: 'equalizer_apo_rnnoise',
-      title: 'Equalizer APO + RNNoise VST',
-      tier: 'universal',
-      worksOn: 'All rigs (low-CPU open-source)',
-      installed: Boolean(installedTools.equalizerApo),
-      officialUrl: 'https://sourceforge.net/projects/equalizerapo/',
-      summary: installedTools.equalizerApo
-        ? 'Equalizer APO detected — ready for open-source RNNoise VST system-wide mic cleanup.'
-        : 'Open-source low-CPU option if you want system-wide RNNoise across every app (not just Discord).'
-    },
-    {
-      id: 'steelseries_sonar',
-      title: 'SteelSeries GG Sonar (ClearCast AI)',
-      tier: 'universal',
-      worksOn: 'All rigs (any headset/mic)',
-      installed: Boolean(installedTools.steelseriesSonar),
-      officialUrl: 'https://steelseries.com/gg/sonar',
-      summary: installedTools.steelseriesSonar
-        ? 'SteelSeries GG detected — ClearCast AI works on any microphone and any GPU.'
-        : 'Free cross-brand mic EQ & noise suppression suite that runs on GTX, RTX, AMD, and Intel rigs.'
-    }
+  if (isIntel || installedTools.intelAiAudio) {
+    options.push({
+      id: 'intel_ai_audio',
+      title: 'Intel GPU / OpenVINO Audio Driver',
+      tier: 'vendor',
+      worksOn: 'Intel Arc / Core Ultra / Iris GPUs',
+      installed: Boolean(installedTools.intelAiAudio),
+      officialUrl: '',
+      summary: installedTools.intelAiAudio
+        ? 'Intel audio acceleration driver detected locally — route your mic through the Intel vendor audio endpoint for GPU-assisted cleanup.'
+        : 'Intel GPU detected. No Intel vendor noise-suppression audio endpoint is currently installed on this PC.'
+    });
+  }
+
+  options.push({
+    id: 'local_virtual_bridge',
+    title: 'Local Virtual Audio Bridge',
+    tier: 'routing',
+    worksOn: 'Already-installed Windows virtual audio endpoints',
+    installed: Boolean(installedTools.vbCable),
+    officialUrl: '',
+    summary: installedTools.vbCable
+      ? 'Local virtual audio endpoint detected — select it in Voice Input Studio Routing and match the paired output inside Discord → Voice & Video.'
+      : 'No local virtual audio bridge endpoint detected on this PC. You can route your GPU vendor microphone directly inside Discord without installing extra apps.'
+  });
+
+  const hasVendorDriver = Boolean(
+    installedTools.nvidiaBroadcast ||
+    installedTools.amdNoiseSuppression ||
+    installedTools.intelAiAudio
   );
 
   return {
     gpuName: gpuName || 'Generic / Unknown GPU',
     hasTensorCoreGpu: isRtx,
     hasAmdRx: isAmdRx,
+    hasIntelGpu: isIntel,
+    hasVendorDriver,
     gpuHardware: hw,
     options
   };
@@ -249,13 +234,15 @@ function detectInstalledAudioCompanions(env = process.env, fsMod = fs) {
   return {
     nvidiaBroadcast: exists(path.join(pf, 'NVIDIA Corporation', 'NVIDIA Broadcast', 'NVIDIA Broadcast.exe')),
     amdNoiseSuppression: exists(path.join(pf, 'AMD', 'CNext', 'CNext', 'RadeonSoftware.exe')),
+    intelAiAudio:
+      exists(path.join(pf, 'Intel', 'Intel Audio', 'IntelAudioService.exe')) ||
+      exists(path.join(pf, 'Intel', 'Arc Control', 'ArcControl.exe')) ||
+      exists(path.join(pf, 'Intel', 'Intel Graphics Software', 'IntelGraphicsSoftware.exe')),
     vbCable:
       exists(path.join(pf, 'VB', 'CABLE', 'VBCABLE_ControlPanel.exe')) ||
       exists(path.join(pf86, 'VB', 'CABLE', 'VBCABLE_ControlPanel.exe')) ||
       exists(path.join(pf, 'VB', 'Voicemeeter', 'voicemeeter.exe')) ||
-      exists(path.join(pf86, 'VB', 'Voicemeeter', 'voicemeeter.exe')),
-    equalizerApo: exists(path.join(pf, 'EqualizerAPO', 'Configurator.exe')),
-    steelseriesSonar: exists(path.join(pf, 'SteelSeries', 'GG', 'SteelSeriesGG.exe')) || exists(path.join(pf86, 'SteelSeries', 'GG', 'SteelSeriesGG.exe'))
+      exists(path.join(pf86, 'VB', 'Voicemeeter', 'voicemeeter.exe'))
   };
 }
 

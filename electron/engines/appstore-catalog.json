@@ -2983,6 +2983,33 @@
       ]
     },
     {
+      "id": "voicemeeter",
+      "name": "VB-Audio Voicemeeter",
+      "publisher": "VB-Audio Software",
+      "category": "streaming_creator",
+      "roles": [
+        "streamer",
+        "editor_designer"
+      ],
+      "wingetId": "VB-Audio.Voicemeeter",
+      "iconKey": "voicemeeter",
+      "versionHint": "Virtual Bridge",
+      "supportsCustomPath": false,
+      "officialUrl": "https://vb-audio.com/Voicemeeter/",
+      "description": "Free WHQL-signed virtual audio bridge and mixer so Discord can select your enhanced Voice Studio mic.",
+      "matchPatterns": [
+        "voicemeeter"
+      ],
+      "tags": [
+        "audio",
+        "virtual cable",
+        "bridge",
+        "mic",
+        "discord",
+        "voicemeeter"
+      ]
+    },
+    {
       "id": "voicemeeter-potato",
       "name": "Voicemeeter Potato",
       "publisher": "VB-Audio Software",

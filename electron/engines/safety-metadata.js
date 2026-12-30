@@ -1249,13 +1249,13 @@ const RAW_ENTRIES = [
     id: 'voice_audio_hygiene',
     category: 'browsers',
     subcategory: 'audio',
-    title: 'Universal Voice Input Studio & Mic Hygiene',
+    title: 'GPU-First Auto Voice Studio & Mic Hygiene',
     tier: 'safe_recommended',
     defaultSelected: false,
-    plainSummary: '100% local CPU noise suppression studio and reversible Windows Communications ducking control for every GPU (RTX, GTX, AMD, Intel, or CPU-only).',
-    expectedImpact: 'Cleaner voice pickup, calibrated Discord sensitivity threshold, and zero unwanted game volume drops.',
-    sideEffects: 'Zero kernel drivers, zero audio hooks, zero cloud uploads.',
-    nativeMethod: 'Local Web Audio DSP + HKCU UserDuckingPreference + Config Ledger rollback',
+    plainSummary: 'Auto-selects NVIDIA Broadcast or AMD Noise Suppression first, or runs WebGPU compute auto-shaping (single Gain slider) routed through a WHQL-signed virtual bridge (VB-Audio Voicemeeter via Winget or VB-CABLE).',
+    expectedImpact: 'Cleaner, natural Discord voice with automatic ENC/ANC, noise removal, tone protection, output leak fix, and zero unwanted game volume ducking.',
+    sideEffects: 'Zero custom kernel drivers, zero audio hooks, zero cloud uploads, and zero %TEMP% elevated scripts.',
+    nativeMethod: 'GPU vendor mic priority + WebGPU compute shader + official Winget bridge + HKCU UserDuckingPreference rollback',
     chips: []
   })
 ];
