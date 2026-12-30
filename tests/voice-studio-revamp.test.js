@@ -507,6 +507,21 @@ test('VirtualBridgeInstallerCard separates Voicemeeter vs VB-CABLE detection, ha
   assert.match(cardSrc, /AlertTriangle/);
 });
 
+test('Electron main registers audio-only permission handlers and VoiceStudioContext unlocks empty device labels cleanly', () => {
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
+  const ctxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'context', 'VoiceStudioContext.jsx'), 'utf8');
+  assert.match(mainSrc, /setPermissionCheckHandler/);
+  assert.match(mainSrc, /setPermissionRequestHandler/);
+  assert.match(mainSrc, /isAudioOnlyMedia/);
+  assert.match(mainSrc, /mediaType === 'video'\) return false/);
+  assert.match(mainSrc, /mediaTypes\.includes\('video'\)\) return false/);
+  assert.match(mainSrc, /audioCapture/);
+  assert.match(ctxSrc, /labelUnlockAttemptedRef/);
+  assert.match(ctxSrc, /missingLabels/);
+  assert.match(ctxSrc, /getUserMedia\(\{ audio: true \}\)/);
+  assert.match(ctxSrc, /probeStream\.getTracks\(\)\.forEach/);
+});
+
 
 
 

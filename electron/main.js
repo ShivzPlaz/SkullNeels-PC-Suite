@@ -1011,6 +1011,48 @@ app.whenReady().then(() => {
     } catch {}
   }
 
+  // Grant audio-only media permissions strictly to own app origin so Voice Studio can
+  // enumerate real Windows microphone/speaker labels (Voicemeeter, VB-CABLE, NVIDIA Broadcast, USB mics).
+  if (session?.defaultSession) {
+    const isTrustedVoiceOrigin = (rawUrl) => {
+      const s = String(rawUrl || '').trim();
+      if (!s || s === 'null' || s.startsWith('file://')) return true;
+      const devUrl = process.env.VITE_DEV_SERVER_URL;
+      if (devUrl) {
+        try {
+          if (new URL(s).origin === new URL(devUrl).origin) return true;
+        } catch {}
+      }
+      return false;
+    };
+    const isAudioOnlyMedia = (details) => {
+      if (!details || typeof details !== 'object') return true;
+      if (details.mediaType === 'video') return false;
+      if (Array.isArray(details.mediaTypes)) {
+        if (details.mediaTypes.includes('video')) return false;
+        return details.mediaTypes.length === 0 || details.mediaTypes.includes('audio');
+      }
+      return true;
+    };
+    if (typeof session.defaultSession.setPermissionCheckHandler === 'function') {
+      session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
+        if (!isTrustedVoiceOrigin(requestingOrigin || wc?.getURL?.())) return false;
+        if (permission === 'media') return isAudioOnlyMedia(details);
+        if (permission === 'audioCapture' || permission === 'speaker-selection') return true;
+        return false;
+      });
+    }
+    if (typeof session.defaultSession.setPermissionRequestHandler === 'function') {
+      session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+        const origin = details?.requestingUrl || wc?.getURL?.() || '';
+        if (!isTrustedVoiceOrigin(origin)) return callback(false);
+        if (permission === 'media') return callback(isAudioOnlyMedia(details));
+        if (permission === 'audioCapture' || permission === 'speaker-selection') return callback(true);
+        return callback(false);
+      });
+    }
+  }
+
   setupIpc();
   createWindow();
   let lastSentBwSig = '';

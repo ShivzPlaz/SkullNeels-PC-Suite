@@ -357,14 +357,48 @@ export function VoiceStudioProvider({ children, onLog }) {
     };
   }, []);
 
+  const labelUnlockAttemptedRef = useRef(false);
+
   // Enumerate input/output audio devices, auto-select NVIDIA Broadcast -> AMD Noise Suppression,
   // auto-pick virtual audio bridge output, and auto-reconnect unplugged USB mic
-  const refreshDevices = useCallback(async () => {
+  const refreshDevices = useCallback(async (opts = null) => {
     if (!navigator?.mediaDevices?.enumerateDevices) return;
+    const isEvent = typeof Event !== 'undefined' && opts instanceof Event;
+    const forceUnlock = Boolean(!isEvent && opts && typeof opts === 'object' && opts.unlockLabels);
     try {
-      const list = await navigator.mediaDevices.enumerateDevices();
-      const mics = list.filter((d) => d.kind === 'audioinput');
-      const outs = list.filter((d) => d.kind === 'audiooutput');
+      let list = await navigator.mediaDevices.enumerateDevices();
+      let mics = list.filter((d) => d.kind === 'audioinput');
+      let outs = list.filter((d) => d.kind === 'audiooutput');
+
+      // Chromium hides real device.label strings until audio capture permission is exercised once.
+      const missingLabels = (mics.length > 0 && mics.every((d) => !String(d.label || '').trim()))
+        || (outs.length > 0 && outs.every((d) => !String(d.label || '').trim()));
+      const shouldUnlock = missingLabels
+        && typeof navigator?.mediaDevices?.getUserMedia === 'function'
+        && (forceUnlock || (!labelUnlockAttemptedRef.current && Boolean(window?.electronAPI)));
+      if (shouldUnlock && !streamRef.current) {
+        labelUnlockAttemptedRef.current = true;
+        let probeStream = null;
+        try {
+          probeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch {
+          probeStream = null;
+        } finally {
+          if (probeStream) {
+            try {
+              probeStream.getTracks().forEach((t) => {
+                try { t.stop(); } catch {}
+              });
+            } catch {}
+          }
+        }
+        if (probeStream) {
+          list = await navigator.mediaDevices.enumerateDevices();
+          mics = list.filter((d) => d.kind === 'audioinput');
+          outs = list.filter((d) => d.kind === 'audiooutput');
+        }
+      }
+
       const prioritized = sortInputDevicesByPriority(mics);
       setInputDevices(mics);
       setOutputDevices(outs);
@@ -419,8 +453,9 @@ export function VoiceStudioProvider({ children, onLog }) {
     refreshDevices();
     const md = navigator?.mediaDevices;
     if (!md?.addEventListener) return undefined;
-    md.addEventListener('devicechange', refreshDevices);
-    return () => md.removeEventListener('devicechange', refreshDevices);
+    const onDeviceChange = () => { refreshDevices(); };
+    md.addEventListener('devicechange', onDeviceChange);
+    return () => md.removeEventListener('devicechange', onDeviceChange);
   }, [refreshDevices]);
 
   const virtualCableOutputs = useMemo(

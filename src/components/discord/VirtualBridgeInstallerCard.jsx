@@ -82,7 +82,7 @@ export default function VirtualBridgeInstallerCard({ compact = false }) {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={refreshDevices}
+            onClick={() => refreshDevices({ unlockLabels: true })}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium whitespace-nowrap cursor-pointer ${btnCls}`}
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
