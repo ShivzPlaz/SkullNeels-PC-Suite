@@ -1312,10 +1312,10 @@ async function getDriveSpace() {
           const st = await fs.promises.statfs(root);
           const bsize = Number(st?.bsize) || 0;
           const blocks = Number(st?.blocks) || 0;
-          const bfree = Number(st?.bfree) || 0;
+          const bavail = Number(st?.bavail ?? st?.bfree);
           if (bsize > 0 && blocks > 0) {
             const total = bsize * blocks;
-            const free = Math.max(0, bsize * bfree);
+            const free = Number.isFinite(bavail) ? Math.min(total, Math.max(0, bsize * bavail)) : 0;
             const used = Math.max(0, total - free);
             found.push({
               root,
@@ -1348,9 +1348,12 @@ async function getDriveSpace() {
     if (!data) return [];
     const list = (Array.isArray(data) ? data : [data]).filter(d => d && typeof d === 'object');
     return list.map(d => {
-      const total = Math.max(0, Number(d.Total) || 0);
-      const used = Math.max(0, Number(d.Used) || 0);
-      const free = Math.max(0, Number(d.Free) || 0);
+      const rawTotal = Math.max(0, Number(d.Total) || 0);
+      const rawUsed = Math.max(0, Number(d.Used) || 0);
+      const rawFree = Math.max(0, Number(d.Free) || 0);
+      const total = rawTotal > 0 ? rawTotal : (rawUsed + rawFree);
+      const free = total > 0 ? Math.min(total, rawFree) : 0;
+      const used = total > 0 ? Math.max(0, total - free) : rawUsed;
       return {
         root: safeStr(d.Root, 'C:\\'),
         total,

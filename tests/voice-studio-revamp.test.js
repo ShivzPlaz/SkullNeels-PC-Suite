@@ -496,6 +496,17 @@ test('validateDiscordVoiceReadiness and computeGpuComputeTelemetry produce hones
   assert.match(panelSrc, /gpuComputeTelemetry\.engineLabel/);
 });
 
+test('VirtualBridgeInstallerCard separates Voicemeeter vs VB-CABLE detection, handles reboot/rescan, and uses GPU scaleX', () => {
+  const cardSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VirtualBridgeInstallerCard.jsx'), 'utf8');
+  assert.match(cardSrc, /hasVoicemeeter/);
+  assert.match(cardSrc, /hasVbCable/);
+  assert.match(cardSrc, /needsRescanAfterInstall/);
+  assert.match(cardSrc, /Reboot \/ Re-Scan/);
+  assert.match(cardSrc, /scaleX\(/);
+  assert.equal(/width:\s*`\$\{bridgeInstallPct\}%`/.test(cardSrc), false, 'progress bar must use GPU scaleX instead of width');
+  assert.match(cardSrc, /AlertTriangle/);
+});
+
 
 
 

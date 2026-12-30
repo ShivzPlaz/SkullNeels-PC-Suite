@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.8.1",
+      "date": "2026-12-31",
+      "title": "SkullNeel's PC Suite v2.8.1 — Virtual Bridge Status & Disk Volume Telemetry Fixes",
+      "changes": [
+        "Verified VB-Audio.Voicemeeter (v1.1.2.2) live on Winget and upgraded VirtualBridgeInstallerCard with separate Voicemeeter vs. VB-CABLE detection badges, honest Reboot / Re-Scan state after install, error alert icon, and GPU scaleX progress bar.",
+        "Expanded Voice Studio and disk volume regression tests (527/527 passing) and verified full Electron smoke test across all 12 tabs and 33 subtabs."
+      ],
+      "fixes": [
+        "Fixed DiskVisualizerPanel failing to match optimizer.getDriveSpace() root property, which collapsed multiple drives to C:\\ in the dropdown and hid pre-scan volume stats.",
+        "Fixed optimizer.getDriveSpace() using bfree instead of bavail ?? bfree and clamped free <= total across both statfs and Get-PSDrive fallback paths.",
+        "Fixed disk-health.js readVolumeStats() fabricating 4096 block size on invalid statfs values and clamped freeBytes <= totalBytes so freePercent stays within 0-100%."
+      ]
+    },
+    {
       "version": "2.8.0",
       "date": "2026-12-29",
       "title": "SkullNeel's PC Suite v2.8.0 — WinSxS / DISM Hang Fix & Reliability Release",

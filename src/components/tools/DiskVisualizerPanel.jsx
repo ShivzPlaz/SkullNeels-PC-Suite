@@ -106,13 +106,14 @@ export default function DiskVisualizerPanel({ onLog }) {
     const activeTarget = (rootPath === 'custom' ? customPath : rootPath) || 'C:\\';
     const matchLetter = String(activeTarget).trim().slice(0, 2).toUpperCase();
     const matchedDrive = drives.find((d) => {
-      const raw = String(d?.drive || d?.name || d?.letter || '').toUpperCase();
+      const raw = String(d?.root || d?.mount || d?.drive || d?.deviceId || d?.caption || d?.name || d?.letter || '').toUpperCase();
       return raw.startsWith(matchLetter);
     });
     if (matchedDrive) {
       const totalBytes = Number(matchedDrive.totalBytes ?? matchedDrive.total) || ((Number(matchedDrive.totalGB) || 0) * GIB);
-      const freeBytes = Number(matchedDrive.freeBytes ?? matchedDrive.free) || ((Number(matchedDrive.freeGB) || 0) * GIB);
-      const usedBytes = Number(matchedDrive.usedBytes ?? matchedDrive.used) || Math.max(0, totalBytes - freeBytes);
+      const rawFreeBytes = Number(matchedDrive.freeBytes ?? matchedDrive.free) || ((Number(matchedDrive.freeGB) || 0) * GIB);
+      const freeBytes = totalBytes > 0 ? Math.min(totalBytes, Math.max(0, rawFreeBytes)) : 0;
+      const usedBytes = totalBytes > 0 ? Math.max(0, totalBytes - freeBytes) : (Number(matchedDrive.usedBytes ?? matchedDrive.used) || 0);
       if (totalBytes > 0) {
         return {
           root: `${matchLetter}\\`,
@@ -202,7 +203,7 @@ export default function DiskVisualizerPanel({ onLog }) {
       const seen = new Set();
       const opts = [];
       for (const d of drives) {
-        const rawCandidate = String(d?.mount || d?.drive || d?.deviceId || d?.caption || d?.name || d?.letter || '').trim();
+        const rawCandidate = String(d?.root || d?.mount || d?.drive || d?.deviceId || d?.caption || d?.name || d?.letter || '').trim();
         const raw = (rawCandidate || 'C:').replace(/\\+$/, '');
         const root = /^[A-Za-z]$/.test(raw) ? `${raw.toUpperCase()}:\\` : `${raw}\\`;
         const key = root.toUpperCase();

@@ -5,6 +5,7 @@ import {
   RefreshCw,
   ShieldCheck,
   CheckCircle2,
+  AlertTriangle,
   SlidersHorizontal
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
@@ -38,6 +39,9 @@ export default function VirtualBridgeInstallerCard({ compact = false }) {
 
   const isInstalling = bridgeInstallState === 'installing' || bridgeInstallState === 'rescanning';
   const hasCable = virtualCableOutputs.length > 0;
+  const hasVoicemeeter = virtualCableOutputs.some((c) => /voicemeeter/i.test(String(c?.label || '')));
+  const hasVbCable = virtualCableOutputs.some((c) => /\b(cable input|vb-?audio|vb-?cable|hi-fi cable)\b/i.test(String(c?.label || '')));
+  const needsRescanAfterInstall = bridgeInstallState === 'ready' && !hasVoicemeeter;
 
   const shellCls = isLight
     ? 'bg-amber-50/90 border-amber-300 text-amber-950'
@@ -105,8 +109,14 @@ export default function VirtualBridgeInstallerCard({ compact = false }) {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-bold">VB-Audio Voicemeeter</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-[var(--th-accent)]/15 text-[var(--th-accent)] border border-[var(--th-accent)]/35">
-                Recommended · 1-Click
+              <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${
+                hasVoicemeeter
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/35'
+                  : needsRescanAfterInstall
+                    ? 'bg-amber-500/15 text-amber-400 border-amber-400/35'
+                    : 'bg-[var(--th-accent)]/15 text-[var(--th-accent)] border-[var(--th-accent)]/35'
+              }`}>
+                {hasVoicemeeter ? 'Detected' : needsRescanAfterInstall ? 'Reboot / Re-Scan' : 'Recommended · 1-Click'}
               </span>
             </div>
             <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
@@ -124,9 +134,11 @@ export default function VirtualBridgeInstallerCard({ compact = false }) {
               ? `Installing Voicemeeter (${bridgeInstallPct}%)...`
               : bridgeInstallState === 'rescanning'
                 ? 'Re-Scanning Audio Devices...'
-                : bridgeInstallState === 'ready'
-                  ? 'Installed — Install Again'
-                  : '1-Click Install Voicemeeter'}
+                : hasVoicemeeter
+                  ? 'Detected — Reinstall'
+                  : needsRescanAfterInstall
+                    ? 'Installed — Reboot or Re-Scan'
+                    : '1-Click Install Voicemeeter'}
           </button>
         </div>
 
@@ -136,9 +148,11 @@ export default function VirtualBridgeInstallerCard({ compact = false }) {
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-bold">VB-CABLE (Standalone)</span>
               <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${
-                isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-white/[0.06] border-white/15 text-slate-300'
+                hasVbCable
+                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-400'
+                  : isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-white/[0.06] border-white/15 text-slate-300'
               }`}>
-                Minimal Cable
+                {hasVbCable ? 'Detected' : 'Official Portal'}
               </span>
             </div>
             <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
@@ -168,6 +182,7 @@ export default function VirtualBridgeInstallerCard({ compact = false }) {
                   : ''
             }`}>
               {bridgeInstallState === 'ready' && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              {bridgeInstallState === 'error' && <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
               <span className="truncate">{bridgeInstallNote}</span>
             </span>
             {(isInstalling || bridgeInstallState === 'ready') && (
@@ -177,8 +192,8 @@ export default function VirtualBridgeInstallerCard({ compact = false }) {
           {(isInstalling || bridgeInstallState === 'ready') && (
             <div className={`h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
               <div
-                className={`h-full transition-all duration-200 ${bridgeInstallState === 'ready' ? 'bg-emerald-400' : 'bg-[var(--th-accent)]'}`}
-                style={{ width: `${bridgeInstallPct}%` }}
+                className={`h-full w-full origin-left transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${bridgeInstallState === 'ready' ? 'bg-emerald-400' : 'bg-[var(--th-accent)]'}`}
+                style={{ transform: `scaleX(${(Math.max(0, Math.min(100, Number(bridgeInstallPct) || 0)) / 100).toFixed(4)})` }}
               />
             </div>
           )}
