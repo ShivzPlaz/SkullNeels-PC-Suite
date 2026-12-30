@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.8.3",
+      "date": "2026-12-31",
+      "title": "SkullNeel's PC Suite v2.8.3 — NVIDIA Broadcast-Style Voice Studio Walkthrough & Mic Fixes",
+      "changes": [
+        "Added NVIDIA Broadcast-style 4-step Voice Studio walkthrough (Choose Mic -> Voice Bridge -> Noise Removal -> Link Discord) with live active-step highlight, GPU scaleX completion bar, headphone test & Raw/Auto toggles, smooth jump-to-section links, and Hide/Show Guide collapse.",
+        "Added audio-only Electron session permission handlers (setPermissionCheckHandler & setPermissionRequestHandler) strictly scoped to the app's own origin (video/camera explicitly denied) so real Windows microphone and speaker names display immediately.",
+        "Added one-shot empty-label unlock probe in VoiceStudioContext and wired Re-Scan Devices to explicitly refresh device labels."
+      ],
+      "fixes": [
+        "Fixed selecting Auto-Select Best GPU Mic keeping manualMicOverride enabled, which blocked automatic NVIDIA Broadcast / AMD Noise Suppression selection.",
+        "Fixed resolveAutoVoiceRoute recommending 'Speakers (VB-Audio ...)' as a Discord input device by preferring the real enumerated virtual input device label first."
+      ]
+    },
+    {
       "version": "2.8.2",
       "date": "2026-12-31",
       "title": "SkullNeel's PC Suite v2.8.2 — CI Lockfile Sync & Full Windows Release",
