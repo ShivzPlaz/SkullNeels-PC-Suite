@@ -167,9 +167,13 @@ export function resolveAutoVoiceRoute({
   const nvidiaMic = mics.find((d) => NVIDIA_MIC_RE.test(String(d.label || '')));
   const amdMic = mics.find((d) => AMD_MIC_RE.test(String(d.label || '')));
   const virtualBridgeOut = outs.find((o) => isVirtualCableLabel(o.label));
-  const virtualBridgeMicName = virtualBridgeOut?.label
-    ? (virtualBridgeOut.label.replace(/\binput\b/i, 'Output'))
-    : 'CABLE Output / Voicemeeter Out';
+  const virtualBridgeIn = mics.find((m) => isVirtualCableLabel(m.label) && !NVIDIA_MIC_RE.test(String(m.label || '')) && !AMD_MIC_RE.test(String(m.label || '')));
+  const derivedBridgeMic = virtualBridgeOut?.label
+    ? (/\binput\b/i.test(virtualBridgeOut.label)
+        ? virtualBridgeOut.label.replace(/\binput\b/i, 'Output')
+        : (/^speakers\b/i.test(virtualBridgeOut.label.trim()) ? '' : virtualBridgeOut.label))
+    : '';
+  const virtualBridgeMicName = virtualBridgeIn?.label || derivedBridgeMic || 'CABLE Output / Voicemeeter Out';
 
   const hasNvidiaInstalled = installedOptions.some((o) => o.id === 'nvidia_broadcast' && o.installed);
   const hasAmdInstalled = installedOptions.some((o) => o.id === 'amd_noise_suppression' && o.installed);

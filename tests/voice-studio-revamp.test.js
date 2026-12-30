@@ -544,6 +544,43 @@ test('VoiceStudioWalkthrough implements 4-step NVIDIA Broadcast-style guided flo
   assert.equal(/https?:\/\//.test(walkthroughSrc), false, 'walkthrough must not embed external URLs');
 });
 
+test('Input mic auto-select clears manualMicOverride and Discord bridge prefers real input device label', async () => {
+  const { resolveAutoVoiceRoute } = await import('../src/utils/webGpuVoiceEngine.mjs');
+  const ctxSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'context', 'VoiceStudioContext.jsx'), 'utf8');
+  const panelSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'), 'utf8');
+  assert.match(ctxSrc, /manualMicOverride: deviceId \? Boolean\(manual\) : false/);
+  assert.match(panelSrc, /selectMicrophone\(e\.target\.value, Boolean\(e\.target\.value\)\)/);
+
+  // Real virtual input device label must take priority over "Speakers (...)" output label
+  const route = resolveAutoVoiceRoute({
+    inputDevices: [
+      { deviceId: 'mic-1', label: 'Blue Yeti USB Mic' },
+      { deviceId: 'vb-in', label: 'CABLE Output (VB-Audio Virtual Cable)' }
+    ],
+    outputDevices: [
+      { deviceId: 'vb-out', label: 'Speakers (VB-Audio Virtual Cable)' }
+    ],
+    selectedDeviceId: 'mic-1',
+    manualMicOverride: true,
+    webGpuAvailable: true,
+    webGpuIsFallback: false,
+    webGpuLabel: 'RTX 4070'
+  });
+  assert.equal(route.discordInputDevice, 'CABLE Output (VB-Audio Virtual Cable)');
+
+  // When no matching input is enumerated and output starts with Speakers, fall back cleanly instead of recommending "Speakers"
+  const fallbackRoute = resolveAutoVoiceRoute({
+    inputDevices: [{ deviceId: 'mic-1', label: 'Blue Yeti USB Mic' }],
+    outputDevices: [{ deviceId: 'vb-out', label: 'Speakers (VB-Audio Virtual Cable)' }],
+    selectedDeviceId: 'mic-1',
+    manualMicOverride: true,
+    webGpuAvailable: true,
+    webGpuIsFallback: false,
+    webGpuLabel: 'RTX 4070'
+  });
+  assert.equal(fallbackRoute.discordInputDevice, 'CABLE Output / Voicemeeter Out');
+});
+
 
 
 

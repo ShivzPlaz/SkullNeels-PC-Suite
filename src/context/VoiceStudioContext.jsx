@@ -523,7 +523,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     updatePrefs({
       selectedDeviceId: deviceId,
       selectedDeviceLabel: found?.label || '',
-      manualMicOverride: Boolean(manual)
+      manualMicOverride: deviceId ? Boolean(manual) : false
     });
     if (isActive) {
       setStatusNote('Microphone changed — stop & start the studio to switch live input.');

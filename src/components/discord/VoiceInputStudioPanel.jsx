@@ -341,7 +341,7 @@ export default function VoiceInputStudioPanel() {
           <select
             id="auto-voice-mic-select"
             value={prefs.selectedDeviceId}
-            onChange={(e) => selectMicrophone(e.target.value, true)}
+            onChange={(e) => selectMicrophone(e.target.value, Boolean(e.target.value))}
             className={`flex-1 min-w-0 px-3 py-2 rounded-xl border text-[12.5px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
             style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}
           >
