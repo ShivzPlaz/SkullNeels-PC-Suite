@@ -141,7 +141,16 @@ export function sortInputDevicesByPriority(inputDevices = []) {
     .filter((d) => d && typeof d === 'object')
     .map((d, idx) => ({ device: d, vendor: classifyInputMicVendor(d.label), idx }))
     .sort((a, b) => (rank[a.vendor] - rank[b.vendor]) || (a.idx - b.idx))
-    .map((item) => ({ ...item.device, vendorPriority: item.vendor }));
+    .map((item) => {
+      const d = item.device;
+      return {
+        deviceId: d.deviceId ?? '',
+        kind: d.kind ?? 'audioinput',
+        label: d.label ?? '',
+        groupId: d.groupId ?? '',
+        vendorPriority: item.vendor
+      };
+    });
 }
 
 /**

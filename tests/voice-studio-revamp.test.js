@@ -674,6 +674,41 @@ test('Input Mic excludes Voicemeeter/CABLE virtual outputs and populates Windows
   assert.match(walkthroughSrc, /const safePrefLabel = prefs\?\.selectedDeviceLabel && !isLoopback\(prefs\.selectedDeviceLabel\)/);
 });
 
+test('sortInputDevicesByPriority preserves prototype-getter properties on real Chromium MediaDeviceInfo objects', async () => {
+  const { sortInputDevicesByPriority } = await import('../src/utils/webGpuVoiceEngine.mjs');
+
+  class FakeMediaDeviceInfo {
+    constructor(deviceId, kind, label, groupId) {
+      this._deviceId = deviceId;
+      this._kind = kind;
+      this._label = label;
+      this._groupId = groupId;
+    }
+    get deviceId() { return this._deviceId; }
+    get kind() { return this._kind; }
+    get label() { return this._label; }
+    get groupId() { return this._groupId; }
+  }
+
+  const devices = [
+    new FakeMediaDeviceInfo('usb-1', 'audioinput', 'Microphone (USB Audio) (001f:0b21)', 'g1'),
+    new FakeMediaDeviceInfo('nv-1', 'audioinput', 'Microphone (NVIDIA Broadcast)', 'g2'),
+    new FakeMediaDeviceInfo('vm-b1', 'audioinput', 'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)', 'g3')
+  ];
+
+  const sorted = sortInputDevicesByPriority(devices);
+  assert.equal(sorted.length, 3);
+  assert.equal(sorted[0].deviceId, 'nv-1');
+  assert.equal(sorted[0].label, 'Microphone (NVIDIA Broadcast)');
+  assert.equal(sorted[0].kind, 'audioinput');
+  assert.equal(sorted[0].groupId, 'g2');
+  assert.equal(sorted[0].vendorPriority, 'nvidia_broadcast');
+  assert.equal(sorted[1].deviceId, 'usb-1');
+  assert.equal(sorted[1].label, 'Microphone (USB Audio) (001f:0b21)');
+  assert.equal(sorted[2].deviceId, 'vm-b1');
+  assert.equal(sorted[2].label, 'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)');
+});
+
 
 
 
