@@ -522,6 +522,28 @@ test('Electron main registers audio-only permission handlers and VoiceStudioCont
   assert.match(ctxSrc, /probeStream\.getTracks\(\)\.forEach/);
 });
 
+test('VoiceStudioWalkthrough implements 4-step NVIDIA Broadcast-style guided flow with GPU scaleX progress', () => {
+  const walkthroughSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceStudioWalkthrough.jsx'), 'utf8');
+  const panelSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'discord', 'VoiceInputStudioPanel.jsx'), 'utf8');
+
+  assert.match(panelSrc, /<VoiceStudioWalkthrough/);
+  assert.match(panelSrc, /onJumpToBridge=/);
+  assert.match(panelSrc, /onJumpToReadiness=/);
+  assert.match(walkthroughSrc, /Choose Mic/);
+  assert.match(walkthroughSrc, /Voice Bridge/);
+  assert.match(walkthroughSrc, /Noise Removal/);
+  assert.match(walkthroughSrc, /Link Discord/);
+  assert.match(walkthroughSrc, /refreshDevices\(\{ unlockLabels: true \}\)/);
+  assert.match(walkthroughSrc, /Start Auto Studio/);
+  assert.match(walkthroughSrc, /setListenMode/);
+  assert.match(walkthroughSrc, /toggleBypassAll/);
+  assert.match(walkthroughSrc, /validateDiscordVoice/);
+  assert.match(walkthroughSrc, /scaleX\(/);
+  assert.match(walkthroughSrc, /Show Guide/);
+  assert.match(walkthroughSrc, /Hide Guide/);
+  assert.equal(/https?:\/\//.test(walkthroughSrc), false, 'walkthrough must not embed external URLs');
+});
+
 
 
 

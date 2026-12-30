@@ -29,6 +29,7 @@ import VirtualBridgeInstallerCard from './VirtualBridgeInstallerCard';
 import RawVsCleanedPlayer from './RawVsCleanedPlayer';
 import DiscordReadinessValidatorCard from './DiscordReadinessValidatorCard';
 import SpectrogramTestBench from './SpectrogramTestBench';
+import VoiceStudioWalkthrough from './VoiceStudioWalkthrough';
 
 function getRouteBadgeClass(tone, isLight) {
   if (tone === 'emerald') return 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300';
@@ -241,9 +242,29 @@ export default function VoiceInputStudioPanel() {
   );
   const glitchCount = workletStats ? workletStats.underruns + workletStats.overruns : 0;
 
+  const bridgeSectionRef = useRef(null);
+  const readinessSectionRef = useRef(null);
+  const scrollToSection = (ref) => {
+    try {
+      ref?.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    } catch {}
+  };
+
   return (
     <div className="space-y-3">
       <DiscordBridgeWizardModal isOpen={wizardOpen} onClose={() => setWizardOpen(false)} />
+
+      {/* NVIDIA Broadcast-style 4-Step Guided Walkthrough */}
+      <VoiceStudioWalkthrough
+        onJumpToBridge={() => {
+          if (autoVoiceRoute.needsVirtualBridge) {
+            scrollToSection(bridgeSectionRef);
+          } else {
+            setWizardOpen(true);
+          }
+        }}
+        onJumpToReadiness={() => scrollToSection(readinessSectionRef)}
+      />
 
       {/* Primary Header Bar: Title + Honest GPU Status + Mic Selector + Raw/Auto + Mute + Start/Stop */}
       <section className={`rounded-2xl border p-4 space-y-3.5 ${cardCls}`}>
@@ -565,11 +586,15 @@ export default function VoiceInputStudioPanel() {
 
       {/* 1-Click VB-CABLE / Voicemeeter Virtual Bridge Installer Helper Card (fallback section) */}
       {autoVoiceRoute.needsVirtualBridge && (
-        <VirtualBridgeInstallerCard />
+        <div ref={bridgeSectionRef}>
+          <VirtualBridgeInstallerCard />
+        </div>
       )}
 
       {/* One-Click Discord Voice Readiness Validator Card */}
-      <DiscordReadinessValidatorCard />
+      <div ref={readinessSectionRef}>
+        <DiscordReadinessValidatorCard />
+      </div>
 
       {/* Dismissible Alerts */}
       {reconnectState !== 'idle' && (
