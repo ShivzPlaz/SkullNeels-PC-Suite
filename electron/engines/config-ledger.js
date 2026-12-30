@@ -14,7 +14,9 @@ const VALID_KINDS = new Set([
   'startup_toggle',
   'work_profile',
   'browser_policy',
-  'browser_pref'
+  'browser_pref',
+  'discord_setting',
+  'audio_setting'
 ]);
 
 const writeQueues = new Map();
@@ -24,13 +26,15 @@ function resolveUserDataDir(userDataPath) {
   if (typeof userDataPath === 'string' && userDataPath.trim()) {
     return path.resolve(userDataPath.trim());
   }
-  try {
-    const electronMod = require('electron');
-    if (electronMod && typeof electronMod === 'object' && electronMod.app && typeof electronMod.app.getPath === 'function') {
-      const electronUserData = electronMod.app.getPath('userData');
-      if (electronUserData) return path.resolve(electronUserData);
-    }
-  } catch {}
+  if (process.versions && process.versions.electron) {
+    try {
+      const electronMod = require('electron');
+      if (electronMod && typeof electronMod === 'object' && electronMod.app && typeof electronMod.app.getPath === 'function') {
+        const electronUserData = electronMod.app.getPath('userData');
+        if (electronUserData) return path.resolve(electronUserData);
+      }
+    } catch {}
+  }
   return appPaths.getCanonicalUserDataDir();
 }
 
@@ -452,6 +456,14 @@ function getDefaultHandlers(userDataPath) {
     async browser_pref(entry) {
       const browserOptimizer = require('./browser-optimizer');
       return await browserOptimizer.revertManagedLedgerEntry(entry, { userDataPath });
+    },
+    async discord_setting(entry) {
+      const discordOptimizer = require('./discord-optimizer');
+      return await discordOptimizer.revertManagedLedgerEntry(entry, { userDataPath });
+    },
+    async audio_setting(entry) {
+      const voiceAudioOptimizer = require('./voice-audio-optimizer');
+      return await voiceAudioOptimizer.revertAudioSetting(entry, { userDataPath });
     }
   };
 }

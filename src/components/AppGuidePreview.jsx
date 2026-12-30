@@ -79,6 +79,27 @@ export default React.memo(function AppGuidePreview({ previewId = 'overview', isL
             ))}
           </svg>
         );
+      case 'discord_audio':
+        return (
+          <svg {...COMMON_PROPS}>
+            {[16, 28, 40, 52, 64, 76, 88, 100, 112, 124, 136, 148, 160, 172, 184, 196].map((x, i) => {
+              const heights = [6, 10, 18, 26, 16, 28, 22, 12, 8, 14, 24, 30, 18, 10, 8, 6];
+              const h = heights[i % heights.length];
+              return (
+                <rect
+                  key={x}
+                  x={x}
+                  y={22 - h / 2}
+                  width="6"
+                  height={h}
+                  rx="3"
+                  fill={i >= 2 && i <= 13 ? (i % 3 === 0 ? secondary : accent) : track}
+                  opacity={i >= 2 && i <= 13 ? 0.85 : 0.7}
+                />
+              );
+            })}
+          </svg>
+        );
       case 'gaming':
         return (
           <svg {...COMMON_PROPS}>

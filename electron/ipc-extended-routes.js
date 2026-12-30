@@ -5,6 +5,8 @@ const rigTrends = require('./engines/rig-trends');
 const workProfiles = require('./engines/work-profiles');
 const culpritTriage = require('./engines/culprit-triage');
 const displayLatencyAudit = require('./engines/display-latency-audit');
+const discordOptimizer = require('./engines/discord-optimizer');
+const voiceAudioOptimizer = require('./engines/voice-audio-optimizer');
 const systemHealthChecks = require('./engines/system-health-checks');
 const browserOptimizer = require('./engines/browser-optimizer');
 const browserMemory = require('./engines/browser-memory');
@@ -1310,6 +1312,54 @@ function registerExtendedIpcRoutes({
   }));
   ipcMain.handle('browsers:relaunch', ipcValidator.guard('browsers:relaunch', async (_e, browserId) => {
     return await browserOptimizer.relaunchBrowser(browserId);
+  }));
+
+  // Discord Optimizer & Universal Voice Input / Audio Hygiene
+  const getPrimaryGpuForAudio = async () => {
+    try {
+      const rigProfile = await systemInfo?.getRigProfile?.();
+      const gpus = Array.isArray(rigProfile?.gpus) ? rigProfile.gpus : [];
+      const primary = gpus.find((g) => g?.isDiscrete) || gpus[0] || null;
+      if (!primary?.name) return null;
+      return {
+        name: String(primary.name),
+        vramMb: Number(primary.vramMb || primary.vramMB || (primary.vramGB ? primary.vramGB * 1024 : 0)) || 0
+      };
+    } catch {
+      return null;
+    }
+  };
+  ipcMain.handle('discord:scan', ipcValidator.guard('discord:scan', async () => {
+    return await discordOptimizer.scanDiscordInstalls({ userDataPath, getRigProfile: () => systemInfo?.getRigProfile?.() });
+  }));
+  ipcMain.handle('discord:setSetting', ipcValidator.guard('discord:setSetting', async (_e, payload) => {
+    return await discordOptimizer.setDiscordSetting(payload || {}, { userDataPath });
+  }));
+  ipcMain.handle('discord:revertSetting', ipcValidator.guard('discord:revertSetting', async (_e, payload) => {
+    return await discordOptimizer.revertDiscordSetting(payload || {}, { userDataPath });
+  }));
+  ipcMain.handle('discord:revertAll', ipcValidator.guard('discord:revertAll', async (_e, channel) => {
+    return await discordOptimizer.revertAllDiscordChanges(channel || '', { userDataPath });
+  }));
+  ipcMain.handle('discord:cleanCache', ipcValidator.guard('discord:cleanCache', async (_e, channel) => {
+    return await discordOptimizer.cleanDiscordCache(channel, { userDataPath });
+  }));
+  ipcMain.handle('discord:closeGracefully', ipcValidator.guard('discord:closeGracefully', async (_e, channel) => {
+    return await discordOptimizer.closeDiscordGracefully(channel);
+  }));
+  ipcMain.handle('discord:relaunch', ipcValidator.guard('discord:relaunch', async (_e, channel) => {
+    return await discordOptimizer.relaunchDiscord(channel);
+  }));
+  ipcMain.handle('audio:getStatus', ipcValidator.guard('audio:getStatus', async () => {
+    const gpuInfo = await getPrimaryGpuForAudio();
+    return await voiceAudioOptimizer.getAudioStatus({ userDataPath, gpuInfo });
+  }));
+  ipcMain.handle('audio:setDucking', ipcValidator.guard('audio:setDucking', async (_e, value) => {
+    return await voiceAudioOptimizer.setCommunicationsDucking(value, { userDataPath });
+  }));
+  ipcMain.handle('audio:revertDucking', ipcValidator.guard('audio:revertDucking', async () => {
+    const res = await configLedger.revertLedgerEntry(voiceAudioOptimizer.DUCKING_LEDGER_ID, { userDataPath });
+    return { ok: Boolean(res?.success || res?.ok), ...res };
   }));
   ipcMain.handle('browsers:revertBrowser', ipcValidator.guard('browsers:revertBrowser', async (_e, browserId) => {
     return await browserOptimizer.revertBrowserChanges(browserId, { userDataPath });

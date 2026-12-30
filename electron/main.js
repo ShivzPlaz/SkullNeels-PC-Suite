@@ -119,6 +119,40 @@ const TRAY_HIBERNATE_DELAY_MS = 60000;
 
 let mainWindow;
 let trayManager = null;
+let voiceStudioActive = false;
+let voiceHotkeysEnabled = true;
+let registeredVoiceHotkeys = [];
+const VOICE_STUDIO_HOTKEYS = [
+  { accel: 'CommandOrControl+Shift+M', action: 'toggle_mute' },
+  { accel: 'CommandOrControl+Shift+B', action: 'toggle_bypass' }
+];
+
+function unregisterVoiceHotkeys() {
+  for (const accel of registeredVoiceHotkeys) {
+    try { globalShortcut.unregister(accel); } catch {}
+  }
+  registeredVoiceHotkeys = [];
+}
+
+function syncVoiceHotkeys() {
+  unregisterVoiceHotkeys();
+  if (!voiceStudioActive || !voiceHotkeysEnabled || isQuitting) return [];
+  const next = [];
+  for (const entry of VOICE_STUDIO_HOTKEYS) {
+    try {
+      const ok = globalShortcut.register(entry.accel, () => {
+        try {
+          if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+            mainWindow.webContents.send('audio:hotkey', { action: entry.action, accelerator: entry.accel });
+          }
+        } catch {}
+      });
+      if (ok) next.push(entry.accel);
+    } catch {}
+  }
+  registeredVoiceHotkeys = next;
+  return next;
+}
 let guardTimer = null;
 let guardBusy = false;
 let isQuitting = false;
@@ -287,7 +321,7 @@ function syncTrayHibernation() {
     return;
   }
   const safeguard = getTrayVisibilitySafeguard('hibernate');
-  if (!safeguard.allowHibernate) {
+  if (!safeguard.allowHibernate || voiceStudioActive) {
     cancelTrayHibernation();
     return;
   }
@@ -301,7 +335,7 @@ function syncTrayHibernation() {
   trayHibernateTimer = setTimeout(() => {
     trayHibernateTimer = null;
     if (isQuitting) return;
-    if (!getTrayVisibilitySafeguard('hibernate').allowHibernate) return;
+    if (!getTrayVisibilitySafeguard('hibernate').allowHibernate || voiceStudioActive) return;
     const latest = trayModule.loadSettings();
     if (latest.hibernateWindowInTray && mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
       try {
@@ -587,6 +621,7 @@ function shutdownApp({ releaseLock = false } = {}) {
     globalShortcut.unregisterAll();
   } catch {}
   registeredHudHotkey = '';
+  registeredVoiceHotkeys = [];
   bandwidth.stop();
   hardware.stop();
   try {
@@ -1773,6 +1808,26 @@ function setupIpc() {
   }));
   ipcMain.handle('appstore:installRuntimesPack', ipcValidator.guard('appstore:installRuntimesPack', async (_e, packId) => {
     return await appstore.installRuntimesPack(packId || 'all', sendWingetProgress);
+  }));
+  ipcMain.handle('audio:setStudioActive', ipcValidator.guard('audio:setStudioActive', async (_e, active) => {
+    voiceStudioActive = Boolean(active);
+    if (voiceStudioActive) {
+      cancelTrayHibernation();
+    } else {
+      syncTrayHibernation();
+    }
+    const registered = syncVoiceHotkeys();
+    try {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+        mainWindow.webContents.setBackgroundThrottling(!voiceStudioActive);
+      }
+    } catch {}
+    return { ok: true, active: voiceStudioActive, hotkeys: registered };
+  }));
+  ipcMain.handle('audio:setHotkeys', ipcValidator.guard('audio:setHotkeys', async (_e, enabled) => {
+    voiceHotkeysEnabled = Boolean(enabled);
+    const registered = syncVoiceHotkeys();
+    return { ok: true, enabled: voiceHotkeysEnabled, hotkeys: registered };
   }));
 
   // Extended Modular Routes: Hardware Health, Disk Visualizer, Crash Doctor, Power/Wake Inspector, Update/Driver Advisor, Live Game Profile Watcher, Frame Analytics, Route Diagnostics, Health Wizard, Profile Backup, Browser Extensions, NextDNS Auto-Refresh

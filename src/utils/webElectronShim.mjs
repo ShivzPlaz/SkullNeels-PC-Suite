@@ -3265,6 +3265,393 @@ export function createWebElectronAPI() {
       ok: true,
       reverted: 0
     }),
+    scanDiscord: async () => {
+      if (!globalThis.__snDiscordPreviewState) {
+        globalThis.__snDiscordPreviewState = {
+          ducking: 2,
+          duckingOriginal: null,
+          channels: [
+            {
+              id: 'stable',
+              name: 'Discord',
+              exeName: 'Discord.exe',
+              installed: true,
+              running: true,
+              hasBackup: true,
+              cacheBytes: 248 * 1024 * 1024,
+              cacheFiles: 642,
+              settings: [
+                {
+                  key: 'hardware_accel',
+                  label: 'Hardware Acceleration',
+                  description: 'Uses GPU acceleration for Discord UI, streams, and screen share.',
+                  value: true,
+                  recommendedValue: true,
+                  ledger: { id: 'discord_setting:stable:hardware_accel', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
+                },
+                {
+                  key: 'minimize_to_tray',
+                  label: 'Minimize to System Tray on Close',
+                  description: 'Keeps Discord running quietly in the background when you click the X button.',
+                  value: true,
+                  recommendedValue: false,
+                  ledger: { id: 'discord_setting:stable:minimize_to_tray', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
+                },
+                {
+                  key: 'startup',
+                  label: 'Launch Discord at Windows Startup',
+                  description: 'Controls whether Discord starts automatically with Windows to save boot time.',
+                  value: true,
+                  recommendedValue: false,
+                  ledger: { id: 'discord_setting:stable:startup', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
+                }
+              ]
+            },
+            {
+              id: 'ptb',
+              name: 'Discord PTB',
+              exeName: 'DiscordPTB.exe',
+              installed: true,
+              running: false,
+              hasBackup: true,
+              cacheBytes: 94 * 1024 * 1024,
+              cacheFiles: 215,
+              settings: [
+                {
+                  key: 'hardware_accel',
+                  label: 'Hardware Acceleration',
+                  description: 'Uses GPU acceleration for Discord UI, streams, and screen share.',
+                  value: true,
+                  recommendedValue: true,
+                  ledger: { id: 'discord_setting:ptb:hardware_accel', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
+                },
+                {
+                  key: 'minimize_to_tray',
+                  label: 'Minimize to System Tray on Close',
+                  description: 'Keeps Discord running quietly in the background when you click the X button.',
+                  value: false,
+                  recommendedValue: false,
+                  ledger: { id: 'discord_setting:ptb:minimize_to_tray', hasBaseline: true, status: 'modified', canRevert: true, originalValue: true }
+                },
+                {
+                  key: 'startup',
+                  label: 'Launch Discord at Windows Startup',
+                  description: 'Controls whether Discord starts automatically with Windows to save boot time.',
+                  value: false,
+                  recommendedValue: false,
+                  ledger: { id: 'discord_setting:ptb:startup', hasBaseline: false, status: 'none', canRevert: false, originalValue: null }
+                }
+              ]
+            }
+          ]
+        };
+      }
+      const st = globalThis.__snDiscordPreviewState;
+      return {
+        ok: true,
+        hwRecommendation: {
+          recommendedValue: true,
+          tone: 'optimal',
+          label: 'Keep On',
+          reason: 'Detected NVIDIA GeForce RTX 4080 (16 GB VRAM) — discrete GPU handles Discord UI & video smoothly.'
+        },
+        channels: st.channels.map((ch) => ({
+          ...ch,
+          canRevertAny: ch.settings.some((s) => s.ledger?.canRevert),
+          settings: ch.settings.map((s) => ({ ...s, ledger: { ...s.ledger } }))
+        })),
+        leftoverChannels: [],
+        checklist: [
+          {
+            id: 'krisp-noise-suppression',
+            category: 'Voice',
+            title: 'Noise Suppression (Krisp vs Standard vs Universal Studio)',
+            where: 'User Settings → Voice & Video → Noise Suppression',
+            recommendation: 'Use Krisp on modern CPUs, or switch to None when running your own external mic chain so filters never double-process voice.'
+          },
+          {
+            id: 'echo-cancellation',
+            category: 'Voice',
+            title: 'Echo Cancellation & Automatic Gain Control (AGC)',
+            where: 'User Settings → Voice & Video → Voice Processing',
+            recommendation: 'Keep Echo Cancellation On with speakers; turn it Off with closed-back headphones. Turn Off AGC if using a dedicated mic.'
+          },
+          {
+            id: 'input-sensitivity',
+            category: 'Voice',
+            title: 'Manual Input Sensitivity Threshold',
+            where: 'User Settings → Voice & Video → Input Sensitivity',
+            recommendation: 'Use the Voice Input Studio to measure your exact room noise floor and set the threshold just above peak background noise.'
+          },
+          {
+            id: 'openh264-codec',
+            category: 'Video',
+            title: 'OpenH264 & Hardware Video Acceleration',
+            where: 'User Settings → Voice & Video → Video Codec',
+            recommendation: 'Keep Hardware Acceleration On for discrete GPUs with ≥ 4 GB VRAM; turn Off on low-VRAM or stutter-prone integrated GPUs.'
+          }
+        ]
+      };
+    },
+    setDiscordSetting: async ({ channel, settingKey, value } = {}) => {
+      const st = globalThis.__snDiscordPreviewState;
+      const ch = st?.channels?.find((c) => c.id === channel);
+      if (!ch) return { ok: false, error: 'Discord channel not found.' };
+      if (ch.running) return { ok: false, requiresClose: true, channel: ch.id, error: `${ch.name} is currently running.` };
+      const s = ch.settings.find((item) => item.key === settingKey);
+      if (!s) return { ok: false, error: 'Setting not found.' };
+      if (!s.ledger.hasBaseline) {
+        s.ledger.hasBaseline = true;
+        s.ledger.originalValue = s.value;
+      }
+      s.value = Boolean(value);
+      s.ledger.status = s.value === s.ledger.originalValue ? 'reverted' : 'modified';
+      s.ledger.canRevert = s.value !== s.ledger.originalValue;
+      ch.hasBackup = true;
+      return { ok: true, channel: ch.id, settingKey, value: s.value };
+    },
+    revertDiscordSetting: async ({ channel, settingKey } = {}) => {
+      const st = globalThis.__snDiscordPreviewState;
+      const ch = st?.channels?.find((c) => c.id === channel);
+      const s = ch?.settings?.find((item) => item.key === settingKey);
+      if (!s || !s.ledger.hasBaseline) return { ok: false, error: 'No baseline recorded for this setting.' };
+      s.value = s.ledger.originalValue;
+      s.ledger.status = 'reverted';
+      s.ledger.canRevert = false;
+      return { ok: true, channel: ch.id, settingKey, value: s.value };
+    },
+    revertAllDiscordChanges: async (channel) => {
+      const st = globalThis.__snDiscordPreviewState;
+      const targets = channel ? st?.channels?.filter((c) => c.id === channel) : st?.channels || [];
+      let revertedCount = 0;
+      for (const ch of targets) {
+        for (const s of ch.settings) {
+          if (s.ledger.canRevert) {
+            s.value = s.ledger.originalValue;
+            s.ledger.status = 'reverted';
+            s.ledger.canRevert = false;
+            revertedCount += 1;
+          }
+        }
+      }
+      return { ok: true, revertedCount, errors: [] };
+    },
+    cleanDiscordCache: async (channel) => {
+      const st = globalThis.__snDiscordPreviewState;
+      const ch = st?.channels?.find((c) => c.id === channel);
+      if (!ch) return { ok: false, error: 'Discord channel not found.' };
+      const freedBytes = ch.cacheBytes;
+      ch.cacheBytes = 0;
+      ch.cacheFiles = 0;
+      return { ok: true, channel: ch.id, freedBytes, deletedFiles: 642, skippedLocked: 0 };
+    },
+    closeDiscordGracefully: async (channel) => {
+      const st = globalThis.__snDiscordPreviewState;
+      const ch = st?.channels?.find((c) => c.id === channel);
+      if (!ch) return { ok: false, error: 'Discord channel not found.' };
+      ch.running = false;
+      return { ok: true, closed: true, stillRunning: false };
+    },
+    relaunchDiscord: async (channel) => {
+      const st = globalThis.__snDiscordPreviewState;
+      const ch = st?.channels?.find((c) => c.id === channel);
+      if (!ch) return { ok: false, error: 'Discord channel not found.' };
+      ch.running = true;
+      return { ok: true, relaunched: true };
+    },
+    getAudioStatus: async () => {
+      if (!globalThis.__snDiscordPreviewState) {
+        globalThis.__snDiscordPreviewState = { ducking: 2, duckingOriginal: null, channels: [] };
+      }
+      const st = globalThis.__snDiscordPreviewState;
+      const labels = {
+        0: 'Mute all other sounds',
+        1: 'Reduce volume by 80%',
+        2: 'Reduce volume by 50% (Windows default)',
+        3: 'Do nothing (recommended)'
+      };
+      const val = st.ducking ?? 2;
+      return {
+        ok: true,
+        defaultDuckingValue: 2,
+        ducking: {
+          value: val,
+          label: labels[val] || labels[2],
+          isOptimal: val === 3,
+          isWindowsDefault: val === 2,
+          ledger: {
+            id: 'audio_setting:comms_ducking',
+            hasBaseline: st.duckingOriginal !== null,
+            status: st.duckingOriginal !== null && val !== st.duckingOriginal ? 'modified' : 'none',
+            canRevert: st.duckingOriginal !== null && val !== st.duckingOriginal,
+            originalValue: st.duckingOriginal
+          }
+        },
+        micPrivacy: {
+          status: 'allow',
+          appAccess: 'allow',
+          desktopAppAccess: 'allow',
+          label: 'Allowed (Apps & Desktop)',
+          detail: 'Windows permits desktop apps like Discord and the Voice Input Studio to access your microphone.',
+          msSettingsUri: 'ms-settings:privacy-microphone'
+        },
+        defaultMic: {
+          name: 'HyperX QuadCast S',
+          sampleRateHz: 48000,
+          source: 'preview'
+        },
+        micChecks: [
+          {
+            id: 'comms_ducking',
+            title: 'Windows Communications Ducking',
+            status: val === 3 ? 'optimal' : 'needs_attention',
+            currentLabel: labels[val] || labels[2],
+            targetLabel: labels[3],
+            detail: 'Prevents Windows from suddenly lowering game, music, or browser volume when joining Discord voice.'
+          },
+          {
+            id: 'mic_privacy',
+            title: 'Windows Microphone Privacy Access',
+            status: 'optimal',
+            currentLabel: 'Allowed (Apps & Desktop)',
+            targetLabel: 'Allowed (Apps & Desktop)',
+            detail: 'Windows permits desktop apps like Discord and the Voice Input Studio to access your microphone.',
+            msSettingsUri: 'ms-settings:privacy-microphone'
+          },
+          {
+            id: 'sample_rate_48khz',
+            title: 'Default Mic & Sample Rate (48 kHz Recommended)',
+            status: 'advisory',
+            currentLabel: 'HyperX QuadCast S · 48000 Hz',
+            targetLabel: '24-bit / 48000 Hz',
+            detail: 'Discord encodes voice at 48 kHz (Opus). Matching 48 kHz in Windows Sound avoids resampling jitter.',
+            msSettingsUri: 'ms-settings:sound'
+          },
+          {
+            id: 'exclusive_mode',
+            title: 'Exclusive Mode & Mic Level Sanity',
+            status: 'advisory',
+            currentLabel: 'Review Properties',
+            targetLabel: '80–95% input, Boost 0 dB',
+            detail: 'Keep mic boost at 0 dB if possible to avoid amplifying hiss before noise suppression runs.',
+            msSettingsUri: 'ms-settings:sound'
+          }
+        ],
+        troubleshooting: [
+          {
+            id: 'robotic-choppy',
+            symptom: 'Robotic or choppy voice',
+            cause: 'Router mishandling DSCP QoS tags or sample-rate mismatch.',
+            fix: 'Disable "Quality of Service High Packet Priority" in Discord → Voice & Video, and match your mic to 48 kHz in Windows Sound.'
+          },
+          {
+            id: 'double-suppression',
+            symptom: 'Words cut off or underwater sound',
+            cause: 'Two noise suppressors stacked (e.g., Discord Krisp + Sonar / Equalizer APO / Broadcast).',
+            fix: 'Run only one noise suppressor at a time. Set Discord Noise Suppression to None when using an external mic filter.'
+          },
+          {
+            id: 'too-quiet-hiss',
+            symptom: 'Mic too quiet or loud background hiss',
+            cause: 'Low Windows input slider paired with high analog Mic Boost (+20/+30 dB).',
+            fix: 'Set Windows input level to 80–95% and keep Mic Boost at 0 dB before running noise suppression.'
+          },
+          {
+            id: 'echo-leak',
+            symptom: 'Friends hear game or call echo',
+            cause: 'Open-back headphones or speakers bleeding into the mic, or headset crosstalk.',
+            fix: 'Enable Echo Cancellation when using speakers; disable it with closed-back headphones for cleaner voice dynamics.'
+          }
+        ],
+        guidance: {
+          gpuName: 'NVIDIA GeForce RTX 4080',
+          hasTensorCoreGpu: true,
+          hasAmdRx: false,
+          options: [
+            {
+              id: 'inapp_rnnoise_studio',
+              title: 'In-App CPU Noise Suppression Studio',
+              tier: 'universal',
+              worksOn: 'All rigs (RTX, GTX, AMD, Intel, CPU-only)',
+              installed: true,
+              officialUrl: '',
+              summary: 'Real-time local microphone DSP (high-pass rumble filter, voice clarity EQ, adaptive soft gate, limiter, waveform/spectrum view, A/B live monitor & 5s sample test). Zero uploads, zero drivers.'
+            },
+            {
+              id: 'discord_krisp',
+              title: 'Discord Built-In Krisp Suppression',
+              tier: 'universal',
+              worksOn: 'All rigs (CPU-based inside Discord)',
+              installed: true,
+              officialUrl: 'https://support.discord.com/hc/en-us/articles/360040843952-Krisp-FAQ',
+              summary: 'Free built-in AI voice isolation under Discord → Voice & Video → Noise Suppression. Best zero-install baseline for any GPU.'
+            },
+            {
+              id: 'nvidia_broadcast',
+              title: 'NVIDIA Broadcast',
+              tier: 'vendor',
+              worksOn: 'NVIDIA GeForce RTX GPUs',
+              installed: false,
+              officialUrl: 'https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-app/',
+              summary: 'Optional vendor tool for RTX rigs if you want studio room-echo removal beyond CPU suppression.'
+            },
+            {
+              id: 'vb_cable_bridge',
+              title: 'VB-CABLE Virtual Mic Bridge (for Discord Input)',
+              tier: 'universal',
+              worksOn: 'All rigs (signed Windows driver, free)',
+              installed: false,
+              officialUrl: 'https://vb-audio.com/Cable/',
+              summary: 'Optional free signed virtual cable so Discord can select your customized Voice Input Studio mic directly while keeping this suite 100% driver-free and anti-cheat safe.'
+            },
+            {
+              id: 'equalizer_apo_rnnoise',
+              title: 'Equalizer APO + RNNoise VST',
+              tier: 'universal',
+              worksOn: 'All rigs (low-CPU open-source)',
+              installed: false,
+              officialUrl: 'https://sourceforge.net/projects/equalizerapo/',
+              summary: 'Open-source low-CPU option if you want system-wide RNNoise across every app (not just Discord).'
+            },
+            {
+              id: 'steelseries_sonar',
+              title: 'SteelSeries GG Sonar (ClearCast AI)',
+              tier: 'universal',
+              worksOn: 'All rigs (any headset/mic)',
+              installed: true,
+              officialUrl: 'https://steelseries.com/gg/sonar',
+              summary: 'SteelSeries GG detected — ClearCast AI works on any microphone and any GPU.'
+            }
+          ]
+        }
+      };
+    },
+    setCommunicationsDucking: async (value) => {
+      if (!globalThis.__snDiscordPreviewState) {
+        globalThis.__snDiscordPreviewState = { ducking: 2, duckingOriginal: null, channels: [] };
+      }
+      const st = globalThis.__snDiscordPreviewState;
+      const target = Math.max(0, Math.min(3, Math.round(Number(value))));
+      if (st.duckingOriginal === null) st.duckingOriginal = st.ducking;
+      st.ducking = target;
+      const labels = {
+        0: 'Mute all other sounds',
+        1: 'Reduce volume by 80%',
+        2: 'Reduce volume by 50%',
+        3: 'Do nothing (recommended)'
+      };
+      return { ok: true, value: target, label: labels[target] };
+    },
+    revertCommunicationsDucking: async () => {
+      const st = globalThis.__snDiscordPreviewState;
+      if (!st || st.duckingOriginal === null) return { ok: false, error: 'No baseline recorded.' };
+      st.ducking = st.duckingOriginal;
+      st.duckingOriginal = null;
+      return { ok: true, value: st.ducking };
+    },
+    setVoiceStudioActive: async (active) => ({ ok: true, active: Boolean(active) }),
+    setVoiceStudioHotkeys: async (enabled) => ({ ok: true, enabled: Boolean(enabled) }),
+    onVoiceStudioHotkey: () => () => {},
     freeBrowserMemory: async (browserIds = [], options = {}) => {
       const { buildBrowserPreviewSnapshot } = await import('./browserPreviewData.mjs');
       const snap = buildBrowserPreviewSnapshot();

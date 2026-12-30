@@ -6,12 +6,14 @@ import LogDrawer from './components/LogDrawer';
 import { ForgedIconDefs } from './components/ForgedIcon';
 import { ActionModalProvider, useActionModal } from './context/ActionModalContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { VoiceStudioProvider } from './context/VoiceStudioContext';
 import RawActionExecutionModal from './components/ActionExecutionModal';
 import RawCommandPaletteModal from './components/CommandPaletteModal';
 import RawUpdateModal from './components/UpdateModal';
 import ThemeSignatureBackdrop from './components/ThemeSignatureBackdrop';
 import RawSystemOverviewTab from './tabs/SystemOverviewTab';
 import RideTransitionHost from './components/gaming/RideTransitionHost';
+import VoiceStudioFloatingPill from './components/discord/VoiceStudioFloatingPill';
 import { patchTabCache } from './utils/tabDataCache';
 
 const ActionExecutionModal = React.memo(RawActionExecutionModal);
@@ -31,6 +33,7 @@ const loadAdvancedToolsTab = () => import('./tabs/AdvancedToolsTab');
 const loadAppStoreTab = () => import('./tabs/AppStoreTab');
 const loadSmartHealthTab = () => import('./tabs/SmartHealthTab');
 const loadBrowsersTab = () => import('./tabs/BrowsersTab');
+const loadDiscordAudioTab = () => import('./tabs/DiscordAudioTab');
 
 const ThemePickerModal = lazy(loadThemePickerModal);
 const AppGuideModal = lazy(loadAppGuideModal);
@@ -44,12 +47,14 @@ const AdvancedToolsTab = lazy(loadAdvancedToolsTab);
 const AppStoreTab = lazy(loadAppStoreTab);
 const SmartHealthTab = lazy(loadSmartHealthTab);
 const BrowsersTab = lazy(loadBrowsersTab);
+const DiscordAudioTab = lazy(loadDiscordAudioTab);
 
 const IDLE_PRELOAD_QUEUE = [
   loadCleanerHub,
   loadSmartHealthTab,
   loadOptimisationTab,
   loadBrowsersTab,
+  loadDiscordAudioTab,
   loadGamingHubTab,
   loadAppStoreTab,
   loadNetworkTroubleshootTab,
@@ -179,13 +184,15 @@ export default function App() {
     <ErrorBoundary tabName="application shell">
       <ThemeProvider>
         <ActionModalProvider isAdmin={isAdmin} onRestartAdmin={handleRestartAdmin}>
-          <AppShell
-            isAdmin={isAdmin}
-            setIsAdmin={setIsAdmin}
-            logStore={logStoreRef.current}
-            addLog={addLog}
-            handleRestartAdmin={handleRestartAdmin}
-          />
+          <VoiceStudioProvider onLog={addLog}>
+            <AppShell
+              isAdmin={isAdmin}
+              setIsAdmin={setIsAdmin}
+              logStore={logStoreRef.current}
+              addLog={addLog}
+              handleRestartAdmin={handleRestartAdmin}
+            />
+          </VoiceStudioProvider>
         </ActionModalProvider>
       </ThemeProvider>
     </ErrorBoundary>
@@ -226,6 +233,10 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
       debloat: ['optimizer', 'debloaters'],
       browsers: ['browsers', 'optimizer'],
       'browser-optimizer': ['browsers', 'optimizer'],
+      discord_audio: ['discord_audio', 'discord'],
+      discord: ['discord_audio', 'discord'],
+      voice: ['discord_audio', 'voice'],
+      audio: ['discord_audio', 'hygiene'],
       gaming: ['gaming', 'launchpad'],
       'gaming-hub': ['gaming', 'launchpad'],
       launchpad: ['gaming', 'launchpad'],
@@ -1228,6 +1239,13 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
                     subTabKey={subTabNav.seq}
                   />
                 )}
+                {activeTab === 'discord_audio' && (
+                  <DiscordAudioTab
+                    onLog={addLog}
+                    initialSubTab={subTabNav.target || 'discord'}
+                    subTabKey={subTabNav.seq}
+                  />
+                )}
                 {activeTab === 'gaming' && (
                   <GamingHubTab
                     onLog={addLog}
@@ -1349,6 +1367,10 @@ function AppShell({ isAdmin, setIsAdmin, logStore, addLog, handleRestartAdmin })
         </Suspense>
       )}
       <RideTransitionHost />
+      <VoiceStudioFloatingPill
+        activeTab={activeTab}
+        onOpenStudio={() => navigateTo('discord_audio', 'voice')}
+      />
     </div>
   );
 }

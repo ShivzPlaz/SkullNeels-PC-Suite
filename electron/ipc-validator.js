@@ -1690,6 +1690,55 @@ const CHANNEL_VALIDATORS = {
   'system:runBackupAndDriverConfidenceCheck': () => ok([]),
   'system:runReadOnlyComponentHealthCheck': () => ok([]),
   'gaming:runDisplayLatencyAudit': () => ok([]),
+  'discord:scan': () => ok([]),
+  'discord:setSetting': (args) => {
+    const payload = args[0];
+    if (!isPlainObject(payload)) return fail('discord:setSetting payload must be a plain object.');
+    const chRes = validateString(payload.channel, { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
+    if (!chRes.valid) return chRes;
+    const keyRes = validateString(payload.settingKey, { maxLength: 32, pattern: /^(hardware_accel|minimize_to_tray|startup)$/, label: 'settingKey' });
+    if (!keyRes.valid) return keyRes;
+    return ok([{ channel: chRes.value.toLowerCase(), settingKey: keyRes.value, value: Boolean(payload.value) }]);
+  },
+  'discord:revertSetting': (args) => {
+    const payload = args[0];
+    if (!isPlainObject(payload)) return fail('discord:revertSetting payload must be a plain object.');
+    const chRes = validateString(payload.channel, { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
+    if (!chRes.valid) return chRes;
+    const keyRes = validateString(payload.settingKey, { maxLength: 32, pattern: /^(hardware_accel|minimize_to_tray|startup)$/, label: 'settingKey' });
+    if (!keyRes.valid) return keyRes;
+    return ok([{ channel: chRes.value.toLowerCase(), settingKey: keyRes.value }]);
+  },
+  'discord:revertAll': (args) => {
+    if (args[0] === undefined || args[0] === null || args[0] === '') return ok(['']);
+    const chRes = validateString(args[0], { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
+    if (!chRes.valid) return chRes;
+    return ok([chRes.value.toLowerCase()]);
+  },
+  'discord:cleanCache': (args) => {
+    const chRes = validateString(args[0], { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
+    if (!chRes.valid) return chRes;
+    return ok([chRes.value.toLowerCase()]);
+  },
+  'discord:closeGracefully': (args) => {
+    const chRes = validateString(args[0], { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
+    if (!chRes.valid) return chRes;
+    return ok([chRes.value.toLowerCase()]);
+  },
+  'discord:relaunch': (args) => {
+    const chRes = validateString(args[0], { maxLength: 16, pattern: /^(stable|ptb|canary)$/i, label: 'channel' });
+    if (!chRes.valid) return chRes;
+    return ok([chRes.value.toLowerCase()]);
+  },
+  'audio:getStatus': () => ok([]),
+  'audio:setDucking': (args) => {
+    const v = Math.round(Number(args[0]));
+    if (!Number.isFinite(v) || v < 0 || v > 3) return fail('audio:setDucking value must be 0, 1, 2, or 3.');
+    return ok([v]);
+  },
+  'audio:revertDucking': () => ok([]),
+  'audio:setStudioActive': (args) => ok([Boolean(args[0])]),
+  'audio:setHotkeys': (args) => ok([Boolean(args[0])]),
   'profiles:loadWorkProfiles': () => ok([]),
   'profiles:revertWorkProfile': () => ok([]),
   'system:getRigTrends': () => ok([]),

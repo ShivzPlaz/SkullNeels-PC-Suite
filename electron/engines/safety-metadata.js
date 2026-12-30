@@ -1231,6 +1231,32 @@ const RAW_ENTRIES = [
     sideEffects: 'Protected OS and anti-cheat executables are strictly ignored.',
     nativeMethod: 'powercfg /setactive + Config Ledger rollback',
     chips: []
+  }),
+  entry({
+    id: 'discord_optimizer',
+    category: 'browsers',
+    subcategory: 'discord',
+    title: 'Discord Optimizer (Stable, PTB & Canary)',
+    tier: 'safe_recommended',
+    defaultSelected: false,
+    plainSummary: 'Backs up settings.json, cleans safe Chromium caches without touching logins or tokens, and tunes startup, tray, and GPU-aware hardware acceleration with independent revert.',
+    expectedImpact: 'Frees stale cache space and trims idle startup load while keeping all Discord features intact.',
+    sideEffects: 'Prompts for graceful close if Discord is open (never force-kills silently).',
+    nativeMethod: 'Atomic settings.json update + safe cache allowlist + Config Ledger rollback',
+    chips: []
+  }),
+  entry({
+    id: 'voice_audio_hygiene',
+    category: 'browsers',
+    subcategory: 'audio',
+    title: 'Universal Voice Input Studio & Mic Hygiene',
+    tier: 'safe_recommended',
+    defaultSelected: false,
+    plainSummary: '100% local CPU noise suppression studio and reversible Windows Communications ducking control for every GPU (RTX, GTX, AMD, Intel, or CPU-only).',
+    expectedImpact: 'Cleaner voice pickup, calibrated Discord sensitivity threshold, and zero unwanted game volume drops.',
+    sideEffects: 'Zero kernel drivers, zero audio hooks, zero cloud uploads.',
+    nativeMethod: 'Local Web Audio DSP + HKCU UserDuckingPreference + Config Ledger rollback',
+    chips: []
   })
 ];
 

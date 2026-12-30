@@ -219,6 +219,31 @@ export const GUIDE_STEPS = [
     target: { tab: 'browsers', subTab: 'optimizer', label: 'Open Browsers' }
   },
   {
+    id: 'discord_audio',
+    group: 'Performance & Gaming',
+    icon: 'gaming',
+    previewId: 'discord_audio',
+    selector: '[data-tour="discord_audio"]',
+    inPageSelector: '[aria-label="Discord and Audio sections"]',
+    placement: 'right',
+    title: 'Discord & Audio Studio',
+    kicker: 'Optimizer · Voice Studio · Mic Hygiene',
+    summary:
+      'Keep Discord snappy without losing logins, test local noise-gate and voice EQ filters on any CPU/GPU rig, and fix Windows mic ducking in one click.',
+    proDetails:
+      'Auto-detects only actively installed Discord Stable, PTB, and Canary channels, backs up settings.json atomically before edits, runs a 100% local Web Audio DSP chain (high-pass, EQ, gate, limiter), and advises on Krisp, Equalizer APO + RNNoise, Sonar, NVIDIA Broadcast, and AMD Noise Suppression.',
+    safetyLevel: 'reversible',
+    safetyNote: 'Safe cache purges keep logins intact. Running Discord builds prompt gracefully before restart.',
+    tip: 'Use Calibrate Room Noise (3s) inside Voice Input Studio to get your exact Discord Input Sensitivity dB.',
+    keywords: 'discord ptb canary optimizer cache hardware acceleration settings voice mic microphone studio noise suppression gate rnnoise krisp broadcast amd intel gtx rtx 48khz ducking audio hygiene',
+    tools: [
+      { label: 'Discord Optimizer', tab: 'discord_audio', subTab: 'discord' },
+      { label: 'Voice Input Studio', tab: 'discord_audio', subTab: 'voice' },
+      { label: 'Mic & Audio Hygiene', tab: 'discord_audio', subTab: 'hygiene' }
+    ],
+    target: { tab: 'discord_audio', subTab: 'discord', label: 'Open Discord & Audio' }
+  },
+  {
     id: 'gaming',
     group: 'Performance & Gaming',
     icon: 'gaming',

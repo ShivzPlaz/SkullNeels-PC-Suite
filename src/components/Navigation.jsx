@@ -35,6 +35,7 @@ const NAV_SECTIONS = [
     items: [
       { id: 'optimizer', icon: 'optimizer', label: 'PC Optimization', desc: 'RAM, Startup, Services & Debloat' },
       { id: 'browsers', icon: 'browser', label: 'Browsers', desc: 'Optimizer, Cache Purge & Extensions' },
+      { id: 'discord_audio', icon: 'gaming', label: 'Discord & Audio', desc: 'Discord Optimizer & Voice Studio' },
       { id: 'gaming', icon: 'gaming', label: 'Gaming Hub', desc: 'Launchpad, Profiles & Frame HUD' }
     ]
   },
