@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.8.2",
+      "date": "2026-12-31",
+      "title": "SkullNeel's PC Suite v2.8.2 — CI Lockfile Sync & Full Windows Release",
+      "changes": [
+        "Synced package-lock.json with @jitsi/rnnoise-wasm@0.2.1 so clean npm ci installs and GitHub Actions Windows Release packaging succeed cleanly.",
+        "Includes all v2.8.1 upgrades: verified VB-Audio.Voicemeeter (v1.1.2.2) Winget bridge card with separate Voicemeeter/VB-CABLE badges, honest Reboot / Re-Scan state, GPU scaleX bar, and DiskVisualizerPanel/optimizer/disk-health volume math fixes."
+      ],
+      "fixes": [
+        "Fixed GitHub Actions Windows CI & Release failure where npm ci rejected missing @jitsi/rnnoise-wasm@0.2.1 in package-lock.json."
+      ]
+    },
+    {
       "version": "2.8.1",
       "date": "2026-12-31",
       "title": "SkullNeel's PC Suite v2.8.1 — Virtual Bridge Status & Disk Volume Telemetry Fixes",
