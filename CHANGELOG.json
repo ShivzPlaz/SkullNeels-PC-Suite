@@ -2,6 +2,21 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.8.6",
+      "date": "2026-12-31",
+      "title": "SkullNeel's PC Suite v2.8.6 — Real Microphone List Fix & Output Mic Separation",
+      "changes": [
+        "Separated Output Mic (Discord Input) into its own labeled row underneath the Input Mic dropdown so virtual bridge endpoints (Voicemeeter Out B1 / CABLE Output) are never confused with physical microphones.",
+        "Populated the Input Mic dropdown directly with Windows-detected real physical/GPU microphones whenever Chromium hides device labels, with a direct Windows Sound Settings link.",
+        "Enumerated audio devices while the getUserMedia probe stream is still open so Windows Chromium keeps newly unlocked microphone labels populated."
+      ],
+      "fixes": [
+        "Fixed sortInputDevicesByPriority() using object spread on Chromium MediaDeviceInfo objects, which dropped prototype-getter properties (deviceId, label, kind, groupId) and collapsed the Input Mic dropdown on all PCs.",
+        "Fixed real hardware deviceId ranking ahead of Chromium 'default' / 'communications' aliases so auto-selected NVIDIA Broadcast / AMD Noise Suppression mics match the deduplicated dropdown option.",
+        "Fixed resolveAutoVoiceRoute() leaking 'Default -' prefixes into Expected Discord Input Device for NVIDIA/AMD routes and prevented virtual loopback tracks (Voicemeeter Out / CABLE Output) from being stored as the Input Mic."
+      ]
+    },
+    {
       "version": "2.8.5",
       "date": "2026-12-31",
       "title": "SkullNeel's PC Suite v2.8.5 — Accurate Input Mic List & Standard Voicemeeter Bridge Pairing",
