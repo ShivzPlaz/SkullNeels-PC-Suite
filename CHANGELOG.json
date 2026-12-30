@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.8.5",
+      "date": "2026-12-31",
+      "title": "SkullNeel's PC Suite v2.8.5 — Accurate Input Mic List & Standard Voicemeeter Bridge Pairing",
+      "changes": [
+        "Added stripChromiumDevicePrefix(), isVirtualLoopbackMicLabel(), pickPreferredBridgeOutput(), and pickPreferredDiscordBridgeMic() so Voice Studio always selects the exact standard bridge pair (CABLE Input / CABLE Output for VB-CABLE, or Voicemeeter Input / Voicemeeter Out B1 for Voicemeeter) and ignores AUX, VAIO3, A1-A5, B2, and 'Default -' prefixes.",
+        "Filtered Voicemeeter Out A1-A5 / B1-B3 virtual loopback clutter out of the primary Input Mic dropdown and deduplicated 'Default -' / 'Communications -' aliases while preferring real hardware device IDs.",
+        "Added a 180ms post-getUserMedia re-scan in VoiceStudioContext so newly unlocked device labels populate immediately after microphone permission is granted."
+      ],
+      "fixes": [
+        "Fixed Input Mic dropdown showing fake Microphone 1..11 fallback labels or duplicate Chromium aliases; now honestly displays System Default Mic (set default in Windows Sound) or the live active track name when Chromium hides labels.",
+        "Fixed Step 1 completion state in the Quick Setup Walkthrough and verified all 5 live Voicemeeter/VB-CABLE/NVIDIA Broadcast pairing scenarios."
+      ]
+    },
+    {
       "version": "2.8.4",
       "date": "2026-12-31",
       "title": "SkullNeel's PC Suite v2.8.4 — Windows AudioEndpoint Fallback & Re-Scan Fixes",
