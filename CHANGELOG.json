@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "2.8.4",
+      "date": "2026-12-31",
+      "title": "SkullNeel's PC Suite v2.8.4 — Windows AudioEndpoint Fallback & Re-Scan Fixes",
+      "changes": [
+        "Added read-only Windows AudioEndpoint fallback (via Get-PnpDevice) inside audio:getStatus so real microphone, Voicemeeter, VB-CABLE, and NVIDIA Broadcast names appear beneath the dropdown even if Chromium hides device labels on another rig.",
+        "Added live spinning Scanning... state and explicit permission/count feedback on all Re-Scan buttons (including direct Windows Microphone Privacy guidance if blocked).",
+        "Clarified Step 2 (Voice Bridge) in the 4-step Quick Setup Walkthrough as optional for NVIDIA Broadcast / AMD Noise Suppression GPU mic users."
+      ],
+      "fixes": [
+        "Fixed Re-Scan and Auto-Pick GPU buttons in VoiceInputStudioPanel passing a React click event instead of { unlockLabels: true }, which prevented retrying label unlocking.",
+        "Fixed silent getUserMedia error swallowing during device re-scans."
+      ]
+    },
+    {
       "version": "2.8.3",
       "date": "2026-12-31",
       "title": "SkullNeel's PC Suite v2.8.3 — NVIDIA Broadcast-Style Voice Studio Walkthrough & Mic Fixes",
