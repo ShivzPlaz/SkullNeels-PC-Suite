@@ -578,7 +578,7 @@ test('Input mic auto-select clears manualMicOverride and Discord bridge prefers 
     webGpuIsFallback: false,
     webGpuLabel: 'RTX 4070'
   });
-  assert.equal(fallbackRoute.discordInputDevice, 'CABLE Output / Voicemeeter Out');
+  assert.equal(fallbackRoute.discordInputDevice, 'Voicemeeter Out B1 / CABLE Output');
 });
 
 test('Re-Scan buttons pass unlockLabels and VoiceStudioContext surfaces permission/scan feedback', () => {
@@ -612,6 +612,48 @@ test('classifyWindowsEndpointNames separates real Windows Voicemeeter/VB-CABLE/m
   assert.equal(res.outputs.includes('Voicemeeter Input (VB-Audio Voicemeeter VAIO)'), true);
   assert.equal(res.outputs.includes('CABLE Input (VB-Audio Virtual Cable)'), true);
   assert.equal(res.outputs.includes('Speakers (USB Audio)'), true);
+});
+
+test('pickPreferredDiscordBridgeMic picks Voicemeeter Out B1 (never A1..A5 or B2/Default-) from exact Voicemeeter endpoint list', async () => {
+  const {
+    pickPreferredDiscordBridgeMic,
+    pickPreferredBridgeOutput,
+    isVirtualLoopbackMicLabel,
+    stripChromiumDevicePrefix
+  } = await import('../src/utils/webGpuVoiceEngine.mjs');
+
+  assert.equal(stripChromiumDevicePrefix('Default - Voicemeeter Out B2 (VB-Audio Voicemeeter VAIO)'), 'Voicemeeter Out B2 (VB-Audio Voicemeeter VAIO)');
+  assert.equal(isVirtualLoopbackMicLabel('Microphone (High Definition Audio Device)'), false);
+  assert.equal(isVirtualLoopbackMicLabel('Voicemeeter Out A1 (VB-Audio Voicemeeter VAIO)'), true);
+  assert.equal(isVirtualLoopbackMicLabel('Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)'), true);
+  assert.equal(isVirtualLoopbackMicLabel('CABLE Output (VB-Audio Virtual Cable)'), true);
+
+  const exactRigEndpoints = [
+    'Microphone (High Definition Audio Device)',
+    'Voicemeeter Out A1 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Out A2 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Out A3 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Out A4 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Out A5 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Out B2 (VB-Audio Voicemeeter VAIO)',
+    'Voicemeeter Out B3 (VB-Audio Voicemeeter VAIO)'
+  ];
+  assert.equal(
+    pickPreferredDiscordBridgeMic(
+      [{ deviceId: 'd', label: 'Default - Voicemeeter Out B2 (VB-Audio Voicemeeter VAIO)' }],
+      [{ deviceId: 'o1', label: 'Voicemeeter AUX Input (VB-Audio Voicemeeter VAIO)' }, { deviceId: 'o2', label: 'Voicemeeter Input (VB-Audio Voicemeeter VAIO)' }],
+      exactRigEndpoints
+    ),
+    'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)'
+  );
+  assert.equal(
+    pickPreferredBridgeOutput([
+      { deviceId: 'o1', label: 'Voicemeeter AUX Input (VB-Audio Voicemeeter VAIO)' },
+      { deviceId: 'o2', label: 'Voicemeeter Input (VB-Audio Voicemeeter VAIO)' }
+    ]).deviceId,
+    'o2'
+  );
 });
 
 

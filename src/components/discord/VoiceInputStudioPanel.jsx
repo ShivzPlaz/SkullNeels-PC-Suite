@@ -22,7 +22,12 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useVoiceStudio } from '../../context/VoiceStudioContext';
 import { isVirtualCableLabel } from '../../utils/voiceDspMath.mjs';
-import { MIN_GAIN_DB, MAX_GAIN_DB } from '../../utils/webGpuVoiceEngine.mjs';
+import {
+  MIN_GAIN_DB,
+  MAX_GAIN_DB,
+  isVirtualLoopbackMicLabel,
+  stripChromiumDevicePrefix
+} from '../../utils/webGpuVoiceEngine.mjs';
 import SafetyTierBadge from '../SafetyTierBadge';
 import DiscordBridgeWizardModal from './DiscordBridgeWizardModal';
 import VirtualBridgeInstallerCard from './VirtualBridgeInstallerCard';
@@ -347,12 +352,32 @@ export default function VoiceInputStudioPanel() {
             className={`flex-1 min-w-0 px-3 py-2 rounded-xl border text-[12.5px] cursor-pointer focus:outline-none focus:border-[var(--th-accent)] ${wellCls}`}
             style={{ color: isLight ? '#0f172a' : '#f1f5f9' }}
           >
-            <option value="">Auto-Select Best GPU Mic (or System Default)</option>
-            {prioritizedInputDevices.map((d, idx) => (
-              <option key={d.deviceId || idx} value={d.deviceId}>
-                {d.label || `Microphone ${idx + 1}`}{vendorBadgeSuffix(d.vendorPriority)}
-              </option>
-            ))}
+            <option value="">
+              {(() => {
+                const winPhysical = (windowsEndpoints?.inputs || []).filter((n) => !isVirtualLoopbackMicLabel(n));
+                if (prioritizedInputDevices.every((d) => !String(d?.label || '').trim()) && winPhysical.length > 0) {
+                  return `Auto: ${winPhysical[0]}`;
+                }
+                return 'Auto-Select Best GPU / Physical Mic';
+              })()}
+            </option>
+            {(() => {
+              const namedMics = prioritizedInputDevices.filter((d) => Boolean(String(d?.label || '').trim()));
+              // Show real physical & GPU mics first; exclude Voicemeeter Out A1..A5 / B1..B3 loopback clutter unless selected
+              const filtered = namedMics.filter((d) => {
+                if (d.deviceId === prefs.selectedDeviceId) return true;
+                return !isVirtualLoopbackMicLabel(d.label);
+              });
+              const displayList = filtered.length > 0 ? filtered : namedMics;
+              if (displayList.length > 0) {
+                return displayList.map((d, idx) => (
+                  <option key={d.deviceId || idx} value={d.deviceId}>
+                    {stripChromiumDevicePrefix(d.label)}{vendorBadgeSuffix(d.vendorPriority)}
+                  </option>
+                ));
+              }
+              return null;
+            })()}
           </select>
           <div className="flex items-center gap-1.5 shrink-0">
             {prefs.manualMicOverride && hasVendorGpuMic && (
@@ -381,15 +406,23 @@ export default function VoiceInputStudioPanel() {
           </div>
         </div>
 
-        {/* Honest read-only Windows AudioEndpoint fallback when Chromium still hides mic labels */}
-        {prioritizedInputDevices.length > 0 && prioritizedInputDevices.every((d) => !String(d?.label || '').trim()) && windowsEndpoints?.inputs?.length > 0 && (
-          <div className={`rounded-xl border px-3 py-2 text-[11.5px] space-y-1 ${wellCls}`}>
-            <div className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Windows sees these real mic(s) (enable Windows Microphone Privacy or restart to show them in the dropdown above):
+        {/* Honest read-only physical mic + exact right Discord bridge readout when Chromium hides dropdown labels */}
+        {prioritizedInputDevices.length > 0 && prioritizedInputDevices.every((d) => !String(d?.label || '').trim()) && (windowsEndpoints?.inputs?.length > 0) && (
+          <div className={`rounded-xl border px-3 py-2 text-[11.5px] space-y-1.5 ${wellCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+                Real Physical Mic(s) on Windows:
+              </span>
+              <span className="font-mono text-[10.5px] text-emerald-400">
+                Discord Input: {autoVoiceRoute?.discordInputDevice}
+              </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {windowsEndpoints.inputs.map((name) => (
-                <span key={name} className="px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] font-mono text-[10.5px]">
+              {(windowsEndpoints.inputs.filter((n) => !isVirtualLoopbackMicLabel(n)).length > 0
+                ? windowsEndpoints.inputs.filter((n) => !isVirtualLoopbackMicLabel(n))
+                : windowsEndpoints.inputs
+              ).map((name) => (
+                <span key={name} className="px-2 py-0.5 rounded-md border border-emerald-400/25 bg-emerald-500/10 font-mono text-[10.5px] text-emerald-300">
                   {name}
                 </span>
               ))}

@@ -151,9 +151,85 @@ export function sortInputDevicesByPriority(inputDevices = []) {
  *  3. WebGPU Compute Auto Studio (+ virtual audio bridge status)
  *  4. Honest WebGPU Unavailable (keeps lightweight shaping + Gain live)
  */
+export function stripChromiumDevicePrefix(label) {
+  return String(label || '')
+    .trim()
+    .replace(/^(?:default|communications)\s*-\s*/i, '')
+    .trim();
+}
+
+export function isVirtualLoopbackMicLabel(label) {
+  const s = stripChromiumDevicePrefix(label);
+  if (!s || NVIDIA_MIC_RE.test(s) || AMD_MIC_RE.test(s)) return false;
+  return /\b(voicemeeter\s+out|cable\s+output|virtual\s+audio\s+cable|hi-fi\s+cable\s+output)\b/i.test(s);
+}
+
+export function pickPreferredBridgeOutput(outputDevices = []) {
+  const outs = Array.isArray(outputDevices) ? outputDevices.filter((o) => o && isVirtualCableLabel(o.label)) : [];
+  if (outs.length === 0) return null;
+  const rank = (label) => {
+    const s = stripChromiumDevicePrefix(label).toLowerCase();
+    if (/cable\s+input/.test(s) && !/aux/.test(s)) return 1;
+    if (/voicemeeter\s+input/.test(s) && !/aux|vaio3/.test(s)) return 2;
+    if (/voicemeeter\s+aux\s+input/.test(s)) return 3;
+    if (/voicemeeter\s+vaio3\s+input/.test(s)) return 4;
+    if (/cable\s+input/.test(s)) return 5;
+    if (/voicemeeter/.test(s)) return 6;
+    return 9;
+  };
+  return [...outs].sort((a, b) => rank(a.label) - rank(b.label))[0] || null;
+}
+
+export function pickPreferredDiscordBridgeMic(inputDevices = [], outputDevices = [], windowsEndpointInputs = []) {
+  const candidates = [];
+  const seen = new Set();
+  const push = (raw) => {
+    const clean = stripChromiumDevicePrefix(raw);
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push(clean);
+  };
+  for (const m of (Array.isArray(inputDevices) ? inputDevices : [])) {
+    if (m?.label && isVirtualLoopbackMicLabel(m.label)) push(m.label);
+  }
+  for (const name of (Array.isArray(windowsEndpointInputs) ? windowsEndpointInputs : [])) {
+    if (name && isVirtualLoopbackMicLabel(name)) push(name);
+  }
+
+  // Exact priority order:
+  // 1. VB-CABLE Output (standard single-cable Discord mic)
+  // 2. Voicemeeter Out B1 (standard virtual bus B1 — NEVER A1..A5 hardware buses!)
+  // 3. Voicemeeter Out B2 / B3
+  // 4. Generic Voicemeeter Output (excluding A1..A5)
+  const rank = (label) => {
+    const s = label.toLowerCase();
+    if (/\bcable\s+output\b/.test(s)) return 1;
+    if (/\bvoicemeeter\s+out\s+b1\b/.test(s)) return 2;
+    if (/\bvoicemeeter\s+out\s+b2\b/.test(s)) return 3;
+    if (/\bvoicemeeter\s+out\s+b3\b/.test(s)) return 4;
+    if (/\bvoicemeeter\s+out\s+a[1-5]\b/.test(s)) return 90;
+    if (/\bvoicemeeter\s+(?:out|output)\b/.test(s)) return 5;
+    if (/\bhi-fi\s+cable\s+output\b/.test(s)) return 6;
+    return 50;
+  };
+  const ranked = candidates.sort((a, b) => rank(a) - rank(b));
+  if (ranked.length > 0 && rank(ranked[0]) < 90) return ranked[0];
+
+  const prefOut = pickPreferredBridgeOutput(outputDevices);
+  if (prefOut?.label) {
+    const cleanOut = stripChromiumDevicePrefix(prefOut.label);
+    if (/\bcable\s+input\b/i.test(cleanOut)) return cleanOut.replace(/\binput\b/i, 'Output');
+    if (/\bvoicemeeter\b/i.test(cleanOut)) return 'Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)';
+  }
+  return 'Voicemeeter Out B1 / CABLE Output';
+}
+
 export function resolveAutoVoiceRoute({
   inputDevices = [],
   outputDevices = [],
+  windowsEndpointInputs = [],
   selectedDeviceId = '',
   manualMicOverride = false,
   webGpuAvailable = false,
@@ -166,14 +242,8 @@ export function resolveAutoVoiceRoute({
 
   const nvidiaMic = mics.find((d) => NVIDIA_MIC_RE.test(String(d.label || '')));
   const amdMic = mics.find((d) => AMD_MIC_RE.test(String(d.label || '')));
-  const virtualBridgeOut = outs.find((o) => isVirtualCableLabel(o.label));
-  const virtualBridgeIn = mics.find((m) => isVirtualCableLabel(m.label) && !NVIDIA_MIC_RE.test(String(m.label || '')) && !AMD_MIC_RE.test(String(m.label || '')));
-  const derivedBridgeMic = virtualBridgeOut?.label
-    ? (/\binput\b/i.test(virtualBridgeOut.label)
-        ? virtualBridgeOut.label.replace(/\binput\b/i, 'Output')
-        : (/^speakers\b/i.test(virtualBridgeOut.label.trim()) ? '' : virtualBridgeOut.label))
-    : '';
-  const virtualBridgeMicName = virtualBridgeIn?.label || derivedBridgeMic || 'CABLE Output / Voicemeeter Out';
+  const virtualBridgeOut = pickPreferredBridgeOutput(outs);
+  const virtualBridgeMicName = pickPreferredDiscordBridgeMic(mics, outs, windowsEndpointInputs);
 
   const hasNvidiaInstalled = installedOptions.some((o) => o.id === 'nvidia_broadcast' && o.installed);
   const hasAmdInstalled = installedOptions.some((o) => o.id === 'amd_noise_suppression' && o.installed);

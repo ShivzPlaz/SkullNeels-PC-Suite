@@ -31,6 +31,7 @@ export default function VoiceStudioWalkthrough({
   const {
     prefs,
     prioritizedInputDevices,
+    windowsEndpoints,
     isScanningDevices,
     refreshDevices,
     autoVoiceRoute,
@@ -48,11 +49,15 @@ export default function VoiceStudioWalkthrough({
     setWizardOpen
   } = useVoiceStudio();
 
-  const hasNamedMic = prioritizedInputDevices.some((d) => Boolean(String(d?.label || '').trim()));
+  const hasChromiumNamedMic = prioritizedInputDevices.some((d) => Boolean(String(d?.label || '').trim()));
+  const winPhysicalMics = (windowsEndpoints?.inputs || []).filter((n) => !/\b(voicemeeter\s+out|cable\s+output)\b/i.test(String(n || '')));
+  const hasNamedMic = hasChromiumNamedMic || winPhysicalMics.length > 0;
   const selectedMicObj = prioritizedInputDevices.find((d) => d.deviceId === prefs?.selectedDeviceId);
-  const selectedMicLabel = selectedMicObj?.label
+  const rawMicLabel = selectedMicObj?.label
     || prefs?.selectedDeviceLabel
-    || (hasNamedMic ? (prioritizedInputDevices[0]?.label || 'Default Mic') : 'Click Re-Scan to load names');
+    || winPhysicalMics[0]
+    || (hasChromiumNamedMic ? (prioritizedInputDevices[0]?.label || 'Default Mic') : 'Click Re-Scan to load names');
+  const selectedMicLabel = String(rawMicLabel || '').replace(/^(?:default|communications)\s*-\s*/i, '').trim() || rawMicLabel;
 
   const step1Done = hasNamedMic;
   const step2Done = !autoVoiceRoute?.needsVirtualBridge;

@@ -25,6 +25,7 @@ import {
 } from '../utils/suppressorEngine.mjs';
 import {
   resolveAutoVoiceRoute,
+  pickPreferredBridgeOutput,
   sortInputDevicesByPriority,
   computeAutoStudioStages,
   createWebGpuVoiceProcessor,
@@ -437,9 +438,9 @@ export function VoiceStudioProvider({ children, onLog }) {
             };
           }
         }
-        // Auto-pick virtual audio bridge output if available and none selected
+        // Auto-pick the right virtual audio bridge output (CABLE Input / Voicemeeter Input, never AUX/A1-A5)
         if (!next.selectedOutputId || !outs.some((o) => o.deviceId === next.selectedOutputId)) {
-          const cable = outs.find((o) => isVirtualCableLabel(o.label));
+          const cable = pickPreferredBridgeOutput(outs);
           if (cable) {
             next = { ...next, selectedOutputId: cable.deviceId };
           }
@@ -522,6 +523,7 @@ export function VoiceStudioProvider({ children, onLog }) {
     return resolveAutoVoiceRoute({
       inputDevices,
       outputDevices,
+      windowsEndpointInputs: windowsEndpoints?.inputs || [],
       selectedDeviceId: prefs.selectedDeviceId,
       manualMicOverride: Boolean(prefs.manualMicOverride),
       webGpuAvailable: webGpuActive,
@@ -529,7 +531,7 @@ export function VoiceStudioProvider({ children, onLog }) {
       webGpuLabel,
       installedOptions: Array.isArray(guidance?.options) ? guidance.options : []
     });
-  }, [audioStatus, inputDevices, outputDevices, prefs.selectedDeviceId, prefs.manualMicOverride, webGpuActive, gpuProbe, webGpuLabel]);
+  }, [audioStatus, inputDevices, outputDevices, windowsEndpoints, prefs.selectedDeviceId, prefs.manualMicOverride, webGpuActive, gpuProbe, webGpuLabel]);
 
   // Honest output voice-leak protection mode ('aec' built-in in Chromium/preview; OS loopback ready on Windows)
   const leakCancelMode = useMemo(() => (prefs.echoCancel ? 'aec' : 'off'), [prefs.echoCancel]);
@@ -999,6 +1001,8 @@ export function VoiceStudioProvider({ children, onLog }) {
       }
 
       refreshDevices();
+      // Short follow-up re-scan so Chromium IPC cache populates real device labels after capture starts
+      setTimeout(() => { refreshDevices(); }, 180);
 
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const profileCfg = RING_BUFFER_PROFILES.find((p) => p.id === curPrefs.latencyProfile) || RING_BUFFER_PROFILES[1];
