@@ -354,11 +354,13 @@ export default function VoiceInputStudioPanel() {
           >
             <option value="">
               {(() => {
-                const winPhysical = (windowsEndpoints?.inputs || []).filter((n) => !isVirtualLoopbackMicLabel(n));
-                if (prioritizedInputDevices.every((d) => !String(d?.label || '').trim()) && winPhysical.length > 0) {
-                  return `Auto: ${winPhysical[0]}`;
+                const namedMics = prioritizedInputDevices.filter((d) => Boolean(String(d?.label || '').trim()));
+                if (namedMics.length === 0) {
+                  const activeClean = stripChromiumDevicePrefix(prefs?.selectedDeviceLabel || '');
+                  if (isActive && activeClean) return `System Default (${activeClean})`;
+                  return 'System Default Mic (set default in Windows Sound)';
                 }
-                return 'Auto-Select Best GPU / Physical Mic';
+                return 'Auto-Select Best GPU / Default Mic';
               })()}
             </option>
             {(() => {
@@ -368,15 +370,30 @@ export default function VoiceInputStudioPanel() {
                 if (d.deviceId === prefs.selectedDeviceId) return true;
                 return !isVirtualLoopbackMicLabel(d.label);
               });
-              const displayList = filtered.length > 0 ? filtered : namedMics;
-              if (displayList.length > 0) {
-                return displayList.map((d, idx) => (
-                  <option key={d.deviceId || idx} value={d.deviceId}>
-                    {stripChromiumDevicePrefix(d.label)}{vendorBadgeSuffix(d.vendorPriority)}
-                  </option>
-                ));
+              const pool = filtered.length > 0 ? filtered : namedMics;
+              // Deduplicate Chromium's "Default -" / "Communications -" aliases, preferring the real hardware deviceId
+              const deduped = [];
+              const seenLabels = new Map();
+              for (const d of pool) {
+                const clean = stripChromiumDevicePrefix(d.label);
+                const key = clean.toLowerCase();
+                const isAlias = d.deviceId === 'default' || d.deviceId === 'communications';
+                if (!seenLabels.has(key)) {
+                  seenLabels.set(key, deduped.length);
+                  deduped.push({ ...d, displayLabel: clean });
+                } else if (!isAlias) {
+                  const prevIdx = seenLabels.get(key);
+                  const prev = deduped[prevIdx];
+                  if (prev && (prev.deviceId === 'default' || prev.deviceId === 'communications')) {
+                    deduped[prevIdx] = { ...d, displayLabel: clean };
+                  }
+                }
               }
-              return null;
+              return deduped.map((d, idx) => (
+                <option key={d.deviceId || idx} value={d.deviceId}>
+                  {d.displayLabel}{vendorBadgeSuffix(d.vendorPriority)}
+                </option>
+              ));
             })()}
           </select>
           <div className="flex items-center gap-1.5 shrink-0">
